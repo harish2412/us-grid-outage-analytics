@@ -1,0 +1,29 @@
+label,category,category_rank
+Severe Weather,Weather or natural disaster,1
+Sever Weather,Weather or natural disaster,1
+Weather or natural disaster,Weather or natural disaster,1
+Actual Physical Attack,Physical attack,2
+Sabotage,Physical attack,2
+Physical attack,Physical attack,2
+Threat of physical attack,Threat of physical attack,3
+Vandalism,Vandalism,4
+Theft,Theft,5
+Cyber event,Cyber event,6
+Cyber event (information technology),Cyber event,6
+Cyber event (operational technology),Cyber event,6
+Suspicious activity,Suspicious activity,7
+Fuel Supply Deficiency,Fuel supply emergency,8
+Fuel supply emergency,Fuel supply emergency,8
+"Fuel supply emergencies, interruption, or deficiency",Fuel supply emergency,8
+Generation Inadequacy,Generator loss or failure,9
+Generator loss or failure,Generator loss or failure,9
+Generator loss or failure not due to fuel supply interruption or deficiency or transmission failure.,Generator loss or failure,9
+Transmission Interruption,Transmission equipment failure,10
+Transmission equipment failure,Transmission equipment failure,10
+Transmission equipment failure (not including substation or switchyard),Transmission equipment failure,10
+Failure at high voltage substation or switchyard,Failure at high voltage substation or switchyard,11
+System Operations,Operator action,12
+Operator action(s),Operator action,12
+Distribution Interruption,Other,13
+Other,Other,13
+Unknown,Unknown,14
