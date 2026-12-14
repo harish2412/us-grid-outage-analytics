@@ -1,0 +1,26 @@
+# Raw downloads (large, re-downloadable, never committed)
+data/raw/
+
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Tool caches and build output
+.pytest_cache/
+.ruff_cache/
+dbt/target/
+dbt/dbt_packages/
+
+# Logs
+logs/
+
+# Personal editor settings
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db

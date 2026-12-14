@@ -1,0 +1,25 @@
+[project]
+name = "us-grid-outage-analytics"
+version = "0.1.0"
+authors = [{ name = "Harish Padmanabhan" }]
+requires-python = ">=3.12"
+dependencies = [
+    "databricks-sdk>=0.169.0",
+    "databricks-sql-connector>=4.9.0",
+    "duckdb>=2.0.1",
+    "matplotlib>=3.11.2",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+    "requests>=2.34.2",
+    "snowflake-connector-python>=5.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "sqlfluff>=4.5.0",
+]
