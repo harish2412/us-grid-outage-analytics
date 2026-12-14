@@ -8,7 +8,8 @@ and p95 duration, the longest events and three checks.
   - Every outage peaking at must_count_peak customers or more must still count.
 
 It also finds the exact share at which each check flips, so the margin of every share can be
-read as a ratio. It needs the database kept by
+read as a ratio. Before it ends it rebuilds gold at the configured share, so the test database
+matches config again. It needs the database kept by
     uv run python scripts/test_silver_duckdb.py --all-years
 
 Usage:
@@ -289,6 +290,9 @@ def main() -> int:
             LIMIT 3
             """
         ).fetchall()
+    # The sweep leaves gold at the last share. Rebuild it from config so the scripts that read
+    # the test database next see the real gold tables.
+    run_gold(con, cfg)
     con.close()
 
     print(f"Event threshold sensitivity ({time.perf_counter() - started:.0f}s)\n")
