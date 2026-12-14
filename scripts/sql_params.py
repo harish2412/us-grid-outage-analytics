@@ -46,11 +46,33 @@ def size_band_rows(cfg: dict) -> str:
     return union_rows(rows)
 
 
+def storm_type_rows(cfg: dict) -> str:
+    match = cfg["sources"]["noaa_storms"]["match"]
+    rules = {
+        "match": match["severity_order"],
+        "no_timing_signal": match["no_timing_signal"],
+        "no_grid_damage": match["no_grid_damage"],
+    }
+    names = [name for listed in rules.values() for name in listed]
+    if len(names) != len(set(names)) or any("'" in name for name in names):
+        raise ValueError("storm match types must be unique and hold no quotes")
+    rows = []
+    for rule, listed in rules.items():
+        for rank, name in enumerate(listed, start=1):
+            severity = rank if rule == "match" else "CAST(NULL AS INT)"
+            rows.append(
+                f"SELECT '{name}' AS event_type, {severity} AS severity_rank, '{rule}' AS match_rule"
+            )
+    return union_rows(rows)
+
+
 def sql_params(cfg: dict) -> dict[str, str]:
     eaglei = cfg["eaglei"]
     cleaning = eaglei["cleaning"]
     dropout = cleaning["dropout"]
     events = eaglei["events"]
+    storm_match = cfg["sources"]["noaa_storms"]["match"]
+    oe417_check = cfg["sources"]["oe417"]["check"]
     interval = int(eaglei["interval_minutes"])
     if dropout["max_low_span_minutes"] // interval + 1 > MAX_DROPOUT_LEAD_ROWS:
         raise ValueError(
@@ -73,6 +95,11 @@ def sql_params(cfg: dict) -> dict[str, str]:
         "max_bridged_slots": str(cleaning["max_bridged_gap_minutes"] // interval),
         "event_min_customers": str(events["min_customers"]),
         "event_threshold_share": str(events["threshold_share"]),
+        "storm_event_types": storm_type_rows(cfg),
+        "storm_lead_hours": str(int(storm_match["lead_hours"])),
+        "storm_lag_hours": str(int(storm_match["lag_hours"])),
+        "oe417_min_customers": str(int(oe417_check["min_eaglei_customers"])),
+        "oe417_tolerance_days": str(int(oe417_check["tolerance_days"])),
     }
 
 

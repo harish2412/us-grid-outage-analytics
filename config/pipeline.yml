@@ -139,6 +139,70 @@ sources:
       2023: "20261119"
       2024: "20261119"
     raw_dir: data/raw/noaa_storms
+    # Matching outage events to storms in gold (D-068 to D-071).
+    match:
+      # A storm matches an outage event in the same county when the window from begin minus
+      # lead_hours to end plus lag_hours overlaps the event.
+      lead_hours: 0
+      lag_hours: 1
+      # When several storms match, the first type in this list wins. Ties go to the larger overlap.
+      severity_order:
+        - Hurricane (Typhoon)
+        - Tropical Storm
+        - Tropical Depression
+        - Storm Surge/Tide
+        - Ice Storm
+        - Blizzard
+        - Winter Storm
+        - Thunderstorm Wind
+        - High Wind
+        - Tornado
+        - Heavy Snow
+        - Lake-Effect Snow
+        - Extreme Cold/Wind Chill
+        - Strong Wind
+        - Dust Storm
+        - Flash Flood
+        - Flood
+        - Coastal Flood
+        - Lakeshore Flood
+        - Debris Flow
+        - Heavy Rain
+        - Lightning
+        - Hail
+        - Winter Weather
+        - Cold/Wind Chill
+        - Avalanche
+        - Volcanic Ashfall
+      # Left out of matching. These records span days or weeks, or match outages no more often
+      # than the same storms moved a week away (D-069).
+      no_timing_signal:
+        - Drought
+        - Heat
+        - Excessive Heat
+        - Wildfire
+        - Dense Fog
+        - Frost/Freeze
+        - Rip Current
+        - High Surf
+        - Sleet
+        - Freezing Fog
+        - Dense Smoke
+        - Tsunami
+        - Sneakerwave
+      # Left out because they do not damage the grid.
+      no_grid_damage:
+        - Astronomical Low Tide
+        - Funnel Cloud
+        - Seiche
+        - Dust Devil
+      # The placebo check moves every storm this many days earlier and later. A matched type
+      # whose real matches are below min_lift times its placebo matches gets a warning.
+      placebo_shift_days: 7
+      min_lift: 1.25
+      # Windows the --real run of scripts/test_gold_storms_reliability_duckdb.py compares, as
+      # [lead_hours, lag_hours]. The first is the window the project started from (D-068).
+      window_candidates: [[12, 0], [12, 1], [3, 1], [0, 1], [0, 0]]
 
   nws_zones:
     # NWS public forecast zone to county correlation files (pipe-delimited, no header).
@@ -184,6 +248,12 @@ sources:
     xlsx_from_year: 2024
     years: [2022, 2023, 2024]
     raw_dir: data/raw/oe417
+    # D-075: OE-417 major incidents are compared with large EAGLE-I state days.
+    check:
+      # A state day is large in EAGLE-I when its county peaks add up to this many customers.
+      min_eaglei_customers: 50000
+      # Days a matching record on the other side may be away from the state day.
+      tolerance_days: 1
 
   profile:
     output_doc: docs/data_profile_sources.md
