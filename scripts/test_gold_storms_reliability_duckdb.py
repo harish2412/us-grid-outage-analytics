@@ -847,6 +847,9 @@ D061_EXCLUDED = [
     (2023, 2994, 53, 12),
     (2024, 2561, 80, 14),
 ]
+# Source gaps the findings cite (D-071, D-075).
+HOUSTON_OFFICE = "HGX"
+OE417_LAST_START_2024 = "2024-12-29"
 
 
 def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
@@ -1072,6 +1075,67 @@ def report_oe417(con: duckdb.DuckDBPyConnection) -> None:
     )
 
 
+def report_source_gaps(con: duckdb.DuckDBPyConnection) -> list[str]:
+    problems = []
+    print(
+        f"NOAA rows filed by the Houston forecast office ({HOUSTON_OFFICE}) per local begin month, "
+        "2024 (D-071)"
+    )
+    rows = con.execute(
+        f"""
+        WITH months AS (
+            SELECT CAST(202400 + m AS VARCHAR) AS begin_yearmonth
+            FROM range(1, 13) AS t(m)
+        )
+        SELECT m.begin_yearmonth, COUNT(s.event_id)
+        FROM months AS m
+        LEFT JOIN {SCHEMA}.bronze_noaa_storm_events AS s
+            ON s.begin_yearmonth = m.begin_yearmonth AND s.wfo = ?
+        GROUP BY m.begin_yearmonth
+        ORDER BY m.begin_yearmonth
+        """,
+        [HOUSTON_OFFICE],
+    ).fetchall()
+    print_table(["begin month", "rows"], rows)
+    if dict(rows)["202407"]:
+        problems.append(f"NOAA has July 2024 rows from {HOUSTON_OFFICE}, update D-071")
+
+    print(
+        "OE-417 incidents per summary year (D-075). Puerto Rico counts incidents placed in the "
+        "state by the area or by the utility named (D-080). No state counts incidents that name "
+        "LUMA, PREPA or Puerto Rico but still have none."
+    )
+    rows = con.execute(
+        f"""
+        SELECT year,
+               COUNT(DISTINCT incident_id) FILTER (WHERE state_abbr = 'PR'),
+               COUNT(DISTINCT incident_id) FILTER (
+                   WHERE state_abbr = 'PR' AND NOT regexp_matches(area_affected, 'Puerto ?Rico', 'i')
+               ),
+               COUNT(DISTINCT incident_id) FILTER (WHERE state_abbr = 'PR' AND MONTH(start_local) = 9),
+               COUNT(DISTINCT incident_id) FILTER (
+                   WHERE state_abbr IS NULL
+                     AND regexp_matches(area_affected, 'LUMA|PREPA|Puerto Rico', 'i')
+               ),
+               CAST(MAX(CAST(start_local AS DATE)) AS VARCHAR)
+        FROM {SCHEMA}.silver_oe417
+        GROUP BY year
+        ORDER BY year
+        """
+    ).fetchall()
+    print_table(
+        ["year", "Puerto Rico", "from the utility", "in September", "no state, names Puerto Rico",
+         "last start (local)"],
+        rows,
+    )
+    found = {r[0]: r[1:] for r in rows}
+    if found[2022][0] or found[2022][3]:
+        problems.append("OE-417 2022 has a Puerto Rico incident, update D-075")
+    if found[2024][4] != OE417_LAST_START_2024:
+        problems.append(f"OE-417 2024 ends on {found[2024][4]}, update D-075")
+    return problems
+
+
 def report_quality(con: duckdb.DuckDBPyConnection, years: list[int]) -> list[str]:
     print("Quality results (D-076)")
     columns = ", ".join(f"SUM(value) FILTER (WHERE year = {y})" for y in years)
@@ -1118,6 +1182,7 @@ def run_real(cfg: dict) -> bool:
     problems += report_reliability(con)
     problems += report_utilities(con)
     report_oe417(con)
+    problems += report_source_gaps(con)
     problems += report_quality(con, cfg["eaglei"]["years"])
     con.close()
     for warning in warnings:
