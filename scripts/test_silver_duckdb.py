@@ -1,0 +1,611 @@
+"""Run sql/databricks/02_silver.sql in DuckDB and report what each cleaning rule does.
+
+Three runs, in order:
+  1. Synthetic fixtures with a known expected flag for every reading (always run first).
+  2. One month of real data (default 2024-07, the Hurricane Beryl month).
+  3. All study years, with --all-years. The result is kept in
+     data/raw/_duckdb_tmp/silver_test.duckdb for follow-up queries.
+
+DuckDB stands in for Databricks: the Bronze tables are built here the way 01_bronze.sql builds
+them (all columns as text, plus source_file and loaded_at), then the silver SQL runs unchanged
+except for PARTITIONED BY, which DuckDB tables do not support.
+
+Usage:
+    uv run python scripts/test_silver_duckdb.py
+    uv run python scripts/test_silver_duckdb.py --month 2023-03
+    uv run python scripts/test_silver_duckdb.py --all-years
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import time
+from pathlib import Path
+
+import duckdb
+from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
+
+SILVER_SQL = PROJECT_ROOT / "sql" / "databricks" / "02_silver.sql"
+REGIONS_CSV = PROJECT_ROOT / "data" / "reference" / "state_regions.csv"
+SCHEMA = "workspace.outages"
+YEAR_COLUMNS = {
+    2022: ["fips_code", "county", "state", "customers_out", "run_start_time"],
+    2023: ["fips_code", "county", "state", "sum", "run_start_time"],
+    2024: [
+        "fips_code",
+        "county",
+        "state",
+        "customers_out",
+        "run_start_time",
+        "total_customers",
+    ],
+}
+FLAGS = ["is_dropout", "is_spike", "is_implausible", "is_overcount"]
+
+
+def sql_path(path: Path) -> str:
+    return "'" + path.as_posix().replace("'", "''") + "'"
+
+
+def connect(cfg: dict, database: Path | None) -> duckdb.DuckDBPyConnection:
+    db = cfg["duckdb"]
+    temp_dir = PROJECT_ROOT / db["temp_directory"]
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect()
+    con.execute(f"SET memory_limit = '{db['memory_limit']}'")
+    con.execute(f"SET threads = {int(db['threads'])}")
+    con.execute(f"SET temp_directory = {sql_path(temp_dir)}")
+    con.execute(f"SET TimeZone = '{db['timezone']}'")
+    target = sql_path(database) if database else "':memory:'"
+    con.execute(f"ATTACH {target} AS workspace")
+    con.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
+    return con
+
+
+def run_silver(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool) -> None:
+    for stmt in split_statements(render_sql(SILVER_SQL, cfg)):
+        stmt = re.sub(r"\s*PARTITIONED BY \([^)]*\)", "", stmt)
+        started = time.perf_counter()
+        con.execute(stmt)
+        if verbose:
+            first_line = " ".join(stmt.split())[:80]
+            print(f"  {time.perf_counter() - started:6.1f}s  {first_line}")
+
+
+def load_reference_bronze(
+    con: duckdb.DuckDBPyConnection, mcc_path: Path | None
+) -> None:
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE {SCHEMA}.bronze_state_regions AS
+        SELECT *, 'state_regions.csv' AS source_file, current_timestamp AS loaded_at
+        FROM read_csv({sql_path(REGIONS_CSV)}, header = true, all_varchar = true)
+        """
+    )
+    if mcc_path is not None:
+        # Read by position after the header line, as 01_bronze.sql does, so the BOM is skipped.
+        con.execute(
+            f"""
+            CREATE OR REPLACE TABLE {SCHEMA}.bronze_mcc AS
+            SELECT *, 'MCC.csv' AS source_file, current_timestamp AS loaded_at
+            FROM read_csv({sql_path(mcc_path)}, header = false, skip = 1, all_varchar = true,
+                          names = ['county_fips', 'customers'])
+            """
+        )
+
+
+def load_year_bronze(
+    con: duckdb.DuckDBPyConnection, year: int, path: Path, where: str
+) -> None:
+    columns = ", ".join(YEAR_COLUMNS[year])
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE {SCHEMA}.bronze_eaglei_{year} AS
+        SELECT {columns}, '{path.name}' AS source_file, current_timestamp AS loaded_at
+        FROM read_csv({sql_path(path)}, header = true, all_varchar = true)
+        {where}
+        """
+    )
+
+
+def print_table(headers: list[str], rows: list[tuple]) -> None:
+    def cell(header: str, value: object) -> str:
+        if isinstance(value, bool):
+            return str(value).lower()
+        if isinstance(value, int) and header != "year":
+            return f"{value:,}"
+        return "" if value is None else str(value)
+
+    text = [[cell(h, v) for h, v in zip(headers, row)] for row in rows]
+    widths = [
+        max(len(h), *(len(r[i]) for r in text)) if text else len(h)
+        for i, h in enumerate(headers)
+    ]
+    print("  " + "  ".join(h.rjust(w) for h, w in zip(headers, widths)))
+    for row in text:
+        print("  " + "  ".join(v.rjust(w) for v, w in zip(row, widths)))
+    print()
+
+
+# Synthetic fixtures. Each reading carries the flag it must end up with: None for a valid
+# reading, "removed" for a row that deduplication must drop.
+COUNTIES = {
+    "01001": ("Autauga", "Alabama", None),
+    "48201": ("Harris", "Texas", "1344930"),
+    "48039": ("Brazoria", "Texas", "150000"),
+    "04003": ("Cochise", "Arizona", "81291"),
+    "13107": ("Emanuel", "Georgia", "12649"),
+    "51530": ("Buena Vista", "Virginia", "1000"),
+    "02063": ("Chugach", "Alaska", None),
+    "72127": ("San Juan", "Puerto Rico", "800000"),
+    "72021": ("Bayamon", "Puerto Rico", "685249"),
+}
+
+MCC_ROWS = [
+    ("1001", "25000"),
+    ("48201", "1827686"),
+    ("48039", "140000"),
+    ("4003", "80000"),
+    ("13107", "12876"),
+    ("51530", "5000"),
+    ("72127", "700000"),
+    ("72021", "600000"),
+    ("Grand Total", "999"),
+]
+
+READINGS = [
+    # D-020 flooring and D-032 dedup, in the 2023 file ("sum" column).
+    ("01001", "2022-12-31 23:45:00", 3, None),
+    ("01001", "2023-03-22 20:15:00", 5, None),
+    ("01001", "2023-03-22 20:31:00", 7, None),
+    ("01001", "2023-03-22 20:45:00", 9, "removed"),
+    ("01001", "2023-03-22 20:46:00", 11, None),
+    ("01001", "2023-03-22 21:00:00", 4, None),
+    ("01001", "2023-03-22 21:00:00", 4, "removed"),
+    # Harris Beryl peak: clean evidence that the 2024 value is too small (D-021).
+    ("48201", "2024-07-08 19:00:00", 1650000, None),
+    ("48201", "2024-07-08 19:15:00", 1660703, None),
+    ("48201", "2024-07-08 19:30:00", 1655000, None),
+    # Harris rule order (D-031): dropouts first, so the true high reading survives.
+    ("48201", "2024-07-09 10:00:00", 1338147, None),
+    ("48201", "2024-07-09 10:15:00", 3161, "is_dropout"),
+    ("48201", "2024-07-09 10:30:00", 1328310, None),
+    ("48201", "2024-07-09 10:45:00", 3161, "is_dropout"),
+    ("48201", "2024-07-09 11:00:00", 1320000, None),
+    # Harris 2024-07-10 dropout: five lows, recovery 75 minutes after the drop (D-026 B).
+    ("48201", "2024-07-10 00:00:00", 1100000, None),
+    ("48201", "2024-07-10 00:15:00", 1098000, None),
+    ("48201", "2024-07-10 00:30:00", 1095633, None),
+    ("48201", "2024-07-10 00:45:00", 2323, "is_dropout"),
+    ("48201", "2024-07-10 01:00:00", 2400, "is_dropout"),
+    ("48201", "2024-07-10 01:15:00", 2500, "is_dropout"),
+    ("48201", "2024-07-10 01:30:00", 2410, "is_dropout"),
+    ("48201", "2024-07-10 01:45:00", 2350, "is_dropout"),
+    ("48201", "2024-07-10 02:00:00", 1050184, None),
+    ("48201", "2024-07-10 02:15:00", 1040000, None),
+    # Not dropouts: low span of 75 minutes.
+    ("48039", "2024-08-01 03:00:00", 50000, None),
+    ("48039", "2024-08-01 03:15:00", 100, None),
+    ("48039", "2024-08-01 03:30:00", 100, None),
+    ("48039", "2024-08-01 03:45:00", 100, None),
+    ("48039", "2024-08-01 04:00:00", 100, None),
+    ("48039", "2024-08-01 04:15:00", 100, None),
+    ("48039", "2024-08-01 04:30:00", 100, None),
+    ("48039", "2024-08-01 04:45:00", 45000, None),
+    # Not a dropout: recovery is not in the slot right after the last low.
+    ("48039", "2024-08-02 05:00:00", 50000, None),
+    ("48039", "2024-08-02 05:15:00", 300, None),
+    ("48039", "2024-08-02 05:45:00", 45000, None),
+    # Not a dropout: pre-drop reading under 100.
+    ("48039", "2024-08-03 06:00:00", 99, None),
+    ("48039", "2024-08-03 06:15:00", 1, None),
+    ("48039", "2024-08-03 06:30:00", 99, None),
+    # Dropout with a missing slot inside the low period.
+    ("48039", "2024-08-04 06:00:00", 50000, None),
+    ("48039", "2024-08-04 06:15:00", 200, "is_dropout"),
+    ("48039", "2024-08-04 06:45:00", 300, "is_dropout"),
+    ("48039", "2024-08-04 07:00:00", 48000, None),
+    # Cochise spike (D-027): above customers and 10x both adjacent readings.
+    ("04003", "2024-07-03 22:15:00", 16, None),
+    ("04003", "2024-07-03 22:30:00", 718642, "is_spike"),
+    ("04003", "2024-07-03 22:45:00", 347, None),
+    # Same value with the slot before it missing: no neighbour, so implausible, not a spike.
+    ("04003", "2024-07-04 22:15:00", 16, None),
+    ("04003", "2024-07-04 22:45:00", 718642, "is_implausible"),
+    ("04003", "2024-07-04 23:00:00", 347, None),
+    # A 10x jump below the customer count is a real short outage.
+    ("04003", "2024-07-05 10:00:00", 10, None),
+    ("04003", "2024-07-05 10:15:00", 50000, None),
+    ("04003", "2024-07-05 10:30:00", 12, None),
+    # Rule order: the neighbour before is a dropout, so no spike, and above 2x it is implausible.
+    ("04003", "2024-07-06 10:00:00", 5000, None),
+    ("04003", "2024-07-06 10:15:00", 100, "is_dropout"),
+    ("04003", "2024-07-06 10:30:00", 900000, "is_implausible"),
+    ("04003", "2024-07-06 10:45:00", 20, None),
+    ("04003", "2024-07-06 11:00:00", 15, None),
+    # Emanuel: clean reading above the 2024 value switches it to MCC, then it is an overcount.
+    ("13107", "2024-09-30 14:45:00", 12000, None),
+    ("13107", "2024-09-30 15:00:00", 13000, "is_overcount"),
+    ("13107", "2024-09-30 15:15:00", 12500, None),
+    # Safeguard: only a spike and implausible readings exceed the 2024 value, so no switch.
+    ("51530", "2024-09-01 10:00:00", 20, None),
+    ("51530", "2024-09-01 10:15:00", 15000, "is_spike"),
+    ("51530", "2024-09-01 10:30:00", 20, None),
+    ("51530", "2024-09-02 10:00:00", 2400, "is_implausible"),
+    ("51530", "2024-09-02 10:15:00", 2500, "is_implausible"),
+    ("51530", "2024-09-02 10:30:00", 2600, "is_implausible"),
+    # No denominator at all.
+    ("02063", "2024-02-01 00:00:00", 5, None),
+    ("02063", "2024-02-01 00:15:00", 6, None),
+    # Puerto Rico regions.
+    ("72127", "2024-09-18 06:00:00", 500000, None),
+    ("72021", "2024-09-18 06:00:00", 400000, None),
+]
+
+EXPECTED_DIM = {
+    "01001": (25000, "mcc_fallback"),
+    "48201": (1827686, "mcc_evidence"),
+    "48039": (150000, "eaglei_2024"),
+    "04003": (81291, "eaglei_2024"),
+    "13107": (12876, "mcc_evidence"),
+    "51530": (1000, "eaglei_2024"),
+    "02063": (None, "none"),
+    "72127": (800000, "eaglei_2024"),
+    "72021": (685249, "eaglei_2024"),
+    "72000": (1485249, "pr_island_2024"),
+}
+
+
+def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
+    for year, columns in YEAR_COLUMNS.items():
+        con.execute(
+            f"CREATE OR REPLACE TABLE {SCHEMA}.bronze_eaglei_{year} "
+            f"({', '.join(f'{c} VARCHAR' for c in columns)}, source_file VARCHAR, loaded_at TIMESTAMP)"
+        )
+    for fips, ts, value, _ in READINGS:
+        county, state, total = COUNTIES[fips]
+        year = int(ts[:4])
+        row = [fips, county, state, str(value), ts] + ([total] if year == 2024 else [])
+        placeholders = ", ".join("?" for _ in row)
+        con.execute(
+            f"INSERT INTO {SCHEMA}.bronze_eaglei_{year} VALUES ({placeholders}, ?, current_timestamp)",
+            row + [f"synthetic_{year}.csv"],
+        )
+    con.execute(
+        f"CREATE OR REPLACE TABLE {SCHEMA}.bronze_mcc "
+        "(county_fips VARCHAR, customers VARCHAR, source_file VARCHAR, loaded_at TIMESTAMP)"
+    )
+    con.executemany(
+        f"INSERT INTO {SCHEMA}.bronze_mcc VALUES (?, ?, 'synthetic_mcc.csv', current_timestamp)",
+        MCC_ROWS,
+    )
+
+
+def run_synthetic(cfg: dict) -> bool:
+    print("== Synthetic tests ==")
+    con = connect(cfg, None)
+    load_reference_bronze(con, None)
+    load_synthetic_bronze(con)
+    run_silver(con, cfg, verbose=False)
+
+    failures = []
+    rows = con.execute(
+        f"""
+        SELECT fips_code, strftime(reading_time, '%Y-%m-%d %H:%M:%S'), customers_out,
+               {", ".join(FLAGS)}, state_abbr, census_region, fema_region, pr_region
+        FROM {SCHEMA}.silver_outages
+        """
+    ).fetchall()
+    actual = {(r[0], r[1]): r for r in rows}
+
+    expected = {}
+    for fips, ts, value, flag in READINGS:
+        if flag == "removed":
+            continue
+        slot = ts[:14] + f"{int(ts[14:16]) // 15 * 15:02d}:00"
+        expected[(fips, slot)] = (value, flag)
+
+    if set(actual) != set(expected):
+        failures.append(
+            f"silver rows: missing {sorted(set(expected) - set(actual))}, "
+            f"unexpected {sorted(set(actual) - set(expected))}"
+        )
+    for key, (value, flag) in sorted(expected.items()):
+        row = actual.get(key)
+        if row is None:
+            continue
+        flags = dict(zip(FLAGS, row[3:7]))
+        set_flags = [name for name, on in flags.items() if on]
+        want = [flag] if flag else []
+        if row[2] != value or set_flags != want:
+            failures.append(
+                f"{key}: value {row[2]} flags {set_flags}, expected {value} {want}"
+            )
+
+    for key, row in actual.items():
+        if row[7] is None:
+            failures.append(f"{key}: no region match")
+    pr = actual.get(("72127", "2024-09-18 06:00:00"))
+    if pr and (pr[8], pr[9], pr[10]) != ("Territory", 2, "San Juan"):
+        failures.append(f"Puerto Rico region columns: {pr[8:11]}")
+    if actual.get(("48201", "2024-07-08 19:15:00"), [None] * 11)[10] is not None:
+        failures.append("pr_region must be NULL outside Puerto Rico")
+
+    dim = {
+        r[0]: (r[1], r[2], r[3])
+        for r in con.execute(f"SELECT * FROM {SCHEMA}.dim_county_customers").fetchall()
+    }
+    for fips, (customers, source) in EXPECTED_DIM.items():
+        got = dim.get(fips)
+        if got != (customers, source, customers is not None):
+            failures.append(
+                f"dim {fips}: {got}, expected {(customers, source, customers is not None)}"
+            )
+    if set(dim) != set(EXPECTED_DIM):
+        failures.append(f"dim rows: {sorted(dim)}")
+
+    stage_left = con.execute(
+        "SELECT COUNT(*) FROM duckdb_tables() WHERE table_name = 'silver_outages_stage'"
+    ).fetchone()[0]
+    if stage_left:
+        failures.append("silver_outages_stage was not dropped")
+
+    if failures:
+        print(f"  FAILED: {len(failures)} problems")
+        for failure in failures:
+            print(f"  - {failure}")
+    else:
+        print(
+            f"  passed: {len(expected)} readings and {len(EXPECTED_DIM)} denominators as expected"
+        )
+    print()
+    con.close()
+    return not failures
+
+
+def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
+    print("Normalize (D-018 to D-020, D-032): rows in bronze and silver")
+    rows = []
+    for year in years:
+        bronze, off_grid = con.execute(
+            f"""
+            WITH t AS (SELECT CAST(run_start_time AS TIMESTAMP) AS ts
+                       FROM {SCHEMA}.bronze_eaglei_{year})
+            SELECT COUNT(*), COUNT(*) FILTER (WHERE MINUTE(ts) % 15 <> 0 OR SECOND(ts) <> 0)
+            FROM t
+            """
+        ).fetchone()
+        silver = con.execute(
+            f"SELECT COUNT(*) FROM {SCHEMA}.silver_outages WHERE year = {year}"
+        ).fetchone()[0]
+        rows.append((year, bronze, off_grid, bronze - silver, silver))
+    print_table(
+        ["year", "bronze rows", "floored", "duplicates removed", "silver rows"], rows
+    )
+
+    print(
+        "Rules in D-031 order: readings flagged, and valid readings left after each step"
+    )
+    rows = con.execute(
+        f"""
+        SELECT
+            year,
+            COUNT(*) AS readings,
+            COUNT_IF(is_dropout) AS dropout,
+            COUNT(*) - COUNT_IF(is_dropout) AS after_dropout,
+            COUNT_IF(is_spike) AS spike,
+            COUNT(*) - COUNT_IF(is_dropout OR is_spike) AS after_spike,
+            COUNT_IF(is_implausible) AS implausible,
+            COUNT(*) - COUNT_IF(is_dropout OR is_spike OR is_implausible) AS valid,
+            COUNT_IF(is_overcount) AS overcount_capped
+        FROM {SCHEMA}.silver_outages
+        GROUP BY year
+        ORDER BY year
+        """
+    ).fetchall()
+    print_table(
+        [
+            "year",
+            "readings",
+            "dropout",
+            "left",
+            "spike",
+            "left",
+            "implausible",
+            "valid",
+            "overcount (capped)",
+        ],
+        rows,
+    )
+
+    print("Counties with at least one flagged reading")
+    rows = con.execute(
+        f"""
+        SELECT year,
+               COUNT(DISTINCT fips_code) FILTER (WHERE is_dropout),
+               COUNT(DISTINCT fips_code) FILTER (WHERE is_spike),
+               COUNT(DISTINCT fips_code) FILTER (WHERE is_implausible),
+               COUNT(DISTINCT fips_code) FILTER (WHERE is_overcount),
+               COUNT(*) FILTER (WHERE is_overcount OR is_implausible OR is_spike)
+        FROM {SCHEMA}.silver_outages
+        GROUP BY year
+        ORDER BY year
+        """
+    ).fetchall()
+    print_table(
+        [
+            "year",
+            "dropout",
+            "spike",
+            "implausible",
+            "overcount",
+            "readings above denominator",
+        ],
+        rows,
+    )
+
+    print("Spike readings")
+    rows = con.execute(
+        f"""
+        SELECT s.fips_code, s.county, s.state_abbr, s.reading_time, s.customers_out, d.customers
+        FROM {SCHEMA}.silver_outages AS s
+        JOIN {SCHEMA}.dim_county_customers AS d USING (fips_code)
+        WHERE s.is_spike
+        ORDER BY s.reading_time
+        """
+    ).fetchall()
+    print_table(
+        ["fips", "county", "state", "reading_time", "customers_out", "denominator"],
+        rows,
+    )
+
+    print("Denominators (D-021, D-022, D-029): counties and silver rows per branch")
+    year_cols = ", ".join(f"COUNT(*) FILTER (WHERE s.year = {y})" for y in years)
+    rows = con.execute(
+        f"""
+        SELECT d.denominator_source, COUNT(DISTINCT d.fips_code), {year_cols}
+        FROM {SCHEMA}.dim_county_customers AS d
+        LEFT JOIN {SCHEMA}.silver_outages AS s USING (fips_code)
+        GROUP BY d.denominator_source
+        ORDER BY 2 DESC
+        """
+    ).fetchall()
+    print_table(["source", "counties"] + [f"rows {y}" for y in years], rows)
+
+    rows = con.execute(
+        f"""
+        SELECT d.fips_code, ANY_VALUE(s.county), ANY_VALUE(s.state_abbr), d.customers,
+               d.denominator_source
+        FROM {SCHEMA}.dim_county_customers AS d
+        LEFT JOIN {SCHEMA}.silver_outages AS s USING (fips_code)
+        WHERE d.denominator_source NOT IN ('eaglei_2024')
+        GROUP BY ALL
+        ORDER BY d.denominator_source, d.fips_code
+        """
+    ).fetchall()
+    print_table(["fips", "county", "state", "customers", "source"], rows)
+
+    print("Checks")
+    rows = con.execute(
+        f"""
+        SELECT
+            COUNT(*) FILTER (WHERE state_abbr IS NULL) AS no_region,
+            COUNT(*) FILTER (WHERE pr_region IS NOT NULL) AS pr_rows,
+            COUNT(DISTINCT pr_region) AS pr_regions,
+            COUNT(*) - COUNT(DISTINCT (fips_code, reading_time)) AS duplicate_slots,
+            COUNT(*) FILTER (WHERE MINUTE(reading_time) % 15 <> 0) AS off_grid,
+            COUNT(*) FILTER (WHERE (is_dropout::INT + is_spike::INT + is_implausible::INT
+                                    + is_overcount::INT) > 1) AS multi_flag
+        FROM {SCHEMA}.silver_outages
+        """
+    ).fetchall()
+    print_table(
+        [
+            "no region",
+            "PR rows",
+            "PR regions",
+            "duplicate slots",
+            "off grid",
+            "two flags",
+        ],
+        rows,
+    )
+
+    cases = [
+        ("Harris dropout", "48201", "2024-07-10 00:15:00", "2024-07-10 02:15:00"),
+        ("Harris rule order", "48201", "2024-07-09 15:00:00", "2024-07-09 16:30:00"),
+        ("Cochise spike", "04003", "2024-07-03 22:00:00", "2024-07-03 23:00:00"),
+    ]
+    for name, fips, start, end in cases:
+        rows = con.execute(
+            f"""
+            SELECT reading_time, customers_out, {", ".join(FLAGS)}
+            FROM {SCHEMA}.silver_outages
+            WHERE fips_code = ? AND reading_time BETWEEN ? AND ?
+            ORDER BY reading_time
+            """,
+            [fips, start, end],
+        ).fetchall()
+        if rows:
+            print(f"{name} ({fips})")
+            print_table(
+                [
+                    "reading_time",
+                    "customers_out",
+                    "dropout",
+                    "spike",
+                    "implausible",
+                    "overcount",
+                ],
+                rows,
+            )
+
+
+def run_month(cfg: dict, month: str) -> None:
+    year = int(month[:4])
+    print(f"== One month of real data: {month} ==")
+    raw = PROJECT_ROOT / cfg["eaglei"]["raw_dir"]
+    con = connect(cfg, None)
+    load_reference_bronze(con, raw / "metadata" / "MCC.csv")
+    for y in YEAR_COLUMNS:
+        path = raw / str(y) / f"eaglei_outages_{y}.csv"
+        where = f"WHERE run_start_time LIKE '{month}%'" if y == year else "LIMIT 0"
+        load_year_bronze(con, y, path, where)
+    run_silver(con, cfg, verbose=True)
+    print(
+        "  Denominators here come from this month only, so they can differ from the full run.\n"
+    )
+    report(con, [year])
+    con.close()
+
+
+def run_all_years(cfg: dict) -> None:
+    print("== All study years ==")
+    raw = PROJECT_ROOT / cfg["eaglei"]["raw_dir"]
+    database = PROJECT_ROOT / cfg["duckdb"]["temp_directory"] / "silver_test.duckdb"
+    for leftover in (database, database.with_name(database.name + ".wal")):
+        leftover.unlink(missing_ok=True)
+    con = connect(cfg, database)
+    load_reference_bronze(con, raw / "metadata" / "MCC.csv")
+    years = sorted(YEAR_COLUMNS)
+    for year in years:
+        started = time.perf_counter()
+        load_year_bronze(con, year, raw / str(year) / f"eaglei_outages_{year}.csv", "")
+        print(f"  {time.perf_counter() - started:6.1f}s  bronze_eaglei_{year} loaded")
+    run_silver(con, cfg, verbose=True)
+    print()
+    report(con, years)
+    con.close()
+    print(
+        f"Kept {database.relative_to(PROJECT_ROOT).as_posix()} for follow-up queries."
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--month", default="2024-07", help="month for the sample run, YYYY-MM"
+    )
+    parser.add_argument(
+        "--all-years", action="store_true", help="also run on all study years"
+    )
+    args = parser.parse_args()
+    if (
+        not re.fullmatch(r"\d{4}-\d{2}", args.month)
+        or int(args.month[:4]) not in YEAR_COLUMNS
+    ):
+        parser.error(f"--month must be YYYY-MM within {sorted(YEAR_COLUMNS)}")
+
+    cfg = load_config()
+    if not run_synthetic(cfg):
+        return 1
+    run_month(cfg, args.month)
+    if args.all_years:
+        run_all_years(cfg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
