@@ -198,6 +198,7 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
   | 48019 | Bandera, TX | 1,495 | 33,685 | 22.5 |
 
 - **MCC fallback counties:** 02261 Valdez-Cordova AK and 72031 Carolina PR (see D-029). Valdez-Cordova has an MCC value of 5,469, with 114 rows in 2022 and 137 in 2023. It was split in 2019 into Chugach and Copper River.
+- **Later changes:** D-058 added an EIA referee for states where the 2024 values run high. The rule above still applies in every other state. The rule is now locked.
 
 ## D-022: Counties without any denominator
 
@@ -336,6 +337,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 - **Why:** A county missing from EAGLE-I is not covered, so giving it a denominator would invite a misleading zero in per-1,000 rankings. `XX000` is the usual FIPS code for a state-level total, so the island row sits in the same table with the same join key. Gold must use the `72000` row for Puerto Rico state metrics and must not sum the region rows, because the 2022 Carolina row (MCC fallback, municipio-level) overlaps the other regions.
 - **Puerto Rico note for gold:** Region rows are flagged against their own region denominator. Carolina has 128 readings in 2022 above its MCC value of 68,476 (peak 99,136), and in 2024 Bayamón (37), Ponce (18) and Mayagüez (2) read above their region totals. These are overcounts (capped), not implausible, so no reading is excluded. For island totals, gold should add the raw valid readings across regions and cap against the island total instead of capping each region.
 - **Rows affected:** 3,064 dimension rows. Branch counts match D-021 exactly. 3,051 counties use the 2024 value, 8 use MCC on evidence, 2 use the MCC fallback and 2 have none. The island row is 1,485,249.
+- **Later changes:** D-058 added two `denominator_source` values, `mcc_referee` and `eaglei_evidence`. Puerto Rico is outside the referee, so the island row is unchanged.
 
 ## D-034: Silver column names, region columns and partitioning
 
@@ -399,6 +401,8 @@ Counts below come from `scripts/test_gold_events_duckdb.py --real` and `scripts/
 | 1.00% | 81,551 / 79,128 / 83,491 | yes | no, 2 events | 277 |
 
 A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at 10,000 or more. Every share must keep each of them inside an event.
+
+**Later changes:** D-058 changed 468 denominators, so I reran the sensitivity test. 0.20% still holds with the same margins (1.43x, 3.17x and 1.32x) and the same safe range. Events at 0.20% are now 158,565 / 153,123 / 159,986, and 2,401 counties sit at the floor.
 
 ## D-040: Event boundaries, with flagged readings skipped like feed gaps (**Decided**)
 
@@ -505,7 +509,7 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
   Four of the ten are Puerto Rico regions in Hurricane Fiona. They are LUMA regions, not municipios, so they stay out of county rankings (D-029).
 - **Layout on Databricks:** `silver_outages` has 159 partitions (3 years by 53 states and territories) in 159 files, 264 MB in all. `gold_outage_events` has 8 files and 15.3 MB. Silver `source_file` holds the three Parquet file names (D-045).
 - **Rows affected:** none changed. This entry records a check.
-- **Later changes:** D-050 changed the silver layout to liquid clustering.
+- **Later changes:** D-050 changed the silver layout to liquid clustering. D-058 changed denominators, so the gold numbers in the table above are out of date. D-066 has the current ones.
 
 ---
 
@@ -565,3 +569,303 @@ These entries cover the downloads and the profile of NOAA Storm Events, the NWS 
 - **What:** `scripts/profile_sources.py` profiles the four sources with DuckDB, using the limits in config, and writes `docs/data_profile_sources.md`. As in D-012, it rewrites only the tables between the markers, and the key findings above them are mine. Every file is read as text, and every ORDER BY has a tiebreaker. The NOAA begin time is built from `BEGIN_YEARMONTH`, `BEGIN_DAY` and `BEGIN_TIME`, and UTC is that time minus the offset in `CZ_TIMEZONE`. NOAA state codes 99 and 96 are read as Puerto Rico (72) and the Virgin Islands (78). Each zone event is looked up in the NWS version in force on its begin date. NOAA counties and NWS counties are matched to EAGLE-I on the 5-digit FIPS. EIA service territories and OE-417 areas name counties only in words, so I match them on the state and a letters-only name with suffixes like "County" and "Parish" removed.
 - **Why:** Typed reads would hide the "." and "Unknown" values I need to count. `BEGIN_DATE_TIME` has a two-digit year, while the split columns are unambiguous and agree with it on every row. The UTC rule matches the documented times of Hurricane Ian's landfall and the Rolling Fork tornado to the minute. The project joins only on FIPS codes, so the name matches are measurements. They show how much a FIPS crosswalk would recover, and no pipeline step will join on names. Tiebreakers make two runs give identical tables, which I checked.
 - **Rows affected:** none changed. Raw files are read only.
+
+---
+
+## Silver for the new sources (Prompt 9b)
+
+The counts below come from `scripts/test_silver_duckdb.py --all-years`, `scripts/test_gold_events_duckdb.py --real`, `scripts/sensitivity_event_threshold.py`, `scripts/denominator_referee.py` and `scripts/test_sources_duckdb.py --real`. D-066 records the Databricks run. Times are UTC.
+
+## D-058: EIA referees the 2024 customer counts in states where they run high (**Decided**)
+
+- **What:** EIA-861 state customer totals now check the D-021 denominators. A state becomes a referee state when its summed 2024 `total_customers` is more than 10% above the EIA count and MCC is closer to EIA than that sum. Puerto Rico stays out, because EAGLE-I reports it by LUMA region (D-029). Inside a referee state each county is decided again.
+  1. It keeps its 2024 value when that value is larger than MCC and a clean reading also exceeds MCC (`eaglei_evidence`).
+  2. Otherwise it takes MCC (`mcc_referee`).
+  3. A county with no MCC value keeps its 2024 value (`eaglei_fallback`). No such county exists in 2022-2024.
+
+  Counties in all other states follow D-021 as before. Clean readings are the ones the D-021 safeguard counts. The EIA count adds `TOTAL / Customers / Count` over Parts A, B and D for 2024. It leaves out 'Behind the Meter' owners and keeps the Adjustment rows (D-059). The 10% margin is `eia_referee_max_excess` in config. This entry locks D-021.
+- **Why:** The profile found 2024 values far above EIA in some states (finding 1 in `docs/data_profile_sources.md`). Massachusetts is 2.08 times EIA and South Carolina 1.93 times. A denominator that is too large makes outages per 1,000 customers too small, so those states would look more reliable than they are. EIA is the official count, but it is kept by utility and state, not by county. So EIA decides which states to fix and MCC gives the county split. The second condition keeps a state on its 2024 values when MCC is even further off. North Carolina is that case, with MCC at 0.31 times EIA. The county rule is the D-021 idea turned around. A county cannot have more customers out than customers, so a clean reading above MCC proves MCC is too small there.
+- **States checked:** 13 states differ from EIA by more than 10%, and 9 of them switch. NC stays because MCC is further from EIA. DC, NE and AK are below EIA, not above.
+
+  | State | EIA 2024 | EAGLE-I 2024 | / EIA | MCC | / EIA | Denominator before | After | Change | Counties to MCC | Kept on evidence |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | MA | 3,273,330 | 6,799,970 | 2.08 | 3,298,434 | 1.01 | 6,799,970 | 3,304,205 | -51.4% | 13 | 1 |
+  | SC | 2,991,209 | 5,758,961 | 1.93 | 2,832,284 | 0.95 | 5,758,961 | 3,339,926 | -42.0% | 36 | 10 |
+  | HI | 484,669 | 668,078 | 1.38 | 504,268 | 1.04 | 668,078 | 504,268 | -24.5% | 5 | 0 |
+  | MO | 3,347,315 | 4,321,653 | 1.29 | 2,892,799 | 0.86 | 4,321,653 | 2,946,233 | -31.8% | 110 | 5 |
+  | SD | 516,156 | 658,178 | 1.28 | 471,806 | 0.91 | 658,178 | 480,157 | -27.0% | 60 | 6 |
+  | NC | 5,827,707 | 7,115,460 | 1.22 | 1,821,437 | 0.31 | 7,115,460 | 7,115,460 | 0.0% | 0 | 0 |
+  | VA | 4,103,962 | 4,915,491 | 1.20 | 3,962,973 | 0.97 | 4,917,081 | 4,046,465 | -17.7% | 109 | 23 |
+  | FL | 11,746,863 | 14,032,596 | 1.19 | 11,192,057 | 0.95 | 14,032,596 | 11,627,878 | -17.1% | 58 | 9 |
+  | DE | 531,590 | 627,374 | 1.18 | 508,412 | 0.96 | 627,374 | 508,412 | -19.0% | 3 | 0 |
+  | OK | 2,197,270 | 2,481,257 | 1.13 | 2,066,485 | 0.94 | 2,481,257 | 2,073,995 | -16.4% | 75 | 2 |
+  | DC | 345,680 | 308,844 | 0.89 | 325,122 | 0.94 | 308,844 | 308,844 | 0.0% | 0 | 0 |
+  | NE | 1,131,588 | 977,635 | 0.86 | 1,036,741 | 0.92 | 977,635 | 977,635 | 0.0% | 0 | 0 |
+  | AK | 356,597 | 267,310 | 0.75 | 335,515 | 0.94 | 272,779 | 272,779 | 0.0% | 0 | 0 |
+
+- **SAIDI check:** I rebuilt a SAIDI for each state from EAGLE-I as valid readings times 15 minutes per year over 2022-2024. I divided it by each customer count and compared it with the customer-weighted EIA SAIDI with major event days. EAGLE-I misses short outages and EIA misses utilities that do not report, so the two should be close but not equal. In the nine switched states the ratio per EIA customer is 0.90 to 1.36. That sits inside the range of the states that do not switch, which is 0.81 to 1.41 apart from DC (2.34) and ND (0.54). Per 2024 customer SC falls to 0.46 and MA to 0.58, far below every other state. In HI, SD and DE the 2024 counts give a ratio near 1.0, so the SAIDI check alone would not switch them. Their customer totals do.
+
+  | State | EIA SAIDI (minutes) | Ratio per EIA customer | Ratio per 2024 customer | Ratio per MCC customer |
+  |---|---|---|---|---|
+  | HI | 333 | 1.36 | 0.99 | 1.31 |
+  | SD | 161 | 1.31 | 1.01 | 1.41 |
+  | MA | 173 | 1.21 | 0.58 | 1.20 |
+  | DE | 102 | 1.19 | 0.99 | 1.23 |
+  | VA | 411 | 1.08 | 0.90 | 1.11 |
+  | FL | 877 | 1.08 | 0.89 | 1.11 |
+  | MO | 248 | 1.04 | 0.80 | 1.20 |
+  | OK | 454 | 0.94 | 0.82 | 0.99 |
+  | SC | 1,227 | 0.90 | 0.46 | 0.93 |
+
+- **Rankings before and after:** "Before" has the referee off and "after" has it on. Both use the 0.20% event threshold. The measure is customer-hours lost in events per 1,000 customers per year, averaged over 2022-2024. The same 25 states make the top 25 both times. SC moves from 12th to 5th, and FL stays 6th with a higher value. OK, VA and HI each move up two places. The others move down one to three places only because those states passed them. Their values do not change.
+
+  | Rank | Before | Value | After | Value |
+  |---|---|---|---|---|
+  | 1 | PR | 101,878 | PR | 101,878 |
+  | 2 | VI | 66,925 | VI | 66,925 |
+  | 3 | ME | 29,975 | ME | 29,975 |
+  | 4 | WV | 16,457 | WV | 16,457 |
+  | 5 | MI | 12,684 | SC | 15,618 |
+  | 6 | FL | 12,081 | FL | 14,651 |
+  | 7 | VT | 10,889 | MI | 12,684 |
+  | 8 | GA | 10,623 | VT | 10,889 |
+  | 9 | TX | 9,794 | GA | 10,623 |
+  | 10 | LA | 9,578 | TX | 9,794 |
+  | 11 | NH | 9,385 | LA | 9,578 |
+  | 12 | SC | 8,971 | NH | 9,385 |
+  | 13 | KY | 8,759 | KY | 8,759 |
+  | 14 | AK | 8,419 | AK | 8,419 |
+  | 15 | AR | 7,998 | AR | 7,998 |
+  | 16 | NC | 7,829 | NC | 7,829 |
+  | 17 | TN | 7,006 | TN | 7,006 |
+  | 18 | MS | 6,981 | MS | 6,981 |
+  | 19 | OH | 6,799 | OH | 6,799 |
+  | 20 | OR | 6,032 | OK | 6,618 |
+  | 21 | WA | 5,949 | VA | 6,484 |
+  | 22 | OK | 5,501 | HI | 6,334 |
+  | 23 | VA | 5,322 | OR | 6,032 |
+  | 24 | HI | 4,684 | WA | 5,949 |
+  | 25 | IN | 4,272 | IN | 4,272 |
+
+  The county top 25 uses ranking-eligible counties only. 24 counties stay in it with the same values. Suwannee FL (`mcc_referee`) comes in at 19th from 68th, and Wilkinson MS drops out from 25th. Wilkinson is the frozen feed in D-044.
+
+  | Rank | Before | Value | After | Value |
+  |---|---|---|---|---|
+  | 1 | Yancey NC | 168,700 | Yancey NC | 168,700 |
+  | 2 | Mitchell NC | 136,431 | Mitchell NC | 136,431 |
+  | 3 | Atkinson GA | 131,822 | Atkinson GA | 131,822 |
+  | 4 | Jeff Davis GA | 104,832 | Jeff Davis GA | 104,832 |
+  | 5 | St. John VI | 98,059 | St. John VI | 98,059 |
+  | 6 | Hamilton NY | 90,585 | Hamilton NY | 90,585 |
+  | 7 | St. Thomas VI | 87,902 | St. Thomas VI | 87,902 |
+  | 8 | Austin TX | 84,804 | Austin TX | 84,804 |
+  | 9 | Madison FL | 81,467 | Madison FL | 81,467 |
+  | 10 | Taylor FL | 80,376 | Taylor FL | 80,376 |
+  | 11 | Waller TX | 80,055 | Waller TX | 80,055 |
+  | 12 | Appling GA | 79,438 | Appling GA | 79,438 |
+  | 13 | Jefferson GA | 76,288 | Jefferson GA | 76,288 |
+  | 14 | Franklin VA | 76,039 | Franklin VA | 76,039 |
+  | 15 | Coffee GA | 70,072 | Coffee GA | 70,072 |
+  | 16 | Hamilton FL | 68,335 | Hamilton FL | 68,335 |
+  | 17 | San Jacinto TX | 67,232 | San Jacinto TX | 67,232 |
+  | 18 | Henderson NC | 67,184 | Henderson NC | 67,184 |
+  | 19 | Pierce GA | 65,205 | Suwannee FL | 66,301 |
+  | 20 | Lowndes GA | 64,993 | Pierce GA | 65,205 |
+  | 21 | Jefferson FL | 64,694 | Lowndes GA | 64,993 |
+  | 22 | Clay WV | 63,352 | Jefferson FL | 64,694 |
+  | 23 | Lincoln GA | 62,329 | Clay WV | 63,352 |
+  | 24 | Alcona MI | 61,104 | Lincoln GA | 62,329 |
+  | 25 | Wilkinson MS | 60,814 | Alcona MI | 61,104 |
+
+  Madison, Taylor, Hamilton and Jefferson FL and Franklin VA keep their 2024 value on evidence, so their values do not move.
+- **National totals:**
+
+  | | Before | After |
+  |---|---|---|
+  | Ranking-eligible counties | 3,014 | 3,008 |
+  | Customers in eligible counties | 177,214,746 | 165,781,137 |
+  | Event customer-hours | 3,677,406,382 | 3,685,392,782 |
+  | Events | 465,496 | 471,674 |
+
+  Six South Dakota counties fall below the 1,000-customer floor on MCC (D-023). They are Bennett, Buffalo, Campbell, Jackson, Jones and Sully. Events and customer-hours rise a little, because smaller denominators give lower event thresholds in the switched counties (D-039).
+- **Known limitations:** MCC gives each county its share inside a state, and that split can be wrong in either direction. Palm Beach FL (12099) falls from 1,125,809 to MCC's 539,728. Its highest clean reading is 78,946, below both counts, so the readings cannot settle it. The Florida total now sits about 1% below EIA, but single counties like Palm Beach may still be off. Fairfax city VA (51600) shows the other side. Its 2024 value of 142,597 is far too large for a small independent city, and MCC's 12,701 is likely right. County per-1,000 values in the nine switched states carry more doubt than state values. Findings should say so for any `mcc_referee` county that ranks high, such as Suwannee FL.
+- **Edge fix:** While testing I found that `is_jump` in the silver stage was NULL for each county's first and last reading, because they have no neighbour. `NOT is_jump` then dropped those readings from the clean peak. A synthetic county with a single reading showed it. A missing neighbour now counts as no jump. On the real data the branch counts and flag counts are the same with and without the fix.
+- **Rows affected:** 525 counties change branch and 468 of them get a new value. 468 move from the 2024 value to MCC and 56 keep the 2024 value on evidence. Galax VA (51640) moves from `mcc_evidence` to `mcc_referee` with the same MCC value. The flag counts in D-024 to D-028 stay the same. A county moves down to MCC only when no clean reading exceeds MCC, so the smaller denominators add no overcounts. The gold numbers after the change are in D-066.
+
+  | Branch | Counties | Rows 2022 | Rows 2023 | Rows 2024 |
+  |---|---|---|---|---|
+  | 2024 `total_customers` | 2,527 | 21,219,511 | 21,397,314 | 22,823,604 |
+  | 2024 value kept on evidence | 56 | 443,997 | 437,516 | 502,320 |
+  | MCC on evidence (D-021) | 7 | 78,812 | 91,841 | 107,527 |
+  | MCC fallback | 2 | 32,735 | 137 | 0 |
+  | MCC by referee | 469 | 4,021,376 | 4,174,208 | 4,267,810 |
+  | No denominator | 2 | 34 | 35 | 73 |
+
+## D-059: EIA Adjustment rows belong in the customer count
+
+- **What:** `scripts/profile_sources.py` now keeps EIA's Adjustment rows when it adds customers by state. Those rows have utility number 99999 and a blank owner. The old filter `"Ownership" <> 'Behind the Meter'` dropped them, because a comparison with NULL is never true. The filter is now `COALESCE("Ownership", '') <> 'Behind the Meter'`. I updated finding 1 and the customer coverage in finding 5 of `docs/data_profile_sources.md` to match.
+- **Why:** The Adjustment rows stand for the small utilities that file the short form, so they are real customers. Leaving them out made EIA too small, and EAGLE-I looked further above EIA than it is. A NULL comparison drops rows without any error, which made the bug easy to miss.
+- **Rows affected:** none in the pipeline. The EIA totals rise from 156,184,824 / 158,260,186 / 159,986,715 to 160,595,614 / 162,017,023 / 163,921,931. EAGLE-I goes from 1.105 to 1.078 times EIA nationally, and the states more than 10% above EIA drop from 15 to 10. The customer coverage of SAIDI reporters falls from 68.85 / 68.67 / 68.92% to 66.96 / 67.08 / 67.26%. The silver referee in D-058 and `scripts/denominator_referee.py` both use the corrected count.
+
+## D-060: Bronze tables for the new sources
+
+- **What:** `01_bronze.sql` now also builds nine bronze tables. Every column is STRING with an explicit schema, plus `source_file` and `loaded_at`, as in D-036.
+
+  | Table | Source | Read as |
+  |---|---|---|
+  | `bronze_noaa_storm_events` | NOAA details files in `noaa_storms/<year>/` | gzip CSV with a header |
+  | `bronze_nws_zone_counties` | NWS zone-county files in `nws_zones/<year>/` | pipe-separated text, no header |
+  | `bronze_eia861_reliability` | `Reliability_<year>.xlsx`, states and territories sheets | Parquet copy |
+  | `bronze_eia861_sales` | `Sales_Ult_Cust_<year>.xlsx`, states and territories sheets | Parquet copy |
+  | `bronze_oe417_2022`, `_2023`, `_2024` | DOE-417 annual summaries | Parquet copy, one table per year |
+  | `bronze_pr_municipio_regions` | `data/reference/pr_municipio_regions.csv` (D-062) | CSV |
+  | `bronze_oe417_event_types` | `data/reference/oe417_event_types.csv` (D-065) | CSV |
+
+  `scripts/convert_sources.py` writes the Parquet copies. Every cell is written as text and nothing is cleaned. Title, header and footer rows are dropped, each column gets a short name by position and `source_row` keeps the spreadsheet row number. The header labels must match the expected ones exactly, so a layout change stops the run. The runner uploads the new files in the same folders as on my machine (D-046).
+- **Why:** Databricks SQL cannot read Excel files, and these workbooks spread their headers over two or three rows. Converting them once in Python gives bronze a plain table. Text cells keep the raw values, like the EAGLE-I Parquet copies (D-045). `source_row` lets every bronze row point back to its cell. OE-417 gets one table per year because its columns change every year (finding 5), and silver unions them. The NOAA and NWS files are already plain text, so bronze reads them as they are.
+- **Rows affected:** none changed. Bronze holds 69,887 / 75,593 / 69,802 NOAA rows, 33,222 NWS lines across seven files, 964 / 970 / 974 reliability rows, 2,842 / 2,832 / 2,828 sales rows, 390 / 348 / 622 OE-417 rows, 78 municipios and 28 crosswalk labels.
+
+## D-061: NOAA storm events in silver, one row per event and county (**Decided**)
+
+- **What:** `04_silver_sources.sql` builds `silver_storm_events` with one row per NOAA event per county.
+  - Times come from the split begin and end columns (D-057). UTC is the local time minus the offset written in `CZ_TIMEZONE`. So `CST-6` adds 6 hours, and the 231 rows with a daylight label like `PDT-7` use the offset they state.
+  - County events (`CZ_TYPE` C) keep their county. Zone events (Z) are looked up in the NWS file in force on the local begin date. A zone missing from that file falls back to the newest of the seven files that has it. `location_source` says which of the three happened, and `zone_version` names the file used.
+  - NOAA state code 99 becomes 72 (Puerto Rico) and 96 becomes 78 (Virgin Islands). Codes 80 to 95 are marine areas. Samoa (97) and Guam (98) are outside the EAGLE-I area.
+  - Damage text like `2.5K` becomes whole dollars, with K, M and B for thousands, millions and billions.
+  - The table keeps `event_id`, `episode_id`, `event_type`, the UTC begin and end, `cz_timezone`, damage, direct and indirect deaths and injuries, `event_county_count` and `source_file`.
+  - `year` is the UTC year of the begin time, the same as in `silver_outages`.
+
+  Events that get no county row go to `silver_storm_events_excluded` with the reason `marine_zone`, `outside_eaglei_area` or `zone_not_found`. A stage table holds the typed events for both tables and is dropped at the end.
+- **Why:** EAGLE-I is in UTC (D-017), so storms must be in UTC to line up with outages. The offset each NOAA office wrote is the most direct reading of its own times. The UTC rule matches the documented times of Hurricane Ian's landfall and the Rolling Fork tornado to the minute. The NWS file in force on the event date is the one NOAA used, and the newest file alone misses 1,069 / 396 / 226 land zone events (D-053). The fallback catches the few zones the dated file does not list. One row per county is the grain that joins to `silver_outages` on FIPS. Damage, deaths and injuries belong to the whole event, so they repeat on each county row. `event_county_count` lets a sum divide them back, and the table comment says so. Four events in the 2024 file begin after 20:00 EST on 2024-12-31 and fall in 2025 UTC. They stay, so a 2025 load can match them.
+- **Rows affected:** every bronze event lands in silver or in the excluded table.
+
+  | File year | Bronze events | In silver | Marine zone | Outside area | Zone not found |
+  |---|---|---|---|---|---|
+  | 2022 | 69,887 | 66,846 | 2,989 | 47 | 5 |
+  | 2023 | 75,593 | 72,534 | 2,994 | 53 | 12 |
+  | 2024 | 69,802 | 67,147 | 2,561 | 80 | 14 |
+
+  | File year | County events | Dated zone events | Fallback zone events | Rows |
+  |---|---|---|---|---|
+  | 2022 | 32,906 | 33,927 | 13 | 76,207 |
+  | 2023 | 42,481 | 30,036 | 17 | 80,467 |
+  | 2024 | 39,693 | 27,391 | 63 | 75,741 |
+
+  By UTC year the table holds 76,142 / 80,532 / 75,737 rows in 2022 / 2023 / 2024 and 4 in 2025. No damage value fails to parse. Counted once per event, property damage is $49,054,157,920 and crop damage $4,465,783,680.
+
+## D-062: Puerto Rico municipios map to LUMA regions, and storms outside EAGLE-I stay out of matches (**Decided**)
+
+- **What:** `scripts/pr_regions.py` writes `data/reference/pr_municipio_regions.csv`. It gives each of the 78 municipios its LUMA region and the FIPS code EAGLE-I uses for that region. The rows are read off LUMA's map "LUMA Energy Operational Regions, Districts and Customer Counts", dated 2024-02-01 and filed with the Puerto Rico Energy Bureau (https://energia.pr.gov/wp-content/uploads/sites/7/2025/10/LUMA-Energy-Operational-Regions-Districts-and-Costumer-Counts.pdf). The script refuses to write the file unless the municipio counts add up to the six region totals and the island total printed on the map, and the 78 codes match the NWS file. In `silver_storm_events`, `eaglei_fips` is the region FIPS for Puerto Rico and the county FIPS everywhere else. In 2022, storms in the San Juan region also get `eaglei_fips_alt = '72031'` and `eaglei_match_approximate = true`. `eaglei_covered` is true when `eaglei_fips` is a county in `dim_county_customers`. Only covered rows may match an outage. The rest stay in silver and are counted in the quality results.
+- **Why:** NOAA codes Puerto Rico by municipio, but EAGLE-I reports it by LUMA region under the FIPS code of the municipio each region is named after (D-029). Without the map no Puerto Rico county event could match. In 2022 EAGLE-I also reports Carolina apart from the San Juan region (D-033), and I cannot tell which part of the region that row covers. So 2022 San Juan region storms match both, flagged approximate. Storms in counties EAGLE-I does not cover have no readings at all, so a match there would always look like a storm with no outage. Keeping them in silver lets the quality results count them.
+- **Rows affected:** by UTC year, Puerto Rico has 573 / 598 / 1,916 rows. 131 rows in 2022 carry the Carolina alternative, and all 131 are flagged approximate. 1,616 / 1,829 / 1,522 events have no covered county, and 2,163 / 2,169 / 1,788 rows are not covered.
+
+## D-063: Utility reliability in silver with four size bands (**Decided**)
+
+- **What:** `silver_utility_reliability` has one row per utility, state and year from the EIA-861 reliability sheets. A row reports SAIDI and SAIFI under the IEEE standard or under another standard, never both. `reporting_standard` says which, and the metric columns take that standard's values. These are SAIDI and SAIFI with and without major event days and the customer count. "." becomes NULL. Some utilities report an average customer count like 12928.4, which is rounded to whole customers. `size_band` puts the customer count into four bands set in `sources.eia861.size_bands` in config.
+
+  | Band | Customers |
+  |---|---|
+  | Under 10k | fewer than 10,000 |
+  | 10k to 100k | 10,000 to 99,999 |
+  | 100k to 1M | 100,000 to 999,999 |
+  | 1M and over | 1,000,000 or more |
+
+  American Samoa, Guam and the Northern Mariana Islands are left out because EAGLE-I does not cover them.
+- **Why:** SAIDI depends a lot on size. One long outage at a small co-op can give it a SAIDI no large utility would reach, so utility comparisons stay inside a band. Bands at powers of ten are easy to explain, and the smallest band still holds 41 utility-state rows a year. The IEEE standard and the other standards define major event days differently, so rankings must also stay inside one standard. Rounding the 40 average counts moves none of them across a band edge, and it keeps `customers` a whole number like everywhere else in the project.
+- **Rows affected:** 964 / 970 / 974 bronze rows. Dropping AS, GU and MP (3 / 2 / 2) leaves 961 / 968 / 972 rows, with no repeated utility and state. IEEE covers 717 / 735 / 748 rows and other standards 244 / 233 / 224. 13 / 12 / 15 rows have an average customer count.
+
+  | Band | 2022 | 2023 | 2024 |
+  |---|---|---|---|
+  | Under 10k | 136 | 139 | 138 |
+  | 10k to 100k | 630 | 630 | 640 |
+  | 100k to 1M | 154 | 156 | 152 |
+  | 1M and over | 41 | 41 | 42 |
+  | No customer count | 0 | 2 | 0 |
+
+## D-064: OE-417 incidents in silver, with times in an assumed zone (**Decided**)
+
+- **What:** `silver_oe417` unions the three yearly bronze tables. `incident_id` is the year and the row number in the summary, like `2024-0007`. The grain is one row per incident and state named in `Area Affected`. An incident that names no state keeps one row with no state.
+  - Dates are `mm/dd/yyyy` text or Excel serial numbers. Times are fractions of a day before 2024 and `hh:mm AM/PM` after. Values like "Unknown" or "N/A" become NULL, and `restore_known` says whether a restore time exists.
+  - States are found by name between separators, so Kansas never matches inside Arkansas and Virginia never inside West Virginia.
+  - The summaries drop the time zone the filer chose. So times are read in the main zone of the first state named, which is the zone of most of its lines in the newest NWS file. `times_approximate` is true when the states named span more than one zone.
+  - `customers_affected` and `demand_loss_mw` are numbers with commas removed. They belong to the incident and repeat on each state row, which the table comment says.
+- **Why:** OE-417 can confirm a cause and the states hit, while timing comes from EAGLE-I (finding 5). An approximate UTC time is close enough to line an incident up with EAGLE-I events, and the flag keeps the doubt visible. One row per state lets the table join to state results on the state code.
+- **Rows affected:**
+
+  | Year | Incidents | State rows | No state | No start | Start in UTC | Restore known | Approximate | Customers affected |
+  |---|---|---|---|---|---|---|---|---|
+  | 2022 | 390 | 520 | 0 | 0 | 390 | 335 | 139 | 13,178,009 |
+  | 2023 | 348 | 457 | 38 | 32 | 278 | 297 | 147 | 9,761,854 |
+  | 2024 | 622 | 766 | 0 | 0 | 622 | 425 | 242 | 63,166,129 |
+
+  The 38 incidents in 2023 with no state name a utility instead, such as "LUMA Energy". The 32 with no start have a blank begin date. The assumed zones are Chicago for 502 incidents, New York 405, Los Angeles 243, Puerto Rico 109, Denver 52 and Phoenix 11, with 38 that have none.
+
+## D-065: One cause per OE-417 incident from a crosswalk (**Decided**)
+
+- **What:** `data/reference/oe417_event_types.csv` maps the 28 event type labels in the 2022-2024 summaries to the 14 categories of the 2024 form. A report can tick several types, and the incident then takes the category with the lowest rank. Labels match without case or spaces, between separators. A report with no known label gets `Unknown`. `is_weather` marks the weather category.
+
+  | Rank | Category | Other labels mapped to it |
+  |---|---|---|
+  | 1 | Weather or natural disaster | Severe Weather, Sever Weather |
+  | 2 | Physical attack | Actual Physical Attack, Sabotage |
+  | 3 | Threat of physical attack | |
+  | 4 | Vandalism | |
+  | 5 | Theft | |
+  | 6 | Cyber event | Cyber event (information technology), Cyber event (operational technology) |
+  | 7 | Suspicious activity | |
+  | 8 | Fuel supply emergency | Fuel Supply Deficiency, the long 2024 fuel label |
+  | 9 | Generator loss or failure | Generation Inadequacy, the long 2024 generator label |
+  | 10 | Transmission equipment failure | Transmission Interruption, the long 2024 transmission label |
+  | 11 | Failure at high voltage substation or switchyard | |
+  | 12 | Operator action | System Operations, Operator action(s) |
+  | 13 | Other | Distribution Interruption |
+  | 14 | Unknown | |
+
+- **Why:** The 2024 form renamed and split the event types (finding 5), so a trend across years needs one list. I used the 2024 categories because they are the current form. Weather ranks first because this project is about storms. A storm that also trips a transmission line is a weather incident for my questions. Deliberate acts come next, then equipment and operations, with Other and Unknown last. Old labels map by meaning. "Sever Weather" is a typo in the 2022 summary. The 2024 summary also uses long forms of three category names, like "Generator loss or failure not due to fuel supply interruption or deficiency or transmission failure." "Distribution Interruption" goes to Other because the 2024 form has no distribution category.
+- **Rows affected:** 9 incidents list only "Additional Information/Comments" as their event type and get `Unknown`.
+
+  | Cause | 2022 | 2023 | 2024 | Total |
+  |---|---|---|---|---|
+  | Weather or natural disaster | 95 | 81 | 133 | 309 |
+  | Vandalism | 80 | 80 | 60 | 220 |
+  | Suspicious activity | 57 | 61 | 44 | 162 |
+  | Physical attack | 26 | 27 | 79 | 132 |
+  | Operator action | 87 | 18 | 8 | 113 |
+  | Other | 0 | 28 | 73 | 101 |
+  | Generator loss or failure | 4 | 9 | 78 | 91 |
+  | Unknown | 0 | 9 | 62 | 71 |
+  | Transmission equipment failure | 27 | 17 | 8 | 52 |
+  | Cyber event | 9 | 4 | 34 | 47 |
+  | Fuel supply emergency | 5 | 1 | 14 | 20 |
+  | Theft | 0 | 5 | 13 | 18 |
+  | Threat of physical attack | 0 | 2 | 12 | 14 |
+  | Failure at high voltage substation or switchyard | 0 | 6 | 4 | 10 |
+
+## D-066: Databricks matches DuckDB for the new sources and the referee
+
+- **What:** I ran `scripts/run_databricks.py` with every step. It converted the workbooks, uploaded 21 new files and ran `01_bronze.sql` to `04_silver_sources.sql` on my Free Edition warehouse. The compare step checks the D-049 numbers again with their new values and adds checks for every new table. The expected values are the DuckDB results in D-058 to D-065.
+- **Fix:** The first run differed in one check. Reliability rows and standards matched, but 13 / 12 / 15 rows had no customer count on Databricks. Those utilities report an average count like 12928.4. DuckDB's `TRY_CAST` rounds that text to a whole number, while Databricks returns NULL. The rows then lost their size band. `04_silver_sources.sql` now casts the text to DOUBLE, rounds it and casts the result to BIGINT. Both engines give the same answer that way, and the DuckDB numbers did not change. The synthetic test now uses 9999.4 and 9999.6 as customer counts to check the rounding at a band edge. The sales and OE-417 counts hold no decimals, so their casts stay as they are.
+- **Why:** The two engines read the same SQL but do not cast text the same way. Row counts alone would have missed this, because no row went missing. The customer sum and the band counts caught it, which is why the compare checks sums and not only rows.
+- **Run time:** bronze 52 seconds, silver 116 seconds, gold 14 seconds and the new silver tables 23 seconds. That is about 3.5 minutes for the SQL.
+- **Comparison:** all 104 rows of the compare step match DuckDB. The main values follow.
+
+  | Check | Values (2022 / 2023 / 2024 where split) | Source |
+  |---|---|---|
+  | Denominator branches | 2,527 on the 2024 value, 56 kept on evidence, 7 on MCC evidence, 2 on the MCC fallback, 469 on MCC by referee, 2 with none, and the island row | D-058 |
+  | Thresholds | 3,063 counties, 2,401 at the floor, largest 7,600 | D-039 |
+  | Events at 0.20% | 158,565 / 153,123 / 159,986 | D-040 |
+  | Customer-hours | 1,087,340,422 / 894,244,267 / 1,703,808,093 | D-041 |
+  | Removed by the cap | 863,490 / 54,395 / 4,408,807 | D-041 |
+  | Events spanning a feed gap, a dropout, implausible readings | 47 / 765 / 255, 5,957 / 5,145 / 5,294, 2 / 1 / 8 | D-040 |
+  | Events not rankable, flat over 24 hours | 3,376 / 3,371 / 3,553, 74 / 82 / 95 | D-042, D-044 |
+  | Median and 95th percentile duration (hours) | 1.5 and 10.5 / 11.0 / 11.75 | D-041 |
+  | NOAA rows by UTC year | 76,142 / 80,532 / 75,737, and 4 in 2025 | D-061 |
+  | NOAA events left out | 8,544 marine, 180 outside the area, 31 zone not found | D-061 |
+  | NOAA damage, direct deaths and direct injuries | $49,054,157,920 property, $4,465,783,680 crops, 2,657 deaths, 5,982 injuries | D-061 |
+  | Puerto Rico rows that also match Carolina | 131 in 2022 | D-062 |
+  | Reliability rows and customers | 961 / 968 / 972, 153,094,138 / 154,766,525 / 157,053,752 | D-063 |
+  | OE-417 incidents and state rows | 390 / 348 / 622, 520 / 457 / 766 | D-064 |
+  | OE-417 causes and UTC times | 14 categories and 16 sample incidents | D-064, D-065 |
+
+  Silver readings, flags, slots, the Harris and Puerto Rico denominators and the top 10 events are the same as in D-049, apart from Lee FL. Lee moved to MCC (668,566 to 628,635), so its threshold fell from 1,338 to 1,258. Its Ian event now starts 15 minutes earlier as `12071-202209280630`, with 560.0 hours and 66,587,415 customer-hours.
+- **Rows affected:** 40 reliability rows get their customer count back on Databricks. Nothing else changed.
