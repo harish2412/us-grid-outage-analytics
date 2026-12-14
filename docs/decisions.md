@@ -1,0 +1,429 @@
+# Decisions Log
+
+Every design and cleaning decision in this project, numbered in order. Each entry records what was decided, why, and how many rows it affects.
+
+---
+
+## D-001: Repository folder layout
+
+- **What:** Created `data/reference/`, `data/gold_exports/`, `scripts/`, `sql/databricks/`, `sql/snowflake/`, `dbt/`, `tests/`, `docs/`, `powerbi/` and `config/`, with a `.gitkeep` file in each empty folder. I did not create `data/raw/` or put a `.gitkeep` in it.
+- **Why:** Git does not track empty folders, so `.gitkeep` keeps the layout visible in the repository from the first commit. `data/raw/` is ignored by git, so a `.gitkeep` there would never be committed. Each download script creates its own `data/raw/<source>/<year>/` folders instead. In Prompt 6 I removed the `.gitkeep` files from `sql/databricks/` and `data/reference/`, because both folders now hold real files.
+- **Rows affected:** n/a (no data loaded yet).
+
+## D-002: Line endings and binary files
+
+- **What:** `.gitattributes` sets `* text=auto eol=lf` and marks `*.pbix`, `*.png` and `*.parquet` as `binary`.
+- **Why:** I develop on Windows (CRLF line endings) and CI runs on Linux (LF). Storing every text file with LF avoids diffs that only change line endings, and avoids broken shell or SQL files on Linux. Marking binary formats explicitly stops git from converting or text-diffing them, which could corrupt the files.
+- **Rows affected:** n/a.
+
+## D-003: Python 3.12, managed by uv, with a committed lock file
+
+- **What:** I created the project with `uv init --bare --python 3.12`, pinned the interpreter with `uv python pin 3.12` (`.python-version`), and set `requires-python = ">=3.12"`. `uv.lock` is committed.
+- **Why:** Python 3.12 has mature wheels for every dependency, including the Databricks and Snowflake connectors. Newer versions can lag behind. `--bare` creates only `pyproject.toml`, with no sample `main.py`, console script or build backend, because this is an analytics project, not an installable package. The lock file records exact versions and hashes for all 58 installed packages (59 entries, counting the project itself), so local Windows and Linux CI install identical environments.
+- **Rows affected:** n/a.
+
+## D-004: Dependencies
+
+- **What:** The runtime dependencies are `duckdb`, `pandas`, `pyarrow`, `requests`, `python-dotenv`, `openpyxl`, `pyyaml`, `matplotlib`, `databricks-sql-connector`, `databricks-sdk` and `snowflake-connector-python`. The dev group has `pytest`, `ruff` and `sqlfluff`.
+- **Why:** DuckDB is the local query engine for exploring and testing data. pandas and pyarrow handle small frames and Parquet I/O. requests downloads the source files. python-dotenv reads credentials from `.env`. openpyxl reads the Excel files (EIA-861). pyyaml reads `config/pipeline.yml`. matplotlib draws profiling charts. The three connectors and the SDK run SQL and manage objects on Databricks and Snowflake. The dev tools cover testing (pytest), Python linting and formatting (ruff), and SQL linting (sqlfluff). Dev tools stay out of the runtime dependencies so a production install stays small.
+- **Rows affected:** n/a.
+
+## D-005: Additional .gitignore entries
+
+- **What:** Besides `data/raw/`, `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `.DS_Store`, `logs/` and `Thumbs.db`, `.gitignore` also excludes `.pytest_cache/`, `.ruff_cache/`, `dbt/target/` and `dbt/dbt_packages/`. `data/reference/` and `data/gold_exports/` are not ignored.
+- **Why:** The extra paths are caches and build output from pytest, ruff and dbt. They can always be rebuilt and only add noise to diffs. `data/reference/` and `data/gold_exports/` hold small lookup tables and the Power BI exports, which must be committed so the dashboards can be rebuilt from the repository.
+- **Rows affected:** n/a.
+
+## D-006: EAGLE-I source pinned to Figshare article 24237376, version 4
+
+- **What:** `scripts/download_eaglei.py` reads its file list from `https://api.figshare.com/v2/articles/24237376/versions/4` (DOI `10.6084/m9.figshare.24237376.v4`, CC BY 4.0, published 2026-02-25), not from the unversioned "latest" endpoint. Files keep their original names, `data/raw/eaglei/<year>/eaglei_outages_<year>.csv` and `data/raw/eaglei/metadata/<file>`. The initial years are 2022 (1,187.6 MB), 2023 (1,199.8 MB) and 2024 (1,444.8 MB). `data/raw/eaglei/_manifest.json` records the article, version, DOI and each file's Figshare ID, size, MD5 and download time.
+- **Why:** Version 4 covers 2014-2025 in 17 files. If ORNL publishes a new version with corrected or extra files, an unpinned download would silently change the inputs, and results would no longer be reproducible. Pinning makes reruns fetch identical bytes, and moving to a new version becomes a deliberate, logged change. The manifest provides lineage. Anyone can see exactly which source version a result was built from.
+- **Rows affected:** n/a. No rows are loaded yet, and raw files are stored unchanged.
+
+## D-007: Download integrity: MD5 check, .part files, resume and retries
+
+- **What:** Each file downloads to `<name>.part` and is renamed to its final name only after its MD5 matches the checksum Figshare publishes. Existing final files are re-hashed and skipped when they match. Interrupted downloads resume with an HTTP `Range` request, and restart from zero if the server ignores it. Each file gets up to 5 attempts with increasing waits. After two checksum failures, or when a file is not in the pinned version, the script stops with exit code 1 and prints the file name, URL, target path, size and MD5 for a manual download. It also checks free disk space before starting.
+- **Why:** The yearly files are 1.2-1.4 GB, so network interruptions are likely, and restarting from zero wastes time. The rename-after-verify pattern guarantees that any file under its final name is complete and byte-identical to the source, so later steps never read a truncated CSV. Failing loudly with exact instructions is safer than continuing with a missing year.
+- **Rows affected:** n/a.
+
+## D-008: Tunable settings in config/pipeline.yml
+
+- **What:** Source settings (Figshare API base, article ID, pinned version, default years, file name pattern, metadata file list, raw folder) and download settings (chunk size, attempts, backoff, timeout, disk margin) live in `config/pipeline.yml`. Scripts read them instead of hard-coding values.
+- **Why:** One place to change behaviour without editing code. For example, adding 2025 to the default years or moving to a new Figshare version is a one-line, reviewable config change. The same file will hold later settings such as the event threshold share, so the sensitivity tests and the pipeline use the same values.
+- **Rows affected:** n/a.
+
+## D-009: EAGLE-I R scripts saved for reference
+
+- **What:** `DQI_processing.R` and `Uri_Map.R` from the same Figshare version are downloaded to `data/raw/eaglei/metadata/` with the metadata CSVs. Like everything under `data/raw/`, they are not committed.
+- **Why:** They document how ORNL built the Data Quality Index and one of its published maps, which is useful when I validate DQI.csv and coverage. They are not part of the pipeline, and the pipeline does not run R.
+- **Rows affected:** n/a.
+
+## D-010: Keep pandas 3.x
+
+- **What:** The environment uses pandas 3.1.1, the version uv resolved, with no upper cap.
+- **Why:** pandas is a secondary tool here. DuckDB and SQL do the heavy processing, and pandas mainly handles small result frames and exports. Starting on the current major version avoids a forced migration later and matches what current documentation teaches. The main behaviour change to keep in mind is copy-on-write. Chained assignment such as `df[df.x > 0]["y"] = 1` no longer modifies `df`, so code must use `df.loc[mask, "y"] = 1`.
+- **Rows affected:** n/a.
+
+## D-011: Profiling method: text first, one typed load per year, DuckDB limits in config
+
+- **What:** `scripts/profile_eaglei.py` reads each yearly CSV with `all_varchar = true`, counts nulls in one scan, then loads the year once into an in-memory DuckDB table with typed columns (`TRY_CAST`) and a padded 5-digit FIPS. It keeps the raw text only where a value fails to parse, runs every check on that table, and drops it before the next year. DuckDB settings live in a new `duckdb:` section of `config/pipeline.yml`. They are `memory_limit 8GB`, `threads 8`, `temp_directory data/raw/_duckdb_tmp` and `TimeZone UTC`. The 2023 `sum` column is read through `eaglei.column_aliases` and is not renamed in any file.
+- **Why:** Letting DuckDB guess types would hide the problems I was measuring, such as lost FIPS leading zeros or bad timestamps. One load per year is far faster than rescanning a 1.2-1.4 GB CSV for every check. Peak DuckDB memory was 2.6 GB (2024) and a full run takes about 1-1.5 minutes. Pinning the session to UTC stops DuckDB from shifting naive timestamps into the laptop's local time.
+- **Rows affected:** none modified. Raw files are read only. I profiled 25,796,465 (2022), 26,101,051 (2023) and 27,701,334 (2024) rows.
+
+## D-012: data_profile.md is split between refreshed tables and my written findings
+
+- **What:** The script rewrites only the content between `<!-- profile:start -->` and `<!-- profile:end -->` in `docs/data_profile.md`. The introduction and "Key findings" above the markers are written by me and are never overwritten.
+- **Why:** The numbers must always come from the code, so rerunning after adding 2025 refreshes them. The interpretation needs a human and must survive reruns.
+- **Rows affected:** n/a.
+
+## D-013: Light profile of coverage_history.csv and DQI.csv
+
+- **What:** The profile records row counts, year range and number of groups for both files. `coverage_history.csv` has 280 rows by state, and `DQI.csv` has 50 rows by FEMA region. Both cover 2018-2022 only.
+- **Why:** Both files are cheap to check, and the year range is itself a finding. ORNL publishes no coverage or DQI figures for 2023 and 2024 in v4, so I cannot quantify coverage changes for my study years from ORNL metadata. That matters for the rule never to report coverage growth as outage growth.
+- **Rows affected:** n/a.
+
+## D-014: Known findings that this data cannot test are marked deferred
+
+- **What:** Findings that need later steps or other sources are marked "deferred" in D-015, with the step that will test them. They are the UTC interpretation (needs a check against known event times), the event-threshold sensitivity test (event building), NOAA zone and time zone handling (NOAA step) and PR/VI region assignment (reference tables).
+- **Why:** Marking them confirmed without evidence would break the rule to verify with real counts, and leaving them out would lose track of them.
+- **Rows affected:** n/a.
+
+## D-015: Verification of the known data findings (profile of 2022-2024)
+
+Counts come from `docs/data_profile.md`, refreshed on 2026-11-25. No cleaning has been applied yet. Each rule below is applied and logged in the silver or gold step.
+
+| # | Known finding | Result | Evidence (real counts) |
+|---|---|---|---|
+| 1 | Timestamps are UTC and mark the start of each 15-minute run | Partly confirmed, UTC deferred | The column is `run_start_time`. Every year starts at 00:00 and ends at 23:45 on a 15-minute grid. The data alone cannot prove the time zone, so UTC rests on the data descriptor until I check it against known event times. |
+| 2 | Customers-out column named differently, and 2024 adds total_customers | Confirmed | `customers_out` (2022), `sum` (2023), `customers_out` + `total_customers` (2024). |
+| 3a | Rows exist only when customers are out | **Not confirmed** | Zero readings: 1,280,476 (2022, 4.96%), 1,306,670 (2023, 5.01%), 1,085,214 (2024, 3.92%). In 2024, 35,554 follow a positive reading and 793,350 follow another zero. A missing row is still ambiguous, but explicit zeros are real zeros. |
+| 3b | Timestamps missing nationwide are collection gaps | Confirmed | Missing slots: 3 / 16 / 41 in 2022 / 2023 / 2024, in 2 / 11 / 5 separate gaps. Longest: 2024-05-24 00:15-09:15 UTC (36 slots, 9 hours). |
+| 4 | Readings exceed the county's customer count (Harris during Beryl) | Confirmed, plus a new case | Against 2024 `total_customers`: 8,441 rows in 68 counties. Harris peak 1,660,703 vs 1,344,930 (1.23x) on 2024-07-08 19:15 UTC. New: Cochise AZ one-reading spike of 718,642 vs 81,291 (8.84x) on 2024-07-03 22:30 UTC, between readings of 16 and 347. Against MCC: 18,933 / 12,240 / 42,798 rows, mostly caused by MCC undercounts. |
+| 5 | MCC lost leading zeros and has a Grand Total row | Confirmed | 312 of 3,233 FIPS codes have 4 digits. "Grand Total" = 154,451,840, equal to the sum of the county rows. Also new: the file starts with a UTF-8 BOM. The outage files have no short FIPS codes. |
+| 6 | MCC badly undercounts some counties (Henderson NC) | Confirmed | Henderson 37089: MCC 24 vs 2024 total 69,102. 372 of 3,051 shared counties differ by more than 2x (357 MCC smaller, 15 MCC larger). Under the rule: 2 outage counties have no denominator (02063 Chugach AK, 51720 Norton VA). |
+| 7 | Exclude counties under 1,000 denominator customers from rankings | Measured | 71 counties fall below 1,000 under the denominator rule (125 if MCC alone were used). Applied in gold. |
+| 8 | One off-grid timestamp (20:31): floor to 15 minutes | Confirmed | 2023-03-22 20:31:00 is the only off-grid timestamp in the three years (819 rows). No 20:30 row exists for that run, so flooring creates 0 duplicate rows. |
+| 9 | Feed dropouts exist (Harris 2024-07-10 00:45-01:45 UTC) | Confirmed, rule wording to settle | 1,095,633 at 00:30 → 2,323 at 00:45 (−99.8%), five low readings to 01:45, then 1,050,184 at 02:00 (95.9% of the pre-drop value). The first low reading and the last are 60 minutes apart, but the recovery reading comes 75 minutes after the drop, so "recovering within an hour" catches this case only if the window is measured across the low readings. To decide when I build silver. |
+| 10 | Event threshold GREATEST(100, share × customers). Re-run the sensitivity test | Done in gold (D-039) | Re-run with `scripts/sensitivity_event_threshold.py`. The earlier 0.25% left only a 1.05x margin before a 10,000+ outage stops counting, so I chose 0.20%. |
+| 11 | NOAA zones (CZ_TYPE 'Z') and local times (CZ_TIMEZONE) | Deferred | NOAA data is not downloaded yet (NOAA step). |
+| 12 | Puerto Rico and USVI included (FEMA Region II, census region 'Territory') | Partly confirmed, mapping deferred | Present in every year: PR 7 / 6 / 6 counties, USVI 3 / 3 / 3. MCC lists 78 PR municipios, so PR coverage is thin. Region assignment is done in the reference tables step. |
+
+Additional checks found no issues. There are 0 duplicate (fips, timestamp) pairs, 0 unparseable timestamps or counts and 0 negative counts. Nulls appear only in 73 rows of 2024 `total_customers` (Chugach AK and Norton VA, null on every row). Each FIPS has one county and state name, and `total_customers` is constant per county through 2024.
+
+---
+
+## Cleaning rules (Prompt 4)
+
+Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figshare v4), run one year at a time with the limits in `config/pipeline.yml`. "Outage counties" means the 3,063 distinct FIPS codes that appear in at least one study year. D-021, D-025, D-028 and D-029 were first proposed and then decided after I reviewed their effect on results. All entries below are decided.
+
+## D-016: Ignore .vscode/
+
+- **What:** `.vscode/` is added to `.gitignore`.
+- **Why:** It holds personal editor settings, not project code. Anyone cloning the repo should get the code and data rules, not my editor layout.
+- **Rows affected:** n/a.
+
+## D-017: Timestamps are UTC, stored as UTC, and never shifted
+
+- **What:** `run_start_time` is treated as UTC and as the start of a 15-minute collection run. Every engine session is pinned to UTC (DuckDB `TimeZone = 'UTC'`, with Databricks and Snowflake sessions likewise). NOAA local times are converted to UTC before any join. This settles D-015 row 1, which was deferred.
+- **Why:** The data descriptor says UTC, and the data agrees on a known event. On 2022-12-24 Duke Energy began rolling blackouts early in the morning. Mecklenburg NC goes from 4,627 out at 11:00 UTC to 28,394 at 12:00 and 96,779 at 13:00 UTC (7-8 a.m. EST). Read as local time, the blackouts would start at noon. Wake and Guilford rise at the same hour. In Lee FL, outages climb from 43,634 (14:00 UTC) to 397,135 (19:00 UTC) as Hurricane Ian approaches, consistent with its 19:05 UTC landfall. Harris TX during Beryl could not be used. It reads 0-98 customers out until 14:00 UTC on 2024-07-08, which looks like a feed outage, not a real zero.
+- **Rows affected:** all 79,598,850 rows (25,796,465 + 26,101,051 + 27,701,334) are interpreted as UTC. No values change.
+
+## D-018: Standard column names across years
+
+- **What:** Silver uses one schema for every year. Its columns are `fips_code` → `fips`, `county`, `state` (full name, kept for display only), `customers_out` (from `customers_out` in 2022 and 2024, and from `sum` in 2023), `run_start_time` → `interval_start_utc`, and `total_customers` (2024 only, NULL for earlier years). Bronze keeps the original names as strings. The name variants live in `config/pipeline.yml` (`eaglei.column_aliases`). D-034 changes two silver names. `fips` is `fips_code` and `interval_start_utc` is `reading_time`.
+- **Why:** One schema lets every downstream query treat all years the same and makes 2025 a config-only addition. The `_utc` suffix records the time zone in the column name, so nobody has to guess.
+- **Rows affected:** 26,101,051 rows (2023) get the `sum` → `customers_out` rename. 51,897,516 rows (2022 + 2023) have NULL `total_customers`.
+
+## D-019: FIPS is a 5-digit string, and MCC is padded and read by position
+
+- **What:** Every join uses `fips` as a 5-character string, never a number and never a county name. MCC FIPS codes are left-padded with zeros to 5 digits, and the `Grand Total` row is dropped. MCC is read with the header skipped and columns named by position, so its UTF-8 BOM (an invisible marker at the start of the file) cannot corrupt the first column name.
+- **Why:** Numeric FIPS loses leading zeros (`01001` becomes `1001`) and then fails to join. County names repeat across states (there are many Washington counties). The BOM would make the first column `﻿County_FIPS`, which breaks column lookups in some engines.
+- **Rows affected:** 312 of 3,233 MCC county rows are padded. 1 MCC row (`Grand Total` = 154,451,840) is dropped, and 1 header row is read positionally. The outage files need no padding (0 short codes in 79.6M rows).
+
+## D-020: Floor off-grid timestamps to the 15-minute mark
+
+- **What:** A timestamp not on minute 00, 15, 30 or 45 is floored to its 15-minute slot, and the raw value is kept in bronze.
+- **Why:** The only case in 2022-2024 is 2023-03-22 20:31:00, a run that started a minute late and replaced the 20:30 run (no 20:30 rows exist that day). Flooring puts it in its slot, so it does not look like a missing interval.
+- **Rows affected:** 819 rows (2023). Flooring creates 0 duplicates.
+
+## D-021: One denominator per county, 2024 first, MCC only with evidence (**Decided**)
+
+- **What:** Each county gets one denominator for all years, chosen in this order.
+  1. Its 2024 `total_customers`.
+  2. MCC instead, only when MCC is larger **and** at least one clean reading in 2022-2024 exceeds the 2024 value. The readings then prove the 2024 value is too small.
+  3. MCC when there is no 2024 value.
+  4. Otherwise `has_denominator = false` (D-022).
+- **Safeguard:** A bad reading must not be able to switch a county to MCC. So before the denominator is chosen, the dropout, spike and implausible rules (D-026 to D-028) run once against the 2024 value, which is the denominator before any switch. Only readings with none of those flags count as evidence. Silver then flags every reading again against the final denominator (D-031).
+- **Why:** This replaces the larger-of rule from my original project brief. The 2x larger-of clause only changed the result in 15 counties. Where MCC undercounts (357 counties), "2024 value" and "larger of the two" are the same number. In 13 of those 15 no reading ever exceeds the 2024 value, so MCC was likely the overcount there. Fort Bend TX peaks at 236,443 out against 293,844 (2024) and 694,780 (MCC). Taking MCC would have more than halved its per-1,000 figures during Beryl. The new rule uses the outage readings themselves as evidence, because a county cannot have more customers out than customers.
+- **Final list.** 8 counties switch to MCC. There is no 2x condition, so small gaps between MCC and the 2024 value also count.
+
+  | FIPS | County | 2024 total_customers | MCC | Peak clean reading | Peak time (UTC) | Clean readings above 2024 value | Flagged readings above 2024 value |
+  |---|---|---|---|---|---|---|---|
+  | 13107 | Emanuel, GA | 12,649 | 12,876 | 13,774 | 2024-09-30 15:00 | 57 | 0 |
+  | 13155 | Irwin, GA | 5,616 | 5,703 | 7,511 | 2024-09-28 11:45 | 136 | 0 |
+  | 48373 | Polk, TX | 10,383 | 11,122 | 20,096 | 2024-07-10 20:45 | 110 | 187 implausible |
+  | 13029 | Bryan, GA | 24,218 | 26,792 | 26,661 | 2024-09-28 14:15 | 117 | 0 |
+  | 48201 | Harris, TX | 1,344,930 | 1,827,686 | 1,660,703 | 2024-07-08 19:15 | 81 | 0 |
+  | 51640 | Galax, VA | 3,803 | 5,393 | 3,815 | 2024-09-27 18:15 | 65 | 0 |
+  | 48151 | Fisher, TX | 1,046 | 2,246 | 1,512 | 2023-06-22 07:45 | 39 | 0 |
+  | 53003 | Asotin, WA | 4,043 | 20,797 | 7,043 | 2024-09-12 12:00 | 7 | 0 |
+
+  The safeguard did not change the list. Polk TX is the only county with flagged readings above its 2024 value. Its 187 readings above 20,766 (twice the 2024 value) are implausible and no longer count, but 110 clean readings still exceed 10,383. Asotin has the thinnest evidence. Its 7 readings are one outage on 2024-09-12, rising from 1,076 to 7,043, holding near 6,530 until 13:30 UTC and falling to 245. That is a sustained event, not a one-reading glitch. The list is also the same when spike neighbours are taken by row order instead of adjacent slots.
+
+  Harris is the important case. Its Beryl peak of 1,660,703 proves the 2024 value of 1,344,930 is too small. Its denominator becomes 1,827,686 and the Beryl peak reads 91% out instead of 123%. Polk TX still has readings above twice its MCC value, and D-028 handles them. 686 counties have an MCC value larger than their 2024 value. The other 678 keep the 2024 value because none of their readings exceeds it, clean or flagged.
+- **How many counties each branch affects (3,063 outage counties):**
+
+  | Branch | Counties | Rows 2022 | Rows 2023 | Rows 2024 |
+  |---|---|---|---|---|
+  | 2024 `total_customers` | 3,051 | 25,681,563 | 26,006,535 | 27,589,653 |
+  | MCC (larger, and readings exceed the 2024 value) | 8 | 82,133 | 94,344 | 111,608 |
+  | MCC fallback (no 2024 value) | 2 | 32,735 | 137 | 0 |
+  | No denominator | 2 | 34 | 35 | 73 |
+
+  The 3,051 include the 357 counties where MCC undercounts the 2024 value by more than 2x.
+- **10 largest MCC vs 2024 mismatches (all resolved to the 2024 value):**
+
+  | FIPS | County | MCC | 2024 total_customers | Ratio |
+  |---|---|---|---|---|
+  | 51530 | Buena Vista, VA | 1 | 3,365 | 3,365.0 |
+  | 37089 | Henderson, NC | 24 | 69,102 | 2,879.3 |
+  | 51820 | Waynesboro, VA | 6 | 11,820 | 1,970.0 |
+  | 51678 | Lexington, VA | 16 | 2,991 | 186.9 |
+  | 37001 | Alamance, NC | 925 | 90,017 | 97.3 |
+  | 37129 | New Hanover, NC | 2,544 | 148,021 | 58.2 |
+  | 48243 | Jeff Davis, TX | 44 | 1,835 | 41.7 |
+  | 37063 | Durham, NC | 6,008 | 174,306 | 29.0 |
+  | 37181 | Vance, NC | 863 | 23,635 | 27.4 |
+  | 48019 | Bandera, TX | 1,495 | 33,685 | 22.5 |
+
+- **MCC fallback counties:** 02261 Valdez-Cordova AK and 72031 Carolina PR (see D-029). Valdez-Cordova has an MCC value of 5,469, with 114 rows in 2022 and 137 in 2023. It was split in 2019 into Chugach and Copper River.
+
+## D-022: Counties without any denominator
+
+- **What:** Chugach AK (02063) and Norton VA (51720) get `has_denominator = false`. Their readings stay in silver and count in absolute totals (customers out, customer-hours, top events), but they are excluded from every per-1,000 metric and ranking, with a footnote. No denominator is borrowed from a neighbour.
+- **Why:** Neither has a 2024 `total_customers` (NULL on every row) or an MCC value. Chugach was split from Valdez-Cordova (02261), whose MCC of 5,469 covers two areas, so borrowing it would invent a number. Norton is an independent city whose customers MCC probably counts inside Wise County (51195). The impact is tiny, so excluding them is safer than imputing.
+- **Rows affected:** 142 rows. Chugach has 66 (2024), and Norton has 34 (2022), 35 (2023) and 7 (2024).
+
+## D-023: 1,000-customer floor for per-1,000 rankings
+
+- **What:** Counties whose denominator is under 1,000 customers are excluded from per-1,000 rankings and listed in a footnote. Their data stays in silver, gold events and absolute totals.
+- **Why:** In a county with 300 customers, one feeder outage is 333 per 1,000 and would top every ranking. The floor keeps rankings about places, not small-number noise.
+- **Rows affected:** 40 outage counties, with 41,271 (2022), 44,374 (2023) and 81,350 (2024) rows. (The 71 in D-015 also counted MCC-only counties that never appear in the outage files.)
+
+## D-024: Overcount flag and cap
+
+- **What:** Silver adds `is_overcount = customers_out > denominator`. Raw `customers_out` is never changed. Per-1,000 metrics and percentages use `LEAST(customers_out, denominator)`.
+- **Why:** A county cannot have more customers out than customers. Capping keeps a real event at 100% instead of an impossible share, and the flag keeps the problem visible. Under the final D-021 denominators, Harris TX during Beryl is no longer an overcount (1,660,703 against 1,827,686). Readings above 2x the denominator are handled by D-028 instead of being capped.
+- **Rows affected (final D-021 denominators):** 1,820 readings in 22 counties (2022), 365 in 20 (2023) and 8,165 in 64 (2024) are above the denominator. Of these, 118 / 50 / 1,214 are above 2x and flagged implausible (D-028), and 0 / 1 / 2 are spikes (D-027). Because each reading gets only one flag (D-035), `is_overcount` is true for the rest. That is 1,702 readings in 21 counties (2022), 314 in 18 (2023) and 6,949 in 61 (2024), all capped. Counts come from `scripts/test_silver_duckdb.py --all-years`.
+
+## D-025: Explicit zeros end events, short missing stretches are bridged and nationwide gaps never split (**Decided**)
+
+- **What is decided:** An explicit `customers_out = 0` is a real reading and can end an event. A slot missing in every county nationwide (a collection gap) never splits an event. Missing slots never add customer-hours, because nothing is imputed.
+- **What the data shows:** Explicit zeros are rare at the end of outages. After a positive reading the next row is an explicit zero only 51,123 / 42,929 / 35,554 times (2022 / 2023 / 2024). Far more often the county's rows simply stop and then restart. The pattern "missing slots, then positive" occurs 1,400,601 / 1,352,518 / 1,449,370 times. Most of those missing stretches are county-level, not nationwide. Only 1,135 / 8,597 / 4,039 are fully covered by nationwide gaps.
+
+  | Missing stretch between two positive readings | 2022 | 2023 | 2024 |
+  |---|---|---|---|
+  | 1 slot (15 min) | 130,253 | 133,750 | 134,139 |
+  | 2-4 slots (up to 1 h) | 244,498 | 237,590 | 245,837 |
+  | 5-8 slots (up to 2 h) | 189,711 | 185,356 | 191,832 |
+  | 9-96 slots (up to 1 day) | 728,925 | 694,754 | 759,064 |
+  | More than 1 day | 107,214 | 101,068 | 118,498 |
+
+- **Decided:** a county-level missing stretch of up to 4 slots (60 minutes) between two positive readings stays inside the same event and adds no customer-hours. A longer missing stretch ends the event. This is the same one-hour window as the dropout rule (D-026). It joins about 375,000 short interruptions a year (374,751 / 371,340 / 379,976 stretches of 1-4 slots) that are more likely missed reports than real restore-and-fail cycles, while restorations of 75 minutes or more stay separate events.
+- **Rows affected:** none modified. It changes event boundaries in gold.
+
+## D-026: Feed dropout rule: low period up to one hour, measured first low to last low
+
+- **What:** A reading is a dropout when it falls more than 90% from a previous reading of at least 100 customers (adjacent slots), the low readings last at most 60 minutes from the first low to the last low, and the very next reading recovers to at least 50% of the pre-drop value. Dropout readings are flagged and treated like a feed gap. They never end an event and add no customer-hours. Dropout detection runs before spike detection (D-027).
+- **Why:** Harris on 2024-07-10 has five low readings (00:45-01:45 UTC) and recovers at 02:00, 75 minutes after the drop. "Recovery within 60 minutes of the first low" (definition A) misses it, but measuring the low span (B) catches it. Longer windows (C, D) start catching real short restorations. The order matters. Harris on 2024-07-09 flips 1,338,147 → 3,161 → 1,328,310 → 3,161, and a spike rule run first would delete the true high readings.
+
+  | Definition | 2022 dropouts / readings | 2023 | 2024 | Catches Harris |
+  |---|---|---|---|---|
+  | A: recovery within 60 min of first low | 11,542 / 19,918 | 9,831 / 17,251 | 10,322 / 18,719 | No |
+  | **B: low span up to 60 min (chosen)** | **12,344 / 24,668** | **10,580 / 21,606** | **11,153 / 23,437** | **Yes** |
+  | C: low span up to 2 h | 15,852 / 49,860 | 13,739 / 44,416 | 14,645 / 48,747 | Yes |
+  | D: low span up to 3 h | 18,629 / 80,417 | 16,212 / 71,447 | 17,391 / 78,815 | Yes |
+
+  Of the B dropouts, 2,442 / 1,982 / 2,478 start from 1,000 or more customers out, and 126 / 80 / 340 from 10,000 or more. Falls of more than 90% that do not recover within 3 hours (87,607 / 84,221 / 86,784) are real restorations and are untouched.
+- **How the low period is counted:** Only the first low reading must fall more than 90%. The low period then runs until the first reading back at 50% or more of the pre-drop value, so readings between 10% and 50% are low readings too. Missing slots are allowed inside the low period. The recovery reading must come in the slot right after the last low. I confirmed this definition by recounting 2024 and getting exactly 11,153 dropouts and 23,437 low readings.
+- **Rows affected:** 24,641 (2022), 21,584 (2023) and 23,417 (2024) distinct readings flagged `is_dropout`. Values are kept. The table counts low readings per dropout, so a reading inside two overlapping dropouts counts twice there (27 / 23 / 20 readings).
+- **Year boundaries:** Silver looks for dropouts across all years at once, so a drop at midnight on 1 January can use the last reading of the year before. This adds one dropout to the 2023 count above (21,583 in the per-year recount). St. John the Baptist LA (22095) reads 390 at 2022-12-31 23:45, 2 at 2023-01-01 00:00 and 205 at 00:15 UTC.
+
+## D-027: One-reading spike rule (**Decided**, neighbours settled in Prompt 5)
+
+- **What:** A reading is a spike when it exceeds the county's denominator *and* is at least 10 times both neighbouring readings. Spikes are flagged `is_spike` and excluded from peaks and customer-hours, like a feed gap. Values are kept.
+- **Neighbours:** The neighbours are the readings in the two adjacent 15-minute slots only, never the nearest rows across a gap. If the slot before or after has no reading, or holds a dropout reading (D-026 treats those like a feed gap), the reading has no neighbour on that side and cannot be a spike. Such a reading is still flagged implausible when it is above 2x the denominator (D-028).
+- **Why adjacent slots:** Taken by row order, the "neighbour" can be days away. Under the final denominators row order would flag 5 / 3 / 7 readings, among them Platte WY on 2024-01-27, whose previous row is a month earlier, and Gem ID on 2024-11-18, whose next row is four days later. Those are the first and last readings of real outages, not one-reading glitches.
+- **Final counts (all years, final denominators):**
+
+  | FIPS | County | Reading time (UTC) | Before | Spike | After | Denominator |
+  |---|---|---|---|---|---|---|
+  | 06051 | Mono, CA | 2023-05-04 03:45 | 252 | 6,103 | 252 | 5,586 |
+  | 48267 | Kimble, TX | 2024-01-09 04:45 | 1 | 3,891 | 18 | 3,772 |
+  | 04003 | Cochise, AZ | 2024-07-03 22:30 | 16 | 718,642 | 347 | 81,291 |
+
+  That is 0 spikes in 2022, 1 in 2023 and 2 in 2024. The first count below (1 / 1 / 3) was made with an earlier neighbour definition and earlier denominators. Rich UT (49033) and Sioux NE (31165) are no longer spikes. Their readings above 2x the denominator (1,005 and 660) are flagged implausible, so they stay out of peaks and customer-hours either way.
+- **Why:** Cochise AZ reads 16 → 718,642 → 347 on 2024-07-03 (8.84x its 81,291 customers). Capping alone would still count Cochise as 100% out for 15 minutes. Requiring both conditions keeps real short outages. The jump-only rule (S2) flags about 5,000 readings a year, including Harris's true 1,328,310 between two dropouts, and Hurricane Ian readings in Sarasota at 20% of customers.
+
+  | Candidate | 2022 readings (counties) | 2023 | 2024 | Cochise | Real outages hit |
+  |---|---|---|---|---|---|
+  | **S1: above customers and 10x both neighbours (chosen)** | **1 (1)** | **1 (1)** | **3 (3)** | **Yes** | None seen |
+  | S2: 10x both neighbours and ≥ 1,000 | 5,183 (993) | 4,944 (1,006) | 4,976 (995) | Yes | Many (Harris, Ian) |
+  | S3: above customers and 2x both neighbours | 2 (2) | 4 (4) | 6 (5) | Yes | Not checked |
+  | S4: above 2x customers, any reading | 115 (2) | 46 (3) | 1,201 (12) | Yes | See D-028 |
+
+- **Rows affected:** 3 readings, 06051 Mono (2023), 48267 Kimble and 04003 Cochise (2024). The candidate table above is the Prompt 4 comparison and is kept as it was measured.
+
+## D-028: Readings above twice the customer count are implausible (**Decided**)
+
+- **What the data shows:** Besides single spikes, some counties report more than twice their customers for hours. In 2024 Austin TX has 523 such readings (max 126,963 vs 10,181 customers), Waller TX 258 (121,248 vs 19,624), Polk TX 187, Rutherford NC 123 and more. Most are in Texas during Beryl, which suggests customers misattributed between neighbouring counties.
+- **Decided:**
+  - Silver flags every reading above 2x the county's denominator as `is_implausible`. Its value is kept for audit.
+  - Implausible readings are excluded from peaks, customer-hours and per-1,000 metrics, like spikes.
+  - Events that contain them stay in the gold events table, with an `implausible_readings` flag (true when at least one reading was excluded), so the event list stays complete and the affected events are visible.
+  - Readings between 1x and 2x the denominator are not implausible. They are capped (D-024).
+- **Why:** Capping would report Austin County as 100% out for over 130 hours with numbers that cannot be checked. Dropping the events would hide that something happened. Flagging keeps both the event and the warning.
+- **Rows affected (final D-021 denominators, adjacent-slot spikes):** 118 readings in 3 counties (2022), 50 in 3 (2023), 1,214 in 12 (2024). The earlier 1,215 in 13 counted Cochise here too. Cochise is now a spike only (D-035).
+
+## D-029: Territories: FEMA Region II, census region 'Territory', and Puerto Rico regions (**Decided**)
+
+- **What is decided:** Puerto Rico (72) and the US Virgin Islands (78) get FEMA Region II and census region 'Territory' in the reference tables.
+- **Correction to D-015 row 12 and the profile:** Puerto Rico is not partially covered. Its 6-7 "counties" are LUMA's operating regions (Arecibo, Bayamón, Caguas, Carolina, Mayagüez, Ponce, San Juan), each filed under the FIPS of the municipio it is named after. Their 2024 `total_customers` sum to 1,485,249, against an MCC island total of 1,485,262 (a difference of 13), and the largest simultaneous outage (1,490,018, Hurricane Fiona 2022) is the whole island. Carolina appears only in 2022 (7 regions). 2023-2024 have 6, still summing to the island total. USVI is complete at county level. St. Croix, St. Thomas and St. John all appear, with 2024 totals equal to MCC (56,307).
+- **Decided:**
+  - Puerto Rico is included in national and state totals and in state-level rankings.
+  - Its state denominator is the island total of 1,485,249, the sum of the 2024 region `total_customers`. This follows D-021's "2024 first" rule. The MCC island total of 1,485,262 is the fallback.
+  - Its region rows are excluded from county-level rankings and county maps, with the footnote "Puerto Rico is reported by utility region, not municipio."
+  - Silver keeps a `pr_region` column (the region name, e.g. "San Juan") on Puerto Rico rows and NULL elsewhere. It was called `luma_region` here before D-034.
+- **Why:** A municipio map would paint the whole San Juan region's outages onto one municipio and divide them by that municipio's customers, inflating per-1,000 figures several times. At island level the regions add up to the full customer base, so state-level numbers are sound.
+- **Note:** Carolina (72031) appears only in 2022, when it uses the MCC fallback denominator (D-021). That value is municipio-level, which is one more reason Puerto Rico regions never enter county-level metrics.
+- **Rows affected:** 236,421 (2022), 205,455 (2023), 207,967 (2024) Puerto Rico rows. USVI rows are treated like any county.
+
+## D-030: Coverage claims for 2023 and 2024
+
+- **What:** ORNL coverage (`coverage_history.csv`) and DQI end in 2022. For 2023-2024 I report no coverage percentage. I cite the 2022 figure (92.2% of customers covered nationally, maximum) as the latest official number. Year-over-year comparisons use only the 3,055 counties present in all three years and are worded as "in reporting counties". I never describe a national change in outages as a trend without that caveat.
+- **Why:** Without coverage figures, an increase in reported outages could be a coverage increase. County counts are stable (3,057 / 3,058 / 3,061), which supports comparisons on a fixed county panel, but they do not show whether coverage within each county changed.
+- **Rows affected:** none modified. 8 county-years fall outside the fixed panel.
+
+## D-031: Order of the cleaning rules
+
+- **What:** Silver applies the reading-level rules in this fixed order. Each step sees the result of the one before.
+  1. **Normalize.** Rename columns (D-018), pad FIPS (D-019), floor off-grid timestamps (D-020) and attach the denominator (D-021, D-022). Choosing the denominator needs one pass of steps 2 to 4 against the 2024 value first (the D-021 safeguard). Steps 2 to 5 then run against the final denominator.
+  2. **Dropouts** (D-026). Flag `is_dropout`.
+  3. **Spikes** (D-027). Flag `is_spike`, looking only at readings not already flagged as dropouts.
+  4. **Implausible readings** (D-028). Flag `is_implausible` for readings above 2x the denominator that are not already dropouts or spikes.
+  5. **Overcount flag and cap** (D-024). Flag `is_overcount` and use `LEAST(customers_out, denominator)` in metrics, for the remaining valid readings. So each reading carries at most one flag (D-035).
+
+  Gold then builds events from valid readings and applies the ranking floor (D-023) and territory rules (D-029). Under D-025, zeros end events, gaps up to 1 hour are bridged and nationwide gaps never split.
+- **Why:** The order changes results. Harris TX on 2024-07-09 flips 1,338,147 → 3,161 → 1,328,310 → 3,161. Dropout detection first removes the false lows. A spike rule run first would see 1,328,310 as a one-reading jump between two low values and delete the true reading. Implausible readings come after spikes so one-reading errors such as Cochise keep the more specific spike label, and capping comes last because a cap would hide a value that later rules need to see.
+- **Rows affected:** n/a. This entry only sets the order, and the counts are in each rule's entry.
+
+---
+
+## Bronze and silver build (Prompt 5)
+
+Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `sql/databricks/02_silver.sql` in DuckDB on the raw 2022-2024 files.
+
+## D-032: Duplicate readings keep the later collection run
+
+- **What:** If two rows share a county and a 15-minute slot after flooring (D-020), silver keeps one. It keeps the row with the later raw timestamp, then the larger `customers_out`, then the later source file, so the choice is always the same on every rerun. Exact duplicate rows collapse to one.
+- **Why:** A later run in the same slot replaced the earlier one, as the 20:31 run did on 2023-03-22. Keeping both would double the customer-hours for that slot.
+- **Rows affected:** 0 in 2022-2024. The rule protects later years such as 2025, and the synthetic tests cover it.
+
+## D-033: Layout of dim_county_customers
+
+- **What:** The table has one row per county that appears in the outage files (3,063), plus one row for the Puerto Rico island total under FIPS `72000`. Columns are `fips_code`, `customers`, `denominator_source` and `has_denominator`. `denominator_source` is `eaglei_2024`, `mcc_evidence`, `mcc_fallback` or `none` for counties, and `pr_island_2024` (or `pr_island_mcc` as the fallback) for the island row. Counties that appear only in MCC are left out.
+- **Why:** A county missing from EAGLE-I is not covered, so giving it a denominator would invite a misleading zero in per-1,000 rankings. `XX000` is the usual FIPS code for a state-level total, so the island row sits in the same table with the same join key. Gold must use the `72000` row for Puerto Rico state metrics and must not sum the region rows, because the 2022 Carolina row (MCC fallback, municipio-level) overlaps the other regions.
+- **Puerto Rico note for gold:** Region rows are flagged against their own region denominator. Carolina has 128 readings in 2022 above its MCC value of 68,476 (peak 99,136), and in 2024 Bayamón (37), Ponce (18) and Mayagüez (2) read above their region totals. These are overcounts (capped), not implausible, so no reading is excluded. For island totals, gold should add the raw valid readings across regions and cap against the island total instead of capping each region.
+- **Rows affected:** 3,064 dimension rows. Branch counts match D-021 exactly. 3,051 counties use the 2024 value, 8 use MCC on evidence, 2 use the MCC fallback and 2 have none. The island row is 1,485,249.
+
+## D-034: Silver column names, region columns and partitioning
+
+- **What:** `silver_outages` has `fips_code`, `county`, `state`, `state_abbr`, `census_region`, `census_division`, `fema_region`, `pr_region`, `reading_time`, `customers_out`, `total_customers`, `year`, `source_file` and the four flags. The names `fips_code`, `reading_time` and `pr_region` replace `fips`, `interval_start_utc` (D-018) and `luma_region` (D-029). `reading_time` is UTC and carries a column comment saying so. Region columns come from `data/reference/state_regions.csv`, built by `scripts/census_regions.py` (53 rows covering 50 states, DC, PR and VI). They are joined on the first two digits of `fips_code`, never on the state name. Puerto Rico and the US Virgin Islands get census division 'Territory' as well as census region 'Territory', so no group-by on division returns NULL. The table is partitioned by `year` and `state_abbr`.
+- **Why:** The new names were set in the Prompt 5 brief and match the rest of the model. The two-letter code makes a short partition value without spaces. A filter on year and state then reads only the matching folders, which keeps Free Edition queries small.
+- **Rows affected:** none modified. 0 rows lack a region match. 649,843 Puerto Rico rows carry `pr_region` (7 regions across the three years).
+
+## D-035: Each reading gets at most one flag
+
+- **What:** The four flags are mutually exclusive. A dropout is never also checked as a spike, a spike is never also implausible, and `is_overcount` is set only for valid readings between 1x and 2x the denominator. A reading with no flag is valid.
+- **Why:** D-031 says each rule looks only at readings not flagged by an earlier rule. One flag per reading also lets gold use `NOT (is_dropout OR is_spike OR is_implausible)` as the single test for a valid reading, and the counts per flag add up without overlap.
+- **Rows affected:** see D-024. 0 readings carry two flags.
+
+## D-036: Bronze tables read with explicit all-text schemas
+
+- **What:** `sql/databricks/01_bronze.sql` creates schema `workspace.outages` and volume `workspace.outages.raw` if missing. It then builds `bronze_eaglei_2022`, `bronze_eaglei_2023`, `bronze_eaglei_2024`, `bronze_mcc` and `bronze_state_regions` with `read_files`. Each call names its columns as STRING, so nothing is inferred. `source_file` is the file name from `_metadata.file_name`, and `loaded_at` is the load time. Each table is rebuilt with `CREATE OR REPLACE`. The volume keeps the local folder layout (`eaglei/<year>/`, `eaglei/metadata/`, `reference/`).
+- **Why:** An explicit schema keeps every value as the original text and applies names by position after the header line. That makes the MCC BOM harmless (D-019) and stops type inference from dropping FIPS leading zeros. The file name is stable across machines, unlike a full path. Rebuilding is safe because the raw files never change (D-006).
+- **Rows affected:** none modified. Bronze holds every raw row, including the MCC `Grand Total` row and the short MCC FIPS codes.
+
+## D-037: One silver SQL file for Databricks and DuckDB, thresholds from config
+
+- **What:** `02_silver.sql` is written for Databricks and runs in DuckDB with one change, removing `PARTITIONED BY`, which DuckDB tables do not support. Thresholds are `${name}` placeholders filled from `config/pipeline.yml` by `scripts/sql_params.py`. A stage table holds the normalized readings with `is_dropout` and the denominator-free half of the spike rule, and it is dropped at the end of the file. `scripts/test_silver_duckdb.py` runs synthetic tests, then one month, then all years with `--all-years`.
+- **Why:** Testing the exact SQL that will run on Databricks is the point of the local test. A translated copy could drift. Keeping thresholds in config means the sensitivity tests and the pipeline read the same values. The stage table lets the D-021 pre-pass and the final flags reuse one pass of window functions instead of three.
+- **Rows affected:** none. All years run in about 2.5 minutes in DuckDB with the 8 GB memory limit. The synthetic tests check 68 readings and 10 denominators.
+
+---
+
+## Gold outage events (Prompt 6)
+
+Counts below come from `scripts/test_gold_events_duckdb.py --real` and `scripts/sensitivity_event_threshold.py`. Both run `sql/databricks/03_gold_events.sql` in DuckDB on the silver tables from `scripts/test_silver_duckdb.py --all-years`. Times are UTC.
+
+## D-038: Collection runs number the slots the feed actually collected
+
+- **What:** `gold_collection_runs` has one row for every 15-minute slot from the first reading to the last. A slot with no reading from any county is a nationwide feed gap (`is_feed_gap`). Collected slots get a `run_index` of 1, 2, 3 in time order, and feed gap slots get NULL. `slot_number` numbers every slot, feed gaps included.
+- **Why:** Event building needs to know how many collection runs passed between two readings of a county. Counting in `run_index` skips feed gaps by design, so a gap in the whole feed can never split an event (D-025). `slot_number` measures clock time, which is what duration needs.
+- **Rows affected:** 105,216 slots (35,040 / 35,040 / 35,136 in 2022 / 2023 / 2024). Feed gap slots are 3 / 16 / 41, the same as the profile in D-015.
+
+## D-039: Event threshold share is 0.20% (**Decided**)
+
+- **What:** A valid reading qualifies for an event when `customers_out >= GREATEST(100, CEIL(0.002 x customers))`, with customers from `dim_county_customers`. Counties without a denominator get the floor of 100. `gold_event_thresholds` keeps one threshold per county. I compared a flat 100 and shares of 0.10%, 0.15%, 0.20%, 0.25%, 0.50% and 1% with `scripts/sensitivity_event_threshold.py`. I added 0.20% to the list in config so the chosen share sits in the same comparison.
+- **Why:** A flat 100 chains separate storms in big counties. It joins Helene and Milton in Pinellas FL into one 1,302-hour event and builds a 1,372.8-hour event in Los Angeles from 2022-11-13 to 2023-01-09. A share fixes that, but a share that is too high stops counting real outages. The script finds the exact share where each check flips, then compares margins. The safe range is above 0.1400% and up to 0.2632%. Its middle on a ratio scale is 0.192%, and 0.20% is the round share nearest to it. At 0.20% the margins are 1.43x to the Pinellas split, 3.17x to the Beryl split and 1.32x to losing a 10,000+ outage. The earlier build used 0.25%, which leaves only 1.05x before a 10,000+ outage stops counting. At 0.15% the Pinellas margin is only 1.07x.
+- **Rows affected:** 2,381 of 3,063 counties sit at the floor of 100 (50,000 customers or fewer). The largest threshold is 7,600 in Los Angeles.
+
+| Check | Flips above | Where |
+|---|---|---|
+| Pinellas FL splits Helene from Milton | 0.1400% | Quietest point 798 out on 2024-10-08 21:15, 570,020 customers |
+| Harris TX splits Beryl | 0.6343% | Quietest point 11,593 out on 2024-07-18 19:45, 1,827,686 customers |
+| First 10,000+ outage stops counting | 0.2632% | Los Angeles on 2022-08-08 02:00, peak 10,001, 3,799,750 customers |
+
+| Share | Events 2022 / 2023 / 2024 | Pinellas splits | Beryl one event | 10,000+ outages lost |
+|---|---|---|---|---|
+| flat 100 | 223,883 / 215,801 / 223,578 | no | yes | 0 |
+| 0.10% | 184,122 / 177,493 / 184,888 | no | yes | 0 |
+| 0.15% | 168,608 / 162,565 / 169,592 | yes | yes | 0 |
+| 0.20% | 156,469 / 151,148 / 157,879 | yes | yes | 0 |
+| 0.25% | 146,817 / 141,914 / 148,670 | yes | yes | 0 |
+| 0.50% | 115,048 / 111,362 / 116,792 | yes | yes | 131 |
+| 1.00% | 81,551 / 79,128 / 83,491 | yes | no, 2 events | 277 |
+
+A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at 10,000 or more. Every share must keep each of them inside an event.
+
+## D-040: Event boundaries, with flagged readings skipped like feed gaps (**Decided**)
+
+- **What:** Events are built per county from qualifying readings (D-039). A reading is valid when it has no dropout, spike or implausible flag (D-035). Each qualifying reading is compared with the previous one in the same county with LAG. The counted gap between them is the collected slots in between minus the flagged readings in between. A new event starts when the counted gap is more than 4 slots or when a valid zero sits in between. A running SUM of those starts numbers the events. Valid readings below the threshold count like missing slots.
+- **Why:** This applies D-025 in SQL. Up to one hour of missing readings stays inside the event, an explicit zero ends it, and feed gaps never count because they have no `run_index` (D-038). A flagged reading is a bad reading, not a sign that the outage ended, so I skip it the same way as a feed gap. The other option was to skip only dropouts and count spikes and implausible readings as missing. At 0.25% the two options differ in 8 counties and give the same customer-hours. Skipping all flags gives 437,401 events, 11 with implausible readings inside. Skipping only dropouts gives 437,411 events, 3 with implausible readings inside. Austin County TX shows the difference in the May 2024 derecho. Skipping all flags keeps one 168-hour event, and the other option splits it into a 1-hour and a 33-hour event.
+- **Rows affected:** 156,469 / 151,148 / 157,879 events (465,496 in total). 47 / 759 / 253 events span a feed gap, 5,875 / 5,077 / 5,221 span a dropout and 2 / 1 / 8 contain implausible readings.
+
+## D-041: Event start, end, duration and customer-hours
+
+- **What:** `event_start` is the first qualifying reading. `event_end` is the last qualifying reading plus 15 minutes, so the end is exclusive. `duration_hours` counts the slots from start to end, so bridged gaps and feed gaps inside an event add time. `customer_hours_lost` adds the qualifying readings only, each capped at the county denominator, times 0.25 hours. `customer_hours_lost_raw` is the same sum without the cap. `peak_customers_out` is the raw maximum. `peak_out_per_1000` caps the peak at the denominator and `customer_hours_per_1000` uses the capped customer-hours.
+- **Why:** EAGLE-I timestamps mark the start of each run (D-015), so a reading at 10:00 covers 10:00 to 10:15. Durations come from slot numbers, so the SQL needs no timestamp difference function and runs the same on Databricks and DuckDB. Missing slots add no customer-hours because nothing is imputed (D-025). Valid readings below the threshold inside an event add none either. There are 75,209 of them, worth 4,171,258 customer-hours or 0.11% of the event total, so leaving them out keeps the rule simple at little cost. The raw peak stays visible for checks, and every per-1,000 value is capped (D-024).
+- **Beryl note:** The top event, Harris TX in Beryl, ends at 2024-07-19 05:30. Valid zeros at 05:45 and 06:45 end it under D-025. The dropout rule does not catch them, because the slot after each zero is missing and no recovery reading follows within the hour. That morning was also the global CrowdStrike IT outage, so the zeros may be a feed problem. The cost is small. Harris had about 5,300 out at 05:15, so the Beryl event keeps 137,447,054 customer-hours and the small events after it hold under 0.1% of that.
+- **Rows affected:** customer-hours are 1,084,674,859 / 891,485,147 / 1,701,246,376. The cap removes 863,490 / 54,395 / 4,408,807. The median event lasts 1.5 hours in every year, and the 95th percentile is 10.5 / 11.25 / 11.75 hours.
+
+## D-042: Ranking eligibility, event IDs and no partitioning
+
+- **What:** `ranking_eligible` is true only for counties with a denominator of at least 1,000 customers that are not Puerto Rico regions. Counties without a denominator are never eligible, and their per-1,000 values are NULL. `event_id` is the FIPS code, a dash and the start time as year, month, day, hour and minute, for example `48201-202407081415`. The gold event tables are not partitioned, and `gold_outage_events` carries a `year` column for filters.
+- **Why:** The 1,000 floor is D-023, the no-denominator rule is D-022 and the territory rule is D-029. Puerto Rico region rows use region denominators, and the 2022 Carolina row overlaps the other regions (D-033), so they stay out of county rankings. Island totals for Puerto Rico belong to the state metrics step, which must add the raw valid region readings and cap against the `72000` row. A county cannot have two events starting in the same slot, so the ID is unique and stays the same on every rerun of the same data. The event table has 465,496 rows. Partitioning a table that small by year and state would split it into thousands of tiny files, which slows reads instead of speeding them up.
+- **Rows affected:** 3,364 / 3,366 / 3,547 events are not rankable.
+
+## D-043: DuckDB stand-ins for SEQUENCE and EXPLODE
+
+- **What:** `03_gold_events.sql` lists every slot with the Databricks functions `SEQUENCE` and `EXPLODE`. DuckDB calls them `generate_series` and `unnest`, so `scripts/test_gold_events_duckdb.py` creates two temporary DuckDB macros with the Databricks names before it runs the file. A few other choices keep the SQL portable. The event ID is built with `TRANSLATE` and `SUBSTR` on the start time cast to text, durations come from slot numbers and computed measures are cast to DOUBLE.
+- **Why:** This extends D-037. The local test should run the exact file that goes to Databricks. Two macros in the test script are smaller and safer than a second copy of the SQL.
+- **Rows affected:** none. The synthetic test checks 20 counties, 23 events, 7 thresholds, 6 flat runs and the collection runs. Gold builds in about 9 seconds in DuckDB for three years.
+
+## D-044: Frozen feeds are flagged, not removed (**Decided**)
+
+- **What:** `flat_reading_hours` is the longest stretch inside an event where the qualifying readings keep exactly the same value, from the first reading of the stretch to the last. Missing slots and skipped flagged readings do not break a stretch. `config/pipeline.yml` sets `flat_reading_flag_hours` to 24. Events above it are possible frozen feeds. They stay in gold, and duration analyses must leave them out or footnote them.
+- **Why:** Wilkinson MS (28157) has a 962.5-hour event from 2023-03-31 where the reading sits at 147 most of each day and 148 in the evening. A frozen feed like that inflates duration and customer-hours. I tested two removal rules at 0.20%. Treating exact repeats after the first 24 hours as missing cut customer-hours by 0.16%. It also cut 9 outages that peaked at 10,000 or more by over 1%, including Maui on 2023-08-08 by 31.7% and Fort Bend TX in the May 2024 derecho by 14.3%. A looser rule that treated values within 1% or 2 customers as repeats cut 0.60% and hit 21 large outages, including Lee FL in Ian, which fell from 560 to 341 hours. Feeds also hold one value in real storms while nothing gets restored, so removal would cut real outages along with stale ones. I chose to flag them.
+- **Limits:** The measure catches exact repeats only. Wilkinson is flagged with a 39.25-hour stretch, which understates how long it was stuck. A feed that moves by a customer or two every few hours stays below the flag.
+- **Rows affected:** none removed. 246 events are above 24 hours (72 / 80 / 94) in 178 counties, with 96,215,967 customer-hours or 2.6% of the event total. 33 are above 72 hours and 9 above 168 hours. The longest is Morris NJ from 2024-08-20, with one value held for 530.3 hours. McKean, Potter and Bradford PA and Wood and Hancock WV all froze within a few hours on 2024-05-08 and held for about 196 hours, which points to one upstream feed. 11 flagged events peaked at 10,000 or more, most of them in known storms such as the Maui fire, Elliott in Belknap NH and the May 2024 Houston derecho.
