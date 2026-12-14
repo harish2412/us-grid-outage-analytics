@@ -1,9 +1,11 @@
-"""Run the EAGLE-I pipeline on Databricks and check it against the DuckDB results.
+"""Run the pipeline on Databricks and check it against the DuckDB results.
 
 Steps run in this order.
-  convert  yearly CSVs to Parquet with DuckDB, every column kept as text (D-045)
-  upload   00_setup.sql, then the Parquet, metadata and reference files to the volume (D-046, D-047)
-  sql      01_bronze, 02_silver and 03_gold_events on the SQL warehouse, one statement at a time (D-048)
+  convert  yearly CSVs and the EIA-861 and OE-417 workbooks to text-only Parquet (D-045, D-060)
+  upload   00_setup.sql, then the Parquet, raw source, metadata and reference files to the volume
+           (D-046, D-047, D-060)
+  sql      01_bronze, 02_silver, 03_gold_events and 04_silver_sources on the SQL warehouse, one
+           statement at a time (D-048)
   compare  row counts and key numbers against the DuckDB results in docs/decisions.md
 
 Connection values come from .env (DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH and
@@ -24,6 +26,7 @@ import time
 from decimal import Decimal
 from pathlib import Path
 
+from convert_sources import convert_eia, convert_oe417
 from databricks import sql
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.errors import NotFound
@@ -37,8 +40,12 @@ PIPELINE_SQL = [
     SQL_DIR / "01_bronze.sql",
     SQL_DIR / "02_silver.sql",
     SQL_DIR / "03_gold_events.sql",
+    SQL_DIR / "04_silver_sources.sql",
 ]
-REFERENCE_FILES = [PROJECT_ROOT / "data" / "reference" / "state_regions.csv"]
+REFERENCE_FILES = [
+    PROJECT_ROOT / "data" / "reference" / name
+    for name in ["state_regions.csv", "pr_municipio_regions.csv", "oe417_event_types.csv"]
+]
 ENV_NAMES = ["DATABRICKS_SERVER_HOSTNAME", "DATABRICKS_HTTP_PATH", "DATABRICKS_TOKEN"]
 STEPS = ["convert", "upload", "sql", "compare"]
 MB = 1_000_000
@@ -57,17 +64,30 @@ TABLE_ROWS = {
     "bronze_eaglei_2024": 27_701_334,
     "bronze_mcc": 3_234,  # D-019, 3,233 counties and the Grand Total row
     "bronze_state_regions": 53,  # D-034
+    "bronze_noaa_storm_events": 215_282,  # D-052
+    "bronze_nws_zone_counties": 33_222,  # D-053, seven versions
+    "bronze_eia861_reliability": 2_908,  # D-054
+    "bronze_eia861_sales": 8_502,
+    "bronze_oe417_2022": 390,  # D-055
+    "bronze_oe417_2023": 348,
+    "bronze_oe417_2024": 622,
+    "bronze_pr_municipio_regions": 78,  # D-062
+    "bronze_oe417_event_types": 28,  # D-065
     "silver_outages": 79_598_850,  # D-017
     "dim_county_customers": 3_064,  # D-033
     "gold_collection_runs": 105_216,  # D-038
     "gold_event_thresholds": 3_064,  # one row per dim_county_customers row
-    "gold_outage_events": 465_496,  # D-040
+    "gold_outage_events": 471_674,  # D-058
+    "silver_storm_events": 232_415,  # D-061
+    "silver_storm_events_excluded": 8_755,
+    "silver_utility_reliability": 2_901,  # D-063
+    "silver_oe417": 1_743,  # D-064
 }
 
 TOP_EVENTS = [
     ("48201-202407081415", "Harris", "TX", 255.25, 1_660_703, 137_447_054),
     ("72097-202209171230", "Mayagüez", "PR", 786.0, 219_197, 69_990_356),
-    ("12071-202209280645", "Lee", "FL", 559.75, 456_573, 66_586_434),
+    ("12071-202209280630", "Lee", "FL", 560.0, 456_573, 66_587_415),
     ("72113-202209171915", "Ponce", "PR", 755.25, 210_593, 60_311_708),
     ("72025-202209170345", "Caguas", "PR", 620.75, 243_802, 51_625_402),
     ("72013-202209170945", "Arecibo", "PR", 592.25, 191_803, 39_769_925),
@@ -75,6 +95,66 @@ TOP_EVENTS = [
     ("45045-202409270315", "Greenville", "SC", 310.0, 270_050, 33_813_040),
     ("48201-202405162315", "Harris", "TX", 179.0, 502_077, 29_732_815),
     ("45083-202409270730", "Spartanburg", "SC", 297.0, 183_816, 25_640_818),
+]
+
+# DuckDB results from scripts/test_sources_duckdb.py --real (D-066).
+STORM_YEARS = [
+    (2022, 76_142, 66_799, 32_873, 43_256, 13, 2_163, 131),
+    (2023, 80_532, 72_581, 42_514, 38_001, 17, 2_169, 0),
+    (2024, 75_737, 67_143, 39_691, 35_964, 82, 1_788, 0),
+    (2025, 4, 4, 2, 2, 0, 0, 0),
+]
+STORM_TOTALS = [(49_054_157_920, 4_465_783_680, 2_657, 5_982)]
+RELIABILITY_YEARS = [
+    (2022, 961, 717, 244, 136, 630, 154, 41, 153_094_138),
+    (2023, 968, 735, 233, 139, 630, 156, 41, 154_766_525),
+    (2024, 972, 748, 224, 138, 640, 152, 42, 157_053_752),
+]
+OE417_YEARS = [
+    (2022, 390, 520, 0, 390, 335, 139, 13_178_009),
+    (2023, 348, 457, 38, 278, 297, 147, 9_761_854),
+    (2024, 622, 766, 0, 622, 425, 242, 63_166_129),
+]
+OE417_CAUSES = [
+    ("Cyber event", 47),
+    ("Failure at high voltage substation or switchyard", 10),
+    ("Fuel supply emergency", 20),
+    ("Generator loss or failure", 91),
+    ("Operator action", 113),
+    ("Other", 101),
+    ("Physical attack", 132),
+    ("Suspicious activity", 162),
+    ("Theft", 18),
+    ("Threat of physical attack", 14),
+    ("Transmission equipment failure", 52),
+    ("Unknown", 71),
+    ("Vandalism", 220),
+    ("Weather or natural disaster", 309),
+]
+NY, CHI, DEN, PHX, LA = (
+    "America/New_York",
+    "America/Chicago",
+    "America/Denver",
+    "America/Phoenix",
+    "America/Los_Angeles",
+)
+OE417_TIMES = [
+    ("2022-0003", "WA", LA, "2022-01-01 20:36:00", "2022-01-01 22:12:00"),
+    ("2022-0005", "GA", NY, "2022-01-01 06:01:00", None),
+    ("2022-0015", "TX", CHI, "2022-01-08 08:56:00", "2022-01-08 09:03:00"),
+    ("2022-0034", "CO", DEN, "2022-01-28 22:41:00", "2022-01-29 04:30:00"),
+    ("2022-0131", "AZ", PHX, "2022-05-16 23:03:00", "2022-05-17 02:32:00"),
+    ("2023-0003", "CA", LA, "2023-01-01 08:06:00", "2023-01-01 11:57:00"),
+    ("2023-0005", "FL", NY, "2023-01-01 19:47:00", "2023-01-01 21:50:00"),
+    ("2023-0006", "TX", CHI, "2023-01-02 22:12:00", "2023-01-03 15:30:00"),
+    ("2023-0007", "NM", DEN, "2023-01-02 10:16:00", "2023-01-02 23:46:00"),
+    ("2023-0131", "AZ", PHX, "2023-04-25 17:33:00", "2023-04-25 22:43:00"),
+    ("2024-0006", "AR", CHI, "2024-01-01 06:00:00", "2024-01-04 06:00:00"),
+    ("2024-0007", "PR", "America/Puerto_Rico", "2024-01-01 17:55:00", "2024-01-01 18:05:00"),
+    ("2024-0016", "CA", LA, "2024-01-07 09:08:00", "2024-01-07 11:07:00"),
+    ("2024-0018", "GA", NY, "2024-01-08 14:00:00", "2024-01-08 14:01:00"),
+    ("2024-0065", "NM", DEN, "2024-01-24 08:22:00", "2024-01-24 08:23:00"),
+    ("2024-0272", "AZ", PHX, "2024-04-26 16:00:00", None),
 ]
 
 CHECKS = [
@@ -109,7 +189,7 @@ CHECKS = [
         [(2022, 0, 3, 21), (2023, 1, 3, 18), (2024, 2, 12, 61)],
     ),
     (
-        "Denominator branches (D-021, D-033)",
+        "Denominator branches (D-021, D-033, D-058)",
         ["source", "counties"],
         """
         SELECT denominator_source, COUNT(*)
@@ -118,9 +198,11 @@ CHECKS = [
         ORDER BY denominator_source
         """,
         [
-            ("eaglei_2024", 3_051),
-            ("mcc_evidence", 8),
+            ("eaglei_2024", 2_527),
+            ("eaglei_evidence", 56),
+            ("mcc_evidence", 7),
             ("mcc_fallback", 2),
+            ("mcc_referee", 469),
             ("none", 2),
             ("pr_island_2024", 1),
         ],
@@ -155,7 +237,7 @@ CHECKS = [
         FROM {schema}.gold_event_thresholds
         WHERE fips_code <> '72000'
         """,
-        [(3_063, 2_381, 7_600)],
+        [(3_063, 2_401, 7_600)],
     ),
     (
         "Events per start year at 0.20% (D-040 to D-042, D-044)",
@@ -181,9 +263,9 @@ CHECKS = [
         ORDER BY year
         """,
         [
-            (2022, 156_469, 1_084_674_859, 863_490, 47, 5_875, 2, 3_364, 72),
-            (2023, 151_148, 891_485_147, 54_395, 759, 5_077, 1, 3_366, 80),
-            (2024, 157_879, 1_701_246_376, 4_408_807, 253, 5_221, 8, 3_547, 94),
+            (2022, 158_565, 1_087_340_422, 863_490, 47, 5_957, 2, 3_376, 74),
+            (2023, 153_123, 894_244_267, 54_395, 765, 5_145, 1, 3_371, 82),
+            (2024, 159_986, 1_703_808_093, 4_408_807, 255, 5_294, 8, 3_553, 95),
         ],
     ),
     (
@@ -195,7 +277,7 @@ CHECKS = [
         GROUP BY year
         ORDER BY year
         """,
-        [(2022, 1.5, 10.5), (2023, 1.5, 11.25), (2024, 1.5, 11.75)],
+        [(2022, 1.5, 10.5), (2023, 1.5, 11.0), (2024, 1.5, 11.75)],
     ),
     (
         "10 largest events by customer-hours lost (D-049)",
@@ -208,6 +290,147 @@ CHECKS = [
         LIMIT 10
         """,
         TOP_EVENTS,
+    ),
+    (
+        "NOAA storm rows per UTC year (D-061, D-062)",
+        [
+            "year",
+            "rows",
+            "events",
+            "county",
+            "zone dated",
+            "zone fallback",
+            "not covered",
+            "with 72031",
+        ],
+        """
+        SELECT year, COUNT(*), COUNT(DISTINCT event_id), COUNT_IF(location_source = 'county'),
+               COUNT_IF(location_source = 'zone_dated'), COUNT_IF(location_source = 'zone_fallback'),
+               COUNT_IF(NOT eaglei_covered), COUNT_IF(eaglei_fips_alt IS NOT NULL)
+        FROM {schema}.silver_storm_events
+        GROUP BY year
+        ORDER BY year
+        """,
+        STORM_YEARS,
+    ),
+    (
+        "NOAA events left out (D-061)",
+        ["reason", "events"],
+        """
+        SELECT reason, COUNT(*)
+        FROM {schema}.silver_storm_events_excluded
+        GROUP BY reason
+        ORDER BY reason
+        """,
+        [("marine_zone", 8_544), ("outside_eaglei_area", 180), ("zone_not_found", 31)],
+    ),
+    (
+        "NOAA damage, deaths and injuries, once per event (D-061)",
+        ["property USD", "crops USD", "direct deaths", "direct injuries"],
+        """
+        WITH events AS (
+            SELECT event_id, MAX(damage_property_usd) AS property, MAX(damage_crops_usd) AS crops,
+                   MAX(deaths_direct) AS deaths, MAX(injuries_direct) AS injuries
+            FROM {schema}.silver_storm_events
+            GROUP BY event_id
+        )
+        SELECT SUM(property), SUM(crops), SUM(deaths), SUM(injuries)
+        FROM events
+        """,
+        STORM_TOTALS,
+    ),
+    (
+        "NOAA times against documented storms (D-061)",
+        ["event type", "fips", "begin_utc"],
+        """
+        SELECT event_type, fips_code, CAST(MIN(begin_utc) AS STRING)
+        FROM {schema}.silver_storm_events
+        WHERE (fips_code = '12071' AND event_type = 'Hurricane (Typhoon)' AND year = 2022)
+           OR (fips_code = '28055' AND event_type = 'Tornado' AND year = 2023)
+        GROUP BY event_type, fips_code
+        ORDER BY fips_code
+        """,
+        [
+            ("Hurricane (Typhoon)", "12071", "2022-09-28 19:05:00"),
+            ("Tornado", "28055", "2023-03-25 00:57:00"),
+        ],
+    ),
+    (
+        "EIA-861 reliability per year and size band (D-063)",
+        ["year", "rows", "IEEE", "Other", "under 10k", "10k-100k", "100k-1M", "1M+", "customers"],
+        """
+        SELECT year, COUNT(*), COUNT_IF(reporting_standard = 'IEEE'),
+               COUNT_IF(reporting_standard = 'Other'), COUNT_IF(size_band_rank = 1),
+               COUNT_IF(size_band_rank = 2), COUNT_IF(size_band_rank = 3),
+               COUNT_IF(size_band_rank = 4), SUM(customers)
+        FROM {schema}.silver_utility_reliability
+        GROUP BY year
+        ORDER BY year
+        """,
+        RELIABILITY_YEARS,
+    ),
+    (
+        "OE-417 incidents per year (D-064)",
+        [
+            "year",
+            "incidents",
+            "state rows",
+            "no state",
+            "start in UTC",
+            "restore known",
+            "approximate",
+            "customers",
+        ],
+        """
+        WITH incidents AS (
+            SELECT incident_id, MAX(year) AS year, COUNT(*) AS state_rows,
+                   MAX(state_count) AS states, MAX(CAST(start_utc IS NOT NULL AS INT)) AS has_start,
+                   MAX(CAST(restore_known AS INT)) AS restore_known,
+                   MAX(CAST(times_approximate AS INT)) AS approximate,
+                   MAX(customers_affected) AS customers
+            FROM {schema}.silver_oe417
+            GROUP BY incident_id
+        )
+        SELECT year, COUNT(*), SUM(state_rows), COUNT_IF(states = 0), SUM(has_start),
+               SUM(restore_known), SUM(approximate), SUM(customers)
+        FROM incidents
+        GROUP BY year
+        ORDER BY year
+        """,
+        OE417_YEARS,
+    ),
+    (
+        "OE-417 causes (D-065)",
+        ["cause", "incidents"],
+        """
+        WITH incidents AS (
+            SELECT DISTINCT incident_id, cause_category
+            FROM {schema}.silver_oe417
+        )
+        SELECT cause_category, COUNT(*)
+        FROM incidents
+        GROUP BY cause_category
+        ORDER BY cause_category
+        """,
+        OE417_CAUSES,
+    ),
+    (
+        "OE-417 times in UTC, first incident of each year and zone (D-064)",
+        ["incident", "state", "zone", "start_utc", "restore_utc"],
+        """
+        WITH ranked AS (
+            SELECT incident_id, state_abbr, assumed_time_zone,
+                   CAST(start_utc AS STRING) AS start_utc, CAST(restore_utc AS STRING) AS restore_utc,
+                   ROW_NUMBER() OVER (PARTITION BY year, assumed_time_zone ORDER BY incident_id, state_abbr) AS n
+            FROM {schema}.silver_oe417
+            WHERE assumed_time_zone IS NOT NULL
+        )
+        SELECT incident_id, state_abbr, assumed_time_zone, start_utc, restore_utc
+        FROM ranked
+        WHERE n = 1
+        ORDER BY incident_id
+        """,
+        OE417_TIMES,
     ),
 ]
 
@@ -255,6 +478,9 @@ def convert(cfg: dict) -> None:
         rows.append((year, count, csv_mb, parquet_mb, status))
     con.close()
     print_table(["year", "rows", "csv MB", "parquet MB", "status"], rows)
+    # The workbooks are small, so they are always converted again.
+    print("== Convert the EIA-861 and OE-417 workbooks to Parquet ==")
+    print_table(["year", "file", "rows"], convert_eia(cfg) + convert_oe417(cfg))
 
 
 def connection_values() -> tuple[str, str, str]:
@@ -291,6 +517,27 @@ def run_sql_file(cursor, path: Path, cfg: dict) -> None:
         execute(cursor, stmt, cfg["databricks"]["schema"])
 
 
+def source_files(cfg: dict) -> list[Path]:
+    sources = cfg["sources"]
+    databricks = cfg["databricks"]
+    noaa = sources["noaa_storms"]
+    nws = sources["nws_zones"]
+    files = []
+    for year, created in noaa["created"].items():
+        name = noaa["file_pattern"].format(year=year, created=created)
+        files.append(PROJECT_ROOT / noaa["raw_dir"] / str(year) / name)
+    for version, start in nws["versions"].items():
+        files.append(PROJECT_ROOT / nws["raw_dir"] / str(start.year) / f"{version}.dbx")
+    for year in sources["eia861"]["years"]:
+        for workbook in ["Reliability", "Sales_Ult_Cust"]:
+            path = f"{year}/{workbook}_{year}.parquet"
+            files.append(PROJECT_ROOT / databricks["eia861_parquet_dir"] / path)
+    for year in sources["oe417"]["years"]:
+        path = f"{year}/{year}_Annual_Summary.parquet"
+        files.append(PROJECT_ROOT / databricks["oe417_parquet_dir"] / path)
+    return files
+
+
 def upload_plan(cfg: dict) -> list[tuple[Path, str]]:
     volume = cfg["databricks"]["volume_path"]
     data_dir = PROJECT_ROOT / "data"
@@ -300,6 +547,7 @@ def upload_plan(cfg: dict) -> list[tuple[Path, str]]:
     files += [
         metadata_dir / name for name in cfg["databricks"]["upload_metadata_files"]
     ]
+    files += source_files(cfg)
     files += REFERENCE_FILES
     plan = []
     for path in files:
