@@ -1,0 +1,430 @@
+"""Run the EAGLE-I pipeline on Databricks and check it against the DuckDB results.
+
+Steps run in this order.
+  convert  yearly CSVs to Parquet with DuckDB, every column kept as text (D-045)
+  upload   00_setup.sql, then the Parquet, metadata and reference files to the volume (D-046, D-047)
+  sql      01_bronze, 02_silver and 03_gold_events on the SQL warehouse, one statement at a time (D-048)
+  compare  row counts and key numbers against the DuckDB results in docs/decisions.md
+
+Connection values come from .env (DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH and
+DATABRICKS_TOKEN). The token goes to the clients only and is never printed.
+
+Usage:
+    uv run python scripts/run_databricks.py
+    uv run python scripts/run_databricks.py --steps sql compare
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sys
+import time
+from decimal import Decimal
+from pathlib import Path
+
+from databricks import sql
+from databricks.sdk import WorkspaceClient
+from databricks.sdk.errors import NotFound
+from dotenv import load_dotenv
+from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
+from test_silver_duckdb import connect, print_table, sql_path
+
+SQL_DIR = PROJECT_ROOT / "sql" / "databricks"
+SETUP_SQL = SQL_DIR / "00_setup.sql"
+PIPELINE_SQL = [
+    SQL_DIR / "01_bronze.sql",
+    SQL_DIR / "02_silver.sql",
+    SQL_DIR / "03_gold_events.sql",
+]
+REFERENCE_FILES = [PROJECT_ROOT / "data" / "reference" / "state_regions.csv"]
+ENV_NAMES = ["DATABRICKS_SERVER_HOSTNAME", "DATABRICKS_HTTP_PATH", "DATABRICKS_TOKEN"]
+STEPS = ["convert", "upload", "sql", "compare"]
+MB = 1_000_000
+
+# Names after these keywords must sit inside the project schema. SQL keywords are uppercase in
+# this project, so lowercase words inside comment strings are never matched.
+OBJECT_NAME = re.compile(
+    r"\b(?:TABLE|VOLUME|SCHEMA|COLUMN)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([\w.]+)"
+)
+
+# DuckDB results from scripts/test_silver_duckdb.py --all-years and
+# scripts/test_gold_events_duckdb.py --real, as recorded in docs/decisions.md.
+TABLE_ROWS = {
+    "bronze_eaglei_2022": 25_796_465,  # D-011
+    "bronze_eaglei_2023": 26_101_051,
+    "bronze_eaglei_2024": 27_701_334,
+    "bronze_mcc": 3_234,  # D-019, 3,233 counties and the Grand Total row
+    "bronze_state_regions": 53,  # D-034
+    "silver_outages": 79_598_850,  # D-017
+    "dim_county_customers": 3_064,  # D-033
+    "gold_collection_runs": 105_216,  # D-038
+    "gold_event_thresholds": 3_064,  # one row per dim_county_customers row
+    "gold_outage_events": 465_496,  # D-040
+}
+
+TOP_EVENTS = [
+    ("48201-202407081415", "Harris", "TX", 255.25, 1_660_703, 137_447_054),
+    ("72097-202209171230", "Mayagüez", "PR", 786.0, 219_197, 69_990_356),
+    ("12071-202209280645", "Lee", "FL", 559.75, 456_573, 66_586_434),
+    ("72113-202209171915", "Ponce", "PR", 755.25, 210_593, 60_311_708),
+    ("72025-202209170345", "Caguas", "PR", 620.75, 243_802, 51_625_402),
+    ("72013-202209170945", "Arecibo", "PR", 592.25, 191_803, 39_769_925),
+    ("12103-202410091145", "Pinellas", "FL", 238.5, 449_310, 39_215_051),
+    ("45045-202409270315", "Greenville", "SC", 310.0, 270_050, 33_813_040),
+    ("48201-202405162315", "Harris", "TX", 179.0, 502_077, 29_732_815),
+    ("45083-202409270730", "Spartanburg", "SC", 297.0, 183_816, 25_640_818),
+]
+
+CHECKS = [
+    (
+        "Silver readings and flags per year (D-024, D-026 to D-028)",
+        ["year", "readings", "dropout", "spike", "implausible", "overcount"],
+        """
+        SELECT year, COUNT(*), COUNT_IF(is_dropout), COUNT_IF(is_spike),
+               COUNT_IF(is_implausible), COUNT_IF(is_overcount)
+        FROM {schema}.silver_outages
+        GROUP BY year
+        ORDER BY year
+        """,
+        [
+            (2022, 25_796_465, 24_641, 0, 118, 1_702),
+            (2023, 26_101_051, 21_584, 1, 50, 314),
+            (2024, 27_701_334, 23_417, 2, 1_214, 6_949),
+        ],
+    ),
+    (
+        "Counties with flagged readings (D-024, D-027, D-028)",
+        ["year", "spike", "implausible", "overcount"],
+        """
+        SELECT year,
+               COUNT(DISTINCT CASE WHEN is_spike THEN fips_code END),
+               COUNT(DISTINCT CASE WHEN is_implausible THEN fips_code END),
+               COUNT(DISTINCT CASE WHEN is_overcount THEN fips_code END)
+        FROM {schema}.silver_outages
+        GROUP BY year
+        ORDER BY year
+        """,
+        [(2022, 0, 3, 21), (2023, 1, 3, 18), (2024, 2, 12, 61)],
+    ),
+    (
+        "Denominator branches (D-021, D-033)",
+        ["source", "counties"],
+        """
+        SELECT denominator_source, COUNT(*)
+        FROM {schema}.dim_county_customers
+        GROUP BY denominator_source
+        ORDER BY denominator_source
+        """,
+        [
+            ("eaglei_2024", 3_051),
+            ("mcc_evidence", 8),
+            ("mcc_fallback", 2),
+            ("none", 2),
+            ("pr_island_2024", 1),
+        ],
+    ),
+    (
+        "Denominators for Harris TX and the Puerto Rico island (D-021, D-029)",
+        ["fips", "customers", "source"],
+        """
+        SELECT fips_code, customers, denominator_source
+        FROM {schema}.dim_county_customers
+        WHERE fips_code IN ('48201', '72000')
+        ORDER BY fips_code
+        """,
+        [("48201", 1_827_686, "mcc_evidence"), ("72000", 1_485_249, "pr_island_2024")],
+    ),
+    (
+        "Collection runs (D-038)",
+        ["year", "slots", "feed gap slots"],
+        """
+        SELECT year, COUNT(*), COUNT_IF(is_feed_gap)
+        FROM {schema}.gold_collection_runs
+        GROUP BY year
+        ORDER BY year
+        """,
+        [(2022, 35_040, 3), (2023, 35_040, 16), (2024, 35_136, 41)],
+    ),
+    (
+        "Event thresholds at 0.20% (D-039)",
+        ["counties", "at the floor", "largest threshold"],
+        """
+        SELECT COUNT(*), COUNT_IF(event_threshold = 100), MAX(event_threshold)
+        FROM {schema}.gold_event_thresholds
+        WHERE fips_code <> '72000'
+        """,
+        [(3_063, 2_381, 7_600)],
+    ),
+    (
+        "Events per start year at 0.20% (D-040 to D-042, D-044)",
+        [
+            "year",
+            "events",
+            "customer-hours",
+            "removed by cap",
+            "span feed gap",
+            "span dropout",
+            "implausible",
+            "not rankable",
+            "flat > 24 h",
+        ],
+        """
+        SELECT year, COUNT(*),
+               CAST(ROUND(SUM(customer_hours_lost)) AS BIGINT),
+               CAST(ROUND(SUM(customer_hours_lost_raw - customer_hours_lost)) AS BIGINT),
+               COUNT_IF(spans_feed_gap), COUNT_IF(spans_dropout), COUNT_IF(implausible_readings),
+               COUNT_IF(NOT ranking_eligible), COUNT_IF(flat_reading_hours > 24)
+        FROM {schema}.gold_outage_events
+        GROUP BY year
+        ORDER BY year
+        """,
+        [
+            (2022, 156_469, 1_084_674_859, 863_490, 47, 5_875, 2, 3_364, 72),
+            (2023, 151_148, 891_485_147, 54_395, 759, 5_077, 1, 3_366, 80),
+            (2024, 157_879, 1_701_246_376, 4_408_807, 253, 5_221, 8, 3_547, 94),
+        ],
+    ),
+    (
+        "Event duration in hours (D-041)",
+        ["year", "median", "p95"],
+        """
+        SELECT year, MEDIAN(duration_hours), PERCENTILE(duration_hours, 0.95)
+        FROM {schema}.gold_outage_events
+        GROUP BY year
+        ORDER BY year
+        """,
+        [(2022, 1.5, 10.5), (2023, 1.5, 11.25), (2024, 1.5, 11.75)],
+    ),
+    (
+        "10 largest events by customer-hours lost (D-049)",
+        ["event_id", "county", "state", "hours", "peak", "customer-hours"],
+        """
+        SELECT event_id, county, state_abbr, duration_hours, peak_customers_out,
+               CAST(ROUND(customer_hours_lost) AS BIGINT)
+        FROM {schema}.gold_outage_events
+        ORDER BY customer_hours_lost DESC, event_id
+        LIMIT 10
+        """,
+        TOP_EVENTS,
+    ),
+]
+
+
+def yearly_files(cfg: dict) -> list[tuple[int, Path, Path]]:
+    raw_dir = PROJECT_ROOT / cfg["eaglei"]["raw_dir"]
+    parquet_dir = PROJECT_ROOT / cfg["databricks"]["parquet_dir"]
+    files = []
+    for year in cfg["eaglei"]["years"]:
+        name = cfg["eaglei"]["outage_file_pattern"].format(year=year)
+        parquet_name = Path(name).with_suffix(".parquet").name
+        files.append(
+            (year, raw_dir / str(year) / name, parquet_dir / str(year) / parquet_name)
+        )
+    return files
+
+
+def convert(cfg: dict) -> None:
+    print("== Convert yearly CSVs to Parquet ==")
+    compression = cfg["databricks"]["parquet_compression"]
+    con = connect(cfg, None)
+    rows = []
+    for year, csv_path, parquet_path in yearly_files(cfg):
+        if parquet_path.exists():
+            status = "already converted"
+        else:
+            parquet_path.parent.mkdir(parents=True, exist_ok=True)
+            # Write to .part and rename at the end, so a broken run never leaves a file that
+            # looks complete.
+            part = parquet_path.with_name(parquet_path.name + ".part")
+            started = time.perf_counter()
+            con.execute(
+                f"""
+                COPY (SELECT * FROM read_csv({sql_path(csv_path)}, header = true, all_varchar = true))
+                TO {sql_path(part)} (FORMAT parquet, COMPRESSION {compression})
+                """
+            )
+            part.replace(parquet_path)
+            status = f"written in {time.perf_counter() - started:.0f}s"
+        count = con.execute(
+            f"SELECT COUNT(*) FROM read_parquet({sql_path(parquet_path)})"
+        ).fetchone()[0]
+        csv_mb = round(csv_path.stat().st_size / MB, 1)
+        parquet_mb = round(parquet_path.stat().st_size / MB, 1)
+        rows.append((year, count, csv_mb, parquet_mb, status))
+    con.close()
+    print_table(["year", "rows", "csv MB", "parquet MB", "status"], rows)
+
+
+def connection_values() -> tuple[str, str, str]:
+    # .env wins over variables inherited from the shell. Git Bash rewrites inherited values
+    # that start with a slash, which turns the HTTP path into a Windows file path.
+    load_dotenv(PROJECT_ROOT / ".env", override=True)
+    missing = [name for name in ENV_NAMES if not os.getenv(name)]
+    if missing:
+        sys.exit(f"Missing in .env: {', '.join(missing)}")
+    host = os.environ["DATABRICKS_SERVER_HOSTNAME"].removeprefix("https://").rstrip("/")
+    return host, os.environ["DATABRICKS_HTTP_PATH"], os.environ["DATABRICKS_TOKEN"]
+
+
+def execute(cursor, stmt: str, schema: str) -> None:
+    for name in OBJECT_NAME.findall(stmt):
+        if name != schema and not name.startswith(schema + "."):
+            sys.exit(
+                f"Refusing a statement on {name}, which is outside {schema}.\n{stmt}"
+            )
+    started = time.perf_counter()
+    try:
+        cursor.execute(stmt)
+    except sql.Error as err:
+        print(f"\nFAILED after {time.perf_counter() - started:.1f}s\n\n{stmt}\n\n{err}")
+        sys.exit(1)
+    summary = " ".join(stmt.split())[:90]
+    print(f"  {time.perf_counter() - started:7.1f}s  {summary}", flush=True)
+
+
+def run_sql_file(cursor, path: Path, cfg: dict) -> None:
+    statements = split_statements(render_sql(path, cfg))
+    print(f"{path.name} ({len(statements)} statements)", flush=True)
+    for stmt in statements:
+        execute(cursor, stmt, cfg["databricks"]["schema"])
+
+
+def upload_plan(cfg: dict) -> list[tuple[Path, str]]:
+    volume = cfg["databricks"]["volume_path"]
+    data_dir = PROJECT_ROOT / "data"
+    raw_dir = data_dir / "raw"
+    metadata_dir = PROJECT_ROOT / cfg["eaglei"]["raw_dir"] / "metadata"
+    files = [parquet for _, _, parquet in yearly_files(cfg)]
+    files += [
+        metadata_dir / name for name in cfg["databricks"]["upload_metadata_files"]
+    ]
+    files += REFERENCE_FILES
+    plan = []
+    for path in files:
+        # Raw files keep their path under data/raw/, reference files their path under data/.
+        base = raw_dir if path.is_relative_to(raw_dir) else data_dir
+        plan.append((path, f"{volume}/{path.relative_to(base).as_posix()}"))
+    return plan
+
+
+def upload(cfg: dict, workspace: WorkspaceClient, cursor) -> None:
+    print("== Upload files to the volume ==")
+    run_sql_file(cursor, SETUP_SQL, cfg)
+    for local_path, volume_path in upload_plan(cfg):
+        size = local_path.stat().st_size
+        try:
+            uploaded_size = int(
+                workspace.files.get_metadata(volume_path).content_length
+            )
+        except NotFound:
+            uploaded_size = None
+        if uploaded_size == size:
+            status = "already uploaded"
+        else:
+            started = time.perf_counter()
+            with local_path.open("rb") as fh:
+                workspace.files.upload(volume_path, fh, overwrite=True)
+            status = f"uploaded in {time.perf_counter() - started:.0f}s"
+        print(f"  {size / MB:8.1f} MB  {volume_path}  {status}", flush=True)
+    print()
+
+
+def clean(value: object) -> object:
+    if isinstance(value, Decimal):
+        value = float(value)
+    if isinstance(value, float):
+        return round(value, 2)
+    return value
+
+
+def query(cursor, statement: str) -> list[tuple]:
+    cursor.execute(statement)
+    return [tuple(clean(v) for v in row) for row in cursor.fetchall()]
+
+
+def show_check(
+    title: str, headers: list[str], actual: list[tuple], expected: list[tuple]
+) -> bool:
+    empty = (None,) * len(headers)
+    rows = []
+    for i in range(max(len(actual), len(expected))):
+        got = actual[i] if i < len(actual) else empty
+        want = expected[i] if i < len(expected) else empty
+        if got == want:
+            rows.append((*got, "ok"))
+        else:
+            rows.append((*got, "DIFF, databricks"))
+            rows.append((*want, "duckdb"))
+    print(title)
+    print_table([*headers, "check"], rows)
+    return actual == expected
+
+
+def compare(cfg: dict, cursor) -> bool:
+    print("== Compare with the DuckDB results ==")
+    schema = cfg["databricks"]["schema"]
+    tables = [row[1] for row in query(cursor, f"SHOW TABLES IN {schema}")]
+    counts = {
+        t: query(cursor, f"SELECT COUNT(*) FROM {schema}.{t}")[0][0] for t in tables
+    }
+    names = sorted(set(counts) | set(TABLE_ROWS))
+    ok = show_check(
+        "Rows per table",
+        ["table", "rows"],
+        [(name, counts.get(name)) for name in names],
+        [(name, TABLE_ROWS.get(name)) for name in names],
+    )
+    for title, headers, statement, expected in CHECKS:
+        actual = query(cursor, statement.format(schema=schema))
+        ok = show_check(title, headers, actual, expected) and ok
+    print("All checks match DuckDB." if ok else "Some checks differ from DuckDB.")
+    return ok
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--steps",
+        nargs="+",
+        choices=STEPS,
+        default=STEPS,
+        help="steps to run. They always run in pipeline order",
+    )
+    args = parser.parse_args()
+    cfg = load_config()
+    if "convert" in args.steps:
+        convert(cfg)
+    if not {"upload", "sql", "compare"} & set(args.steps):
+        return 0
+
+    host, http_path, token = connection_values()
+    with (
+        sql.connect(
+            server_hostname=host, http_path=http_path, access_token=token
+        ) as conn,
+        conn.cursor() as cursor,
+    ):
+        # One session for the whole run, so SET TIME ZONE at the top of each SQL file also
+        # holds for the statements after it.
+        cursor.execute("SET TIME ZONE 'UTC'")
+        timeout = int(cfg["databricks"]["statement_timeout_seconds"])
+        cursor.execute(f"SET STATEMENT_TIMEOUT = {timeout}")
+        if "upload" in args.steps:
+            workspace = WorkspaceClient(
+                host=f"https://{host}", token=token, auth_type="pat"
+            )
+            upload(cfg, workspace, cursor)
+        if "sql" in args.steps:
+            print("== Run the pipeline SQL ==")
+            for path in PIPELINE_SQL:
+                run_sql_file(cursor, path, cfg)
+            print()
+        if "compare" in args.steps and not compare(cfg, cursor):
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
