@@ -1,0 +1,232 @@
+-- Gold outage events: county outage events built from silver readings (D-038 to D-044).
+--
+-- Placeholders written as a dollar sign and a name in braces are filled from config/pipeline.yml
+-- by scripts/sql_params.py before the file runs. The same rendered SQL runs on Databricks and, for
+-- testing, in DuckDB.
+
+SET TIME ZONE 'UTC';
+
+-- D-038: every 15-minute slot from the first reading to the last. A slot that no county reports
+-- is a nationwide feed gap. Collected slots are numbered 1, 2, 3 in run_index, so the distance
+-- between two readings in run_index never counts feed gaps.
+CREATE OR REPLACE TABLE workspace.outages.gold_collection_runs AS
+WITH reported AS (
+    SELECT reading_time, COUNT(*) AS counties_reporting
+    FROM workspace.outages.silver_outages
+    GROUP BY reading_time
+),
+bounds AS (
+    SELECT MIN(reading_time) AS first_slot, MAX(reading_time) AS last_slot
+    FROM reported
+),
+slots AS (
+    SELECT EXPLODE(SEQUENCE(first_slot, last_slot, INTERVAL '${interval_minutes}' MINUTE)) AS slot_time
+    FROM bounds
+)
+SELECT
+    s.slot_time,
+    YEAR(s.slot_time) AS year,
+    ROW_NUMBER() OVER (ORDER BY s.slot_time) AS slot_number,
+    COALESCE(r.counties_reporting, 0) AS counties_reporting,
+    r.reading_time IS NULL AS is_feed_gap,
+    CASE
+        WHEN r.reading_time IS NOT NULL
+        THEN COUNT(r.reading_time) OVER (ORDER BY s.slot_time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+    END AS run_index
+FROM slots AS s
+LEFT JOIN reported AS r
+    ON r.reading_time = s.slot_time;
+
+COMMENT ON TABLE workspace.outages.gold_collection_runs IS
+    'Every 15-minute slot (UTC) with nationwide feed gaps marked. run_index numbers the collected slots (D-038).';
+
+-- D-039: one threshold per county, scaled to its denominator. Counties without a denominator
+-- get the floor.
+CREATE OR REPLACE TABLE workspace.outages.gold_event_thresholds AS
+SELECT
+    fips_code,
+    customers,
+    has_denominator,
+    CAST(${event_threshold_share} AS DOUBLE) AS threshold_share,
+    CAST(
+        GREATEST(${event_min_customers}, CEIL(COALESCE(customers, 0) * ${event_threshold_share}))
+        AS INT
+    ) AS event_threshold
+FROM workspace.outages.dim_county_customers;
+
+COMMENT ON TABLE workspace.outages.gold_event_thresholds IS
+    'Event threshold per county: GREATEST(floor, CEIL(share x customers)) (D-039).';
+
+-- D-040 to D-042: gaps and islands per county. Flagged readings (dropout, spike, implausible)
+-- and feed gaps are skipped when the gap since the last qualifying reading is measured.
+CREATE OR REPLACE TABLE workspace.outages.gold_outage_events AS
+WITH readings AS (
+    SELECT
+        s.fips_code,
+        s.reading_time,
+        s.customers_out,
+        s.is_dropout,
+        s.is_implausible,
+        s.is_dropout OR s.is_spike OR s.is_implausible AS is_flagged,
+        r.slot_number,
+        r.run_index,
+        t.customers,
+        t.event_threshold
+    FROM workspace.outages.silver_outages AS s
+    INNER JOIN workspace.outages.gold_collection_runs AS r
+        ON r.slot_time = s.reading_time
+    INNER JOIN workspace.outages.gold_event_thresholds AS t
+        ON t.fips_code = s.fips_code
+),
+marked AS (
+    SELECT
+        *,
+        NOT is_flagged AND customers_out >= event_threshold AS is_qualifying,
+        NOT is_flagged AND customers_out = 0 AS is_zero
+    FROM readings
+),
+-- Valid readings below the threshold count toward the gap exactly like missing slots, so only
+-- the rows that can extend, end or be skipped inside an event are kept.
+running AS (
+    SELECT
+        *,
+        SUM(CAST(is_flagged AS INT)) OVER w AS flagged_so_far,
+        SUM(CAST(is_zero AS INT)) OVER w AS zeros_so_far,
+        SUM(CAST(is_dropout AS INT)) OVER w AS dropouts_so_far,
+        SUM(CAST(is_implausible AS INT)) OVER w AS implausible_so_far
+    FROM marked
+    WHERE is_qualifying OR is_zero OR is_flagged
+    WINDOW w AS (PARTITION BY fips_code ORDER BY reading_time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+),
+qualifying AS (
+    SELECT
+        *,
+        LAG(run_index) OVER q AS prev_run_index,
+        LAG(flagged_so_far) OVER q AS prev_flagged,
+        LAG(zeros_so_far) OVER q AS prev_zeros
+    FROM running
+    WHERE is_qualifying
+    WINDOW q AS (PARTITION BY fips_code ORDER BY reading_time)
+),
+-- Counted gap = collected slots between two qualifying readings minus the flagged readings among
+-- them. An explicit zero in between always starts a new event (D-025).
+starts AS (
+    SELECT
+        *,
+        CASE
+            WHEN prev_run_index IS NULL THEN 1
+            WHEN zeros_so_far > prev_zeros THEN 1
+            WHEN run_index - prev_run_index - 1 - (flagged_so_far - prev_flagged) > ${max_bridged_slots} THEN 1
+            ELSE 0
+        END AS is_event_start
+    FROM qualifying
+),
+numbered AS (
+    SELECT
+        *,
+        SUM(is_event_start) OVER (
+            PARTITION BY fips_code ORDER BY reading_time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS event_number
+    FROM starts
+),
+-- D-044: a feed that freezes repeats one value for days. Each change of value inside an event
+-- starts a new value run, and the longest run is reported, not removed.
+value_changes AS (
+    SELECT
+        fips_code,
+        event_number,
+        reading_time,
+        slot_number,
+        CASE
+            WHEN customers_out = LAG(customers_out) OVER (PARTITION BY fips_code, event_number ORDER BY reading_time)
+            THEN 0
+            ELSE 1
+        END AS is_new_value
+    FROM numbered
+),
+value_runs AS (
+    SELECT
+        fips_code,
+        event_number,
+        slot_number,
+        SUM(is_new_value) OVER (
+            PARTITION BY fips_code, event_number ORDER BY reading_time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS value_run
+    FROM value_changes
+),
+flat_runs AS (
+    SELECT fips_code, event_number, MAX(slot_number) - MIN(slot_number) + 1 AS run_slots
+    FROM value_runs
+    GROUP BY fips_code, event_number, value_run
+),
+longest_flat AS (
+    SELECT fips_code, event_number, MAX(run_slots) AS flat_slots
+    FROM flat_runs
+    GROUP BY fips_code, event_number
+),
+events AS (
+    SELECT
+        fips_code,
+        event_number,
+        MIN(reading_time) AS event_start,
+        MAX(reading_time) + INTERVAL '${interval_minutes}' MINUTE AS event_end,
+        CAST((MAX(slot_number) - MIN(slot_number) + 1) * ${interval_minutes} / 60.0 AS DOUBLE) AS duration_hours,
+        MAX(customers_out) AS peak_customers_out,
+        CAST(
+            SUM(LEAST(customers_out, COALESCE(customers, customers_out))) * ${interval_minutes} / 60.0
+            AS DOUBLE
+        ) AS customer_hours_lost,
+        CAST(SUM(customers_out) * ${interval_minutes} / 60.0 AS DOUBLE) AS customer_hours_lost_raw,
+        ANY_VALUE(customers) AS county_customers,
+        ANY_VALUE(event_threshold) AS event_threshold,
+        MAX(run_index) - MIN(run_index) < MAX(slot_number) - MIN(slot_number) AS spans_feed_gap,
+        MAX(dropouts_so_far) > MIN(dropouts_so_far) AS spans_dropout,
+        MAX(implausible_so_far) > MIN(implausible_so_far) AS implausible_readings
+    FROM numbered
+    GROUP BY fips_code, event_number
+),
+counties AS (
+    SELECT
+        fips_code,
+        ANY_VALUE(county) AS county,
+        ANY_VALUE(state) AS state,
+        ANY_VALUE(state_abbr) AS state_abbr,
+        ANY_VALUE(census_region) AS census_region,
+        ANY_VALUE(fema_region) AS fema_region,
+        ANY_VALUE(pr_region) AS pr_region
+    FROM workspace.outages.silver_outages
+    GROUP BY fips_code
+)
+SELECT
+    CONCAT(e.fips_code, '-', TRANSLATE(SUBSTR(CAST(e.event_start AS STRING), 1, 16), '- :', '')) AS event_id,
+    e.fips_code,
+    c.county,
+    c.state,
+    c.state_abbr,
+    c.census_region,
+    c.fema_region,
+    c.pr_region,
+    YEAR(e.event_start) AS year,
+    e.event_start,
+    e.event_end,
+    e.duration_hours,
+    e.peak_customers_out,
+    e.customer_hours_lost,
+    e.customer_hours_lost_raw,
+    e.county_customers,
+    ROUND(CAST(LEAST(e.peak_customers_out, e.county_customers) AS DOUBLE) * 1000 / e.county_customers, 3) AS peak_out_per_1000,
+    ROUND(e.customer_hours_lost * 1000 / e.county_customers, 3) AS customer_hours_per_1000,
+    COALESCE(e.county_customers >= ${ranking_min_customers}, FALSE) AND c.pr_region IS NULL AS ranking_eligible,
+    e.spans_feed_gap,
+    e.spans_dropout,
+    e.implausible_readings,
+    CAST(f.flat_slots * ${interval_minutes} / 60.0 AS DOUBLE) AS flat_reading_hours,
+    e.event_threshold
+FROM events AS e
+INNER JOIN counties AS c
+    ON c.fips_code = e.fips_code
+INNER JOIN longest_flat AS f
+    ON f.fips_code = e.fips_code AND f.event_number = e.event_number;
+
+COMMENT ON TABLE workspace.outages.gold_outage_events IS
+    'County outage events (D-040 to D-044). Times are UTC, event_end is exclusive. Customer-hours count valid qualifying readings only, capped at the county denominator.';
