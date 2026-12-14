@@ -802,7 +802,7 @@ The counts below come from `scripts/test_silver_duckdb.py --all-years`, `scripts
   | 2024 | 622 | 766 | 0 | 0 | 622 | 425 | 242 | 63,166,129 |
 
   The 38 incidents in 2023 with no state name a utility instead, such as "LUMA Energy". The 32 with no start have a blank begin date. The assumed zones are Chicago for 502 incidents, New York 405, Los Angeles 243, Puerto Rico 109, Denver 52 and Phoenix 11, with 38 that have none.
-- **Later changes:** D-080 places the 9 LUMA Energy incidents of 2023 in Puerto Rico. 2023 now has 29 incidents with no state and 287 with a start in UTC.
+- **Later changes:** D-080 places the 9 LUMA Energy incidents of 2023 in Puerto Rico. 2023 now has 29 incidents with no state and 287 with a start in UTC. D-083 places 16 more incidents of 2023 in a state. 2023 now has 13 incidents with no state, 303 with a start in UTC and 157 with approximate times.
 
 ## D-065: One cause per OE-417 incident from a crosswalk (**Decided**)
 
@@ -1203,6 +1203,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What:** `data/reference/oe417_utility_states.csv` maps utility names to a state. It holds one row, LUMA Energy to PR. `01_bronze.sql` loads it as `bronze_oe417_utility_states`. In `silver_oe417`, an incident whose area names no state takes the state of a utility it names. Utility names are matched the same way as state names (D-064). An incident that names a state never uses the file.
 - **Why:** The 2023 summary files 9 incidents in December under "LUMA Energy" with no state. LUMA operates only in Puerto Rico, so their state is a fact, not a guess. A reference file keeps the mapping visible and easy to extend. Other 2023 areas also name only a utility, like Austin Energy, Oncor, Con Edison, Pacific Gas and Electric and Tampa Electric. I left them out for now.
 - **Rows affected:** 9 incidents in 2023 move from no state to Puerto Rico, with times read in Puerto Rico time. 2023 now has 29 incidents with no state instead of 38, and 287 with a start in UTC instead of 278. None of the 9 is a major incident. Seven are filed for firm load shedding of 100 MW or more and two for an uncontrolled loss of 300 MW or more. So the D-075 check and the D-076 quality counts stay the same. Two of them fall on days that EAGLE-I marks large in Puerto Rico, 2023-12-15 and 2023-12-16. Those days stay EAGLE-I only, because the check counts only major incidents. The synthetic test now expects the LUMA case in Puerto Rico and keeps an Austin Energy case with no state.
+- **Later changes:** D-083 adds 12 more single-state utilities to the file. The synthetic Austin Energy case now goes to Texas, and Otter Tail Power is the case with no state.
 
 ## D-081: The test report checks the NOAA and OE-417 gaps
 
@@ -1217,3 +1218,31 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Run time:** bronze 62 seconds, silver 94 seconds, gold events 11 seconds, the source silver tables 27 seconds and the storm and reliability tables 21 seconds. That is about 3.6 minutes, the same as before D-079. The three silver stages take 50, 9 and 6 seconds on Databricks.
 - **Comparison:** all 227 rows of the compare step match DuckDB, with no fix needed. The two new rows are the row count of the new bronze table and the first Puerto Rico incident of 2023 in the OE-417 time check. That is 2023-0333, which starts at 2023-12-15 17:53 UTC.
 - **Rows affected:** none beyond D-078 and D-080. Databricks now holds 471,622 events and storm matches and 1,537 OE-417 check rows.
+
+---
+
+## Quality gates, config and a task runner (Prompt 10)
+
+## D-083: Single-state utilities give OE-417 incidents their state (**Decided**)
+
+- **What:** `data/reference/oe417_utility_states.csv` now has 13 rows. Besides LUMA Energy, it maps 12 utility names to the one state each serves.
+  - Austin Energy, Oncor Electric Delivery and the Lower Colorado River Authority go to TX.
+  - Consolidated Edison of New York and New York State Electric & Gas go to NY.
+  - Pacific Gas and Electric goes to CA. It is listed under both spellings the summary uses.
+  - Consumers Energy goes to MI, Seminole Electric Cooperative and Tampa Electric to FL, Tucson Electric Power to AZ and NV Energy to NV.
+
+  The name in the file is the part of the area text before any comma, because names match between separators (D-064). So Con Edison is listed without ", Inc.". `silver_oe417` now also gives an incident one row per state when its area names two utilities of the same state.
+- **Why:** These areas name a utility and no state, like LUMA Energy in D-080. Each of these utilities serves customers in one state only, so the state is a fact. I left out the names that work in several states. They are Bonneville Power Administration, PacifiCorp, American Electric Power, FirstEnergy Solutions, ISO New England, Otter Tail Power, WEC Energy Group, the Western Area Power Administration and Orsted. I also left out Apex Generating Station and GenOn New Castle. They are single power plants, and the rule is for utilities. Without the new guard, an area that names Austin Energy and Oncor together would give its incident two Texas rows and a state count of 2. The synthetic test checks that case, Con Edison before the comma, and Otter Tail Power, which keeps no state.
+- **Rows affected:** 16 incidents, all from December 2023, move from no state to a state. They are TX 4, FL 3, NY 3, CA 2, MI 2, AZ 1 and NV 1.
+
+  | 2023 | Before | After |
+  |---|---|---|
+  | Incidents with no state | 29 | 13 |
+  | Start in UTC | 287 | 303 |
+  | Approximate times | 147 | 157 |
+  | State rows | 457 | 457 |
+  | Customers affected | 9,761,854 | 9,761,854 |
+
+  The ten new approximate times are in Texas, Florida, Michigan and Arizona, where the NWS file puts counties in two zones. Across all years the assumed zones are now Chicago 506, New York 413, Los Angeles 246, Puerto Rico 118, Denver 52 and Phoenix 12, with 13 that have none.
+- **Effect on the OE-417 check:** none. I rebuilt `gold_oe417_check` and the D-076 counts. None of the 16 incidents was filed under the 50,000-customer criterion. They were filed for physical attacks and threats, damage, a cyber incident, lost control center monitoring, an evacuation and a transmission loss. The check still has 1,537 state days, with 399 OE-417 days, 253 confirmed, 1,359 large EAGLE-I days and 299 reported. The one 2023 major incident with no state is still ISO New England.
+- **Known difference:** The LUMA Energy load-shedding filings of D-080 fall on 2023-12-15 and 2023-12-16. EAGLE-I marks both days large in Puerto Rico. The check counts only major incidents, so both days stay `eaglei_only`, even though both sources saw an event on them. The findings will footnote these two days.

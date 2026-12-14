@@ -79,7 +79,7 @@ TABLE_ROWS = {
     "bronze_oe417_2024": 622,
     "bronze_pr_municipio_regions": 78,  # D-062
     "bronze_oe417_event_types": 28,  # D-065
-    "bronze_oe417_utility_states": 1,  # D-080
+    "bronze_oe417_utility_states": 13,  # D-080, D-083
     "silver_outages": 79_598_850,  # D-017
     "dim_county_customers": 3_064,  # D-033
     "gold_collection_runs": 105_216,  # D-038
@@ -125,7 +125,7 @@ RELIABILITY_YEARS = [
 ]
 OE417_YEARS = [
     (2022, 390, 520, 0, 390, 335, 139, 13_178_009),
-    (2023, 348, 457, 29, 287, 297, 147, 9_761_854),
+    (2023, 348, 457, 13, 303, 297, 157, 9_761_854),
     (2024, 622, 766, 0, 622, 425, 242, 63_166_129),
 ]
 OE417_CAUSES = [

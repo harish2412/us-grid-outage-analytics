@@ -104,6 +104,7 @@ ZONE_LINES = [
     ("bp10se24", "AZ", "001", "04013", "m"),
     ("bp10se24", "AZ", "002", "04019", "m"),
     ("bp10se24", "AZ", "003", "04001", "M"),
+    ("bp10se24", "NY", "001", "36061", "E"),
 ]
 
 EAGLEI_COUNTIES = [
@@ -180,7 +181,11 @@ OE417 = [
     (2023, "5", "06/01/2023", "0.5", "06/01/2023", "1/0/1900",
      "Arkansas: Mississippi:", "- Vandalism - Suspicious activity", "0", "0"),
     (2023, "6", "07/01/2023", "0.5", "07/01/2023", "0.75",
-     "Austin Energy", "- Vandalism", "0", "0"),
+     "Otter Tail Power Co", "- Vandalism", "0", "0"),
+    (2023, "7", "07/02/2023", "0.5", "07/02/2023", "0.75",
+     "Consolidated Edison of New York, Inc.", "- Vandalism", "0", "0"),
+    (2023, "8", "07/03/2023", "0.5", "07/03/2023", "0.75",
+     "Austin Energy; Oncor Electric Delivery Company LLC", "- Vandalism", "0", "0"),
     (2024, "6", "01/01/2024", "12:00 AM", "01/04/2024", "12:00 AM",
      "GarlandCounty, Arkansas", "Fuel supply emergency; Weather or natural disaster", "1,300", "Unknown"),
     (2024, "7", "01/01/2024", "01:55 PM", "01/01/2024", "02:05 PM",
@@ -218,8 +223,14 @@ EXPECTED_OE417 = {
                           CHI, False, False, 2, "Vandalism", False, 0.0, 0),
     ("2023-0005", "MS"): ("2023-06-01 12:00", None, "2023-06-01 17:00", None,
                           CHI, False, False, 2, "Vandalism", False, 0.0, 0),
+    # Otter Tail works in three states, so it is not in the utility file.
     ("2023-0006", None): ("2023-07-01 12:00", "2023-07-01 18:00", None, None,
                           None, None, True, 0, "Vandalism", False, 0.0, 0),
+    ("2023-0007", "NY"): ("2023-07-02 12:00", "2023-07-02 18:00", "2023-07-02 16:00", "2023-07-02 22:00",
+                          NY, False, True, 1, "Vandalism", False, 0.0, 0),
+    # Two Texas utilities in one area still give one Texas row.
+    ("2023-0008", "TX"): ("2023-07-03 12:00", "2023-07-03 18:00", "2023-07-03 17:00", "2023-07-03 23:00",
+                          CHI, True, True, 1, "Vandalism", False, 0.0, 0),
     ("2024-0006", "AR"): ("2024-01-01 00:00", "2024-01-04 00:00", "2024-01-01 06:00", "2024-01-04 06:00",
                           CHI, False, True, 1, WEATHER, True, 1300.0, None),
     ("2024-0007", "PR"): ("2024-01-01 13:55", "2024-01-01 14:05", "2024-01-01 17:55", "2024-01-01 18:05",

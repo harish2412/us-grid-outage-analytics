@@ -432,8 +432,9 @@ named_incidents AS (
     SELECT DISTINCT incident_id
     FROM state_matches
 ),
--- D-080: an area that names no state but names a utility that works in only one state, like
--- LUMA Energy, takes that state from data/reference/oe417_utility_states.csv.
+-- D-080, D-083: an area that names no state but names a utility that works in only one state,
+-- like LUMA Energy, takes that state from data/reference/oe417_utility_states.csv. Two utilities
+-- of one state in the same area still give that state once.
 utility_keys AS (
     SELECT REPLACE(REPLACE(LOWER(u.utility), ' ', ''), '.', '') AS utility_key, s.state_fips, s.state_abbr
     FROM workspace.outages.bronze_oe417_utility_states AS u
@@ -441,13 +442,14 @@ utility_keys AS (
         ON s.state_abbr = u.state_abbr
 ),
 utility_matches AS (
-    SELECT a.incident_id, u.state_fips, u.state_abbr, INSTR(a.area_key, CONCAT('|', u.utility_key, '|')) AS position
+    SELECT a.incident_id, u.state_fips, u.state_abbr, MIN(INSTR(a.area_key, CONCAT('|', u.utility_key, '|'))) AS position
     FROM area_keys AS a
     INNER JOIN utility_keys AS u
         ON INSTR(a.area_key, CONCAT('|', u.utility_key, '|')) > 0
     LEFT JOIN named_incidents AS n
         ON n.incident_id = a.incident_id
     WHERE n.incident_id IS NULL
+    GROUP BY a.incident_id, u.state_fips, u.state_abbr
 ),
 incident_states AS (
     SELECT incident_id, state_fips, state_abbr, position
