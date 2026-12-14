@@ -27,6 +27,7 @@ Every design and cleaning decision in this project, numbered in order. Each entr
 - **What:** The runtime dependencies are `duckdb`, `pandas`, `pyarrow`, `requests`, `python-dotenv`, `openpyxl`, `pyyaml`, `matplotlib`, `databricks-sql-connector`, `databricks-sdk` and `snowflake-connector-python`. The dev group has `pytest`, `ruff` and `sqlfluff`.
 - **Why:** DuckDB is the local query engine for exploring and testing data. pandas and pyarrow handle small frames and Parquet I/O. requests downloads the source files. python-dotenv reads credentials from `.env`. openpyxl reads the Excel files (EIA-861). pyyaml reads `config/pipeline.yml`. matplotlib draws profiling charts. The three connectors and the SDK run SQL and manage objects on Databricks and Snowflake. The dev tools cover testing (pytest), Python linting and formatting (ruff), and SQL linting (sqlfluff). Dev tools stay out of the runtime dependencies so a production install stays small.
 - **Rows affected:** n/a.
+- **Later changes:** D-056 added `xlrd` for the old `.xls` files of the DOE-417 summaries.
 
 ## D-005: Additional .gitignore entries
 
@@ -105,7 +106,7 @@ Counts come from `docs/data_profile.md`, refreshed on 2026-11-25. No cleaning ha
 | 8 | One off-grid timestamp (20:31): floor to 15 minutes | Confirmed | 2023-03-22 20:31:00 is the only off-grid timestamp in the three years (819 rows). No 20:30 row exists for that run, so flooring creates 0 duplicate rows. |
 | 9 | Feed dropouts exist (Harris 2024-07-10 00:45-01:45 UTC) | Confirmed, rule wording to settle | 1,095,633 at 00:30 → 2,323 at 00:45 (−99.8%), five low readings to 01:45, then 1,050,184 at 02:00 (95.9% of the pre-drop value). The first low reading and the last are 60 minutes apart, but the recovery reading comes 75 minutes after the drop, so "recovering within an hour" catches this case only if the window is measured across the low readings. To decide when I build silver. |
 | 10 | Event threshold GREATEST(100, share × customers). Re-run the sensitivity test | Done in gold (D-039) | Re-run with `scripts/sensitivity_event_threshold.py`. The earlier 0.25% left only a 1.05x margin before a 10,000+ outage stops counting, so I chose 0.20%. |
-| 11 | NOAA zones (CZ_TYPE 'Z') and local times (CZ_TIMEZONE) | Deferred | NOAA data is not downloaded yet (NOAA step). |
+| 11 | NOAA zones (CZ_TYPE 'Z') and local times (CZ_TIMEZONE) | Confirmed in Prompt 9a, zone rule to decide (D-057) | Zone-coded rows are 36,960 / 33,078 / 30,083 in 2022 / 2023 / 2024. Times are local standard time, and local time minus the `CZ_TIMEZONE` offset matches the documented UTC times of Hurricane Ian's landfall and the Rolling Fork tornado to the minute. The NWS file in force on the event date holds the zone for 99.95 / 99.90 / 99.72% of land zone events. See `docs/data_profile_sources.md`. |
 | 12 | Puerto Rico and USVI included (FEMA Region II, census region 'Territory') | Partly confirmed, mapping deferred | Present in every year: PR 7 / 6 / 6 counties, USVI 3 / 3 / 3. MCC lists 78 PR municipios, so PR coverage is thin. Region assignment is done in the reference tables step. |
 
 Additional checks found no issues. There are 0 duplicate (fips, timestamp) pairs, 0 unparseable timestamps or counts and 0 negative counts. Nulls appear only in 73 rows of 2024 `total_customers` (Chugach AK and Norton VA, null on every row). Each FIPS has one county and state name, and `total_customers` is constant per county through 2024.
@@ -516,3 +517,51 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
 - **Why:** Partitions split the table into 159 small folders. The replaced version held 159 files and 117.2 MB according to the Delta table history. D-049 recorded 264 MB, and the history is the number I can check now. Databricks advises against partitions for tables under 1 TB, because many small files slow reads down. Liquid clustering keeps files at a useful size and still skips files that cannot match a filter. The clustered table has 3 files and 91.2 MB. Each file holds one year with all 53 states and territories, so a filter on one year reads one file instead of 53. A query on `year = 2024 AND state_abbr = 'TX'` passes both filters to the scan. On this run `OPTIMIZE` found nothing to do, because the write had already grouped the rows. I keep it because a later load such as 2025 may be too small to be clustered on write.
 - **Incremental loads:** Overwriting one partition no longer applies. Prompt 13 adds 2025 with `INSERT INTO ... REPLACE WHERE year = 2025` when it reloads a whole year, or with `MERGE` on `fips_code` and `reading_time` when it adds readings to a year already loaded. Both rewrite only the files that hold matching rows. The dropout rule looks across the turn of the year (D-026), so that load must also read the last readings of 2024.
 - **Rows affected:** none changed. I reran bronze, silver and gold on Databricks, and all 43 comparison rows in `scripts/run_databricks.py --steps compare` still match DuckDB. The silver table built in 21 seconds and `OPTIMIZE` took 4 seconds. The 68 synthetic readings in the DuckDB test still pass.
+
+---
+
+## New sources (Prompt 9a)
+
+These entries cover the downloads and the profile of NOAA Storm Events, the NWS zone-county files, EIA Form 861 and the DOE-417 summaries for 2022-2024. The profile is in `docs/data_profile_sources.md`. No silver SQL for these sources exists yet.
+
+## D-051: One download pattern for the four new sources
+
+- **What:** `scripts/download_noaa_storms.py`, `download_nws_zones.py`, `download_eia861.py` and `download_oe417.py` share `scripts/download_utils.py`. Each file is written as `.part`, checked for size and content, then renamed. The content check fits the format. NOAA files are read to the end of the gzip and must have the expected header. Every NWS line must have 11 fields. EIA zips must pass a zip test and hold the expected workbooks. OE-417 files must start with the Excel signature and name their year near the top. Each source folder keeps a `_manifest.json` with the URL, size, SHA-256, server Last-Modified and times of every file. A rerun skips a file whose SHA-256 matches the manifest. A file whose bytes changed stops the script. A file I place by hand is accepted only after the same content check. When a download fails or returns the wrong content, the script stops with the URL, the page that lists it and the path to save it to. Retry settings live in `sources.download` in config.
+- **Why:** None of these sources publishes a checksum, unlike Figshare for EAGLE-I (D-007). My own SHA-256 proves that later steps read the same bytes. The content check matters because the DOE-417 portal answers a missing file with HTTP 200 and a web page, so a status code alone proves nothing. The size check compares the bytes received on the wire with Content-Length. weather.gov compresses the transfer, so its Content-Length is smaller than the saved file, and my first NWS run failed on exactly that.
+- **Rows affected:** n/a. 16 files downloaded (3 NOAA, 7 NWS, 3 EIA zips, 3 OE-417) and 9 workbooks extracted. A rerun skipped all of them.
+
+## D-052: NOAA details files pinned to their creation date
+
+- **What:** The NOAA script downloads `StormEvents_details-ftp_v1.0_d<year>_c<created>.csv.gz` with the creation date pinned in config, `20261119` for all three years. It reads the NCEI listing first. It logs a note when a newer file is listed and stops if the pinned file is gone from the listing and not on disk.
+- **Why:** NCEI republishes past years under a new creation date and removes older ones after a while. Without a pin, a rerun could quietly read different rows. I compared the 2022 file created on 2026-06-25 with the one created on 2026-11-19. They differ in one row, a location label on a Marine Thunderstorm Wind event (EVENT_ID 1014015). The newer files are about 30% larger only because of a different gzip level. Uncompressed, the two 2022 files are 66,609,288 and 66,609,272 bytes.
+- **Rows affected:** 69,887 / 75,593 / 69,802 rows in 2022 / 2023 / 2024. EVENT_ID is unique in each year.
+
+## D-053: All seven NWS zone files in force during the study years
+
+- **What:** The NWS script downloads the zone-county correlation file of every version in force from January 2022 to December 2024. That is 7 versions, bp08se21 to bp10se24, each listed in config with the date it took effect. Each file is stored under the year it took effect, for example `data/raw/nws_zones/2022/bp22mr22.dbx`.
+- **Why:** NWS changes zones about twice a year, and NOAA codes each event with the zones in force on that day. The NWS page links only the two newest files, but older versions are still served at the same path. I found the version names by requesting the file for every day over about five years (1,795 dates). Nine versions exist. The two newest, bp18mr25 and bp16ap26, took effect after 2024, so I left them out. bp08se21 is included because it was in force until 2022-03-21.
+- **Rows affected:** 4,623 to 4,831 lines per version. The profile shows the dated lookup finds 1,069 / 396 / 226 land zone events that the newest study file alone misses.
+
+## D-054: EIA-861 zips kept, three workbooks extracted
+
+- **What:** The EIA script downloads `f861<year>.zip` for each year and extracts `Reliability_<year>.xlsx`, `Sales_Ult_Cust_<year>.xlsx` and `Service_Territory_<year>.xlsx` next to it. It tries the archive path first and then the current path, because EIA moves a year to the archive when a newer one comes out. An extracted workbook is rewritten only when its size or CRC differs from the zip member.
+- **Why:** EIA publishes the 861 tables only as one zip per year, so the zip is the raw file. Service territory goes beyond the plan. It is the only EIA table that lists counties, so it is how utilities can be tied to counties later.
+- **Rows affected:** reliability 964 / 970 / 974 utility-state rows, sales 2,842 / 2,832 / 2,828 rows and service territory 11,872 / 11,872 / 11,866 utility-county rows, states and territories together.
+
+## D-055: OE-417 summaries from the DOE-417 portal
+
+- **What:** The OE-417 script downloads `<year>_Annual_Summary` from `https://doe417.pnnl.gov/summaries/`. 2022 and 2023 exist only as old binary `.xls` files and 2024 as `.xlsx`.
+- **Why:** The old host, www.oe.netl.doe.gov, refused every connection from my machine. DOE's reporting portal serves the same annual tables, and I found the file path in the portal's own page code. Because the portal returns a web page with HTTP 200 for a missing file, each file must start with the Excel signature for its format and name its year in the first six rows (D-051).
+- **Rows affected:** 390 / 348 / 622 events in 2022 / 2023 / 2024.
+
+## D-056: xlrd for the old .xls files, read without pandas
+
+- **What:** I added `xlrd` 2.0.2 as a dependency. The OE-417 and profile scripts read `.xls` with xlrd and `.xlsx` with openpyxl directly, not through `pandas.read_excel`.
+- **Why:** openpyxl cannot read the binary `.xls` format of the 2022 and 2023 summaries. pandas 3.1 warns that its xlrd engine is deprecated, so code that goes through pandas would break on a later upgrade. Plain cell values are what the scripts need anyway, because the sheets have title rows, grouped headers and footers.
+- **Rows affected:** n/a.
+
+## D-057: Source profile method
+
+- **What:** `scripts/profile_sources.py` profiles the four sources with DuckDB, using the limits in config, and writes `docs/data_profile_sources.md`. As in D-012, it rewrites only the tables between the markers, and the key findings above them are mine. Every file is read as text, and every ORDER BY has a tiebreaker. The NOAA begin time is built from `BEGIN_YEARMONTH`, `BEGIN_DAY` and `BEGIN_TIME`, and UTC is that time minus the offset in `CZ_TIMEZONE`. NOAA state codes 99 and 96 are read as Puerto Rico (72) and the Virgin Islands (78). Each zone event is looked up in the NWS version in force on its begin date. NOAA counties and NWS counties are matched to EAGLE-I on the 5-digit FIPS. EIA service territories and OE-417 areas name counties only in words, so I match them on the state and a letters-only name with suffixes like "County" and "Parish" removed.
+- **Why:** Typed reads would hide the "." and "Unknown" values I need to count. `BEGIN_DATE_TIME` has a two-digit year, while the split columns are unambiguous and agree with it on every row. The UTC rule matches the documented times of Hurricane Ian's landfall and the Rolling Fork tornado to the minute. The project joins only on FIPS codes, so the name matches are measurements. They show how much a FIPS crosswalk would recover, and no pipeline step will join on names. Tiebreakers make two runs give identical tables, which I checked.
+- **Rows affected:** none changed. Raw files are read only.
