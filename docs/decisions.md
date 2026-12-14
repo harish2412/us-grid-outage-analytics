@@ -1246,3 +1246,31 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   The ten new approximate times are in Texas, Florida, Michigan and Arizona, where the NWS file puts counties in two zones. Across all years the assumed zones are now Chicago 506, New York 413, Los Angeles 246, Puerto Rico 118, Denver 52 and Phoenix 12, with 13 that have none.
 - **Effect on the OE-417 check:** none. I rebuilt `gold_oe417_check` and the D-076 counts. None of the 16 incidents was filed under the 50,000-customer criterion. They were filed for physical attacks and threats, damage, a cyber incident, lost control center monitoring, an evacuation and a transmission loss. The check still has 1,537 state days, with 399 OE-417 days, 253 confirmed, 1,359 large EAGLE-I days and 299 reported. The one 2023 major incident with no state is still ISO New England.
 - **Known difference:** The LUMA Energy load-shedding filings of D-080 fall on 2023-12-15 and 2023-12-16. EAGLE-I marks both days large in Puerto Rico. The check counts only major incidents, so both days stay `eaglei_only`, even though both sources saw an event on them. The findings will footnote these two days.
+
+## D-084: Config audit, with facts kept in the code
+
+- **What:** I went through every SQL file and script for values typed into the code. A value moves to `config/pipeline.yml` when changing it would change results or how a run behaves. Facts and fixed rules stay next to the code that uses them, with their decision number.
+
+  | Value | Where it was | Now |
+  |---|---|---|
+  | OE-417 major criterion text, "loss of electric service to more than 50,000 customers" | `05_gold_storms_reliability.sql`, twice | `sources.oe417.check.major_criterion` |
+  | Checksum failures before a download stops, 2 (D-007) | `download_eaglei.py` | `eaglei.download.max_checksum_failures` |
+  | EAGLE-I yearly file name | `test_silver_duckdb.py`, twice | read from `eaglei.outage_file_pattern` |
+  | Expected rows per table | constants in `run_databricks.py` | `quality.expected_rows`, shared with the quality gates (D-085) |
+
+  These stay in the code.
+
+  | Value | Why it stays |
+  |---|---|
+  | 2024 as the denominator year in `02_silver.sql` | Only the 2024 file has `total_customers`, so it is the D-021 rule, not a setting. The `eaglei_2024` labels depend on it. |
+  | FIPS 72 and 72000, regions 72127 and 72031 | Facts about Puerto Rico and how EAGLE-I files it (D-029, D-033, D-062) |
+  | NOAA state codes 99, 96 and 80 to 95, damage units K, M and B | NOAA's own codes (D-061) |
+  | NWS time zone letters and the Excel date origin | Source formats (D-064) |
+  | EIA Parts A, B and D without Behind the Meter | The sheet footnote (D-059) |
+  | 60 minutes, 3,600 seconds and the per-1,000 scale | Units |
+  | Settings pinned by the synthetic tests | Each test pins its own values so tuning config never breaks it |
+  | Row limits and ratio bands in the profile scripts, case lists in the sensitivity scripts and the years in `denominator_referee.py` | They describe reports whose results are frozen in decisions, not the pipeline |
+
+  Ten config keys were read by no code at all. They were `rule_order`, the denominator keys `primary`, `mcc_override_requires_reading_above_primary` and `fallback`, `spike.must_exceed_denominator` and five `territories` keys. I turned them into comments next to the settings they explain.
+- **Why:** A config file should only hold values that change something. A key that looks like a switch but does nothing is worse than no key, because someone will change it and expect a different result. Facts like the Puerto Rico FIPS code never change, and moving them out of the SQL would only make the queries harder to read.
+- **Rows affected:** none. I rendered all six SQL files from config before and after the move, and the text is identical. The four synthetic tests pass.

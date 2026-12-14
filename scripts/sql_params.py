@@ -78,6 +78,10 @@ def sql_params(cfg: dict) -> dict[str, str]:
         raise ValueError("dropout.long_max_low_span_minutes must not be below max_low_span_minutes")
     if cleaning["max_bridged_gap_minutes"] % interval:
         raise ValueError("max_bridged_gap_minutes must be a whole number of intervals")
+    criterion = oe417_check["major_criterion"]
+    # The text goes inside a LIKE pattern on LOWER(alert_criteria).
+    if criterion != criterion.lower() or any(c in criterion for c in "'%_"):
+        raise ValueError("oe417 major_criterion must be lower case without quotes, % or _")
     return {
         "referee_max_excess": str(cleaning["denominator"]["eia_referee_max_excess"]),
         "zone_versions": zone_version_rows(cfg),
@@ -98,6 +102,7 @@ def sql_params(cfg: dict) -> dict[str, str]:
         "storm_event_types": storm_type_rows(cfg),
         "storm_lead_hours": str(int(storm_match["lead_hours"])),
         "storm_lag_hours": str(int(storm_match["lag_hours"])),
+        "oe417_major_criterion": criterion,
         "oe417_min_customers": str(int(oe417_check["min_eaglei_customers"])),
         "oe417_tolerance_days": str(int(oe417_check["tolerance_days"])),
     }

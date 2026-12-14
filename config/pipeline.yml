@@ -1,7 +1,8 @@
-# Pipeline configuration: every tunable value lives here.
+# Pipeline configuration. Every tunable value lives here. Facts and fixed rules stay in the code
+# that uses them, next to their decision number.
 
 duckdb:
-  # Local engine limits (16 GB machine): leave headroom for the OS and IDE.
+  # Local engine limits for a 16 GB machine, with headroom for the OS and IDE.
   memory_limit: 8GB
   threads: 8
   # Spill folder for queries larger than memory_limit (under data/raw/, never committed).
@@ -38,6 +39,8 @@ eaglei:
     max_attempts: 5
     backoff_seconds: 5
     timeout_seconds: 60
+    # A file whose checksum fails this many times stops the run with manual download steps (D-007).
+    max_checksum_failures: 2
     # Extra free disk space required on top of the files to download.
     min_free_disk_gb: 2
 
@@ -65,17 +68,14 @@ eaglei:
     # How many examples to list for each check.
     top_n: 10
 
-  # Cleaning rules decided in docs/decisions.md (D-017 to D-031).
+  # Cleaning rules decided in docs/decisions.md (D-017 to D-031). The reading rules always run
+  # in the D-031 order, dropout, spike, implausible, overcount. 02_silver.sql fixes that order.
   cleaning:
-    # D-031: reading-level rules run in this order.
-    rule_order: [dropout, spike, implausible, overcount_cap]
-    # D-021: one denominator per county.
+    # D-021: one denominator per county, from its 2024 total_customers, the only year that has
+    # the column. MCC replaces it only when MCC is larger and a clean reading is above the 2024
+    # value, and MCC is the fallback for counties without one. Clean means not flagged dropout,
+    # spike or implausible.
     denominator:
-      primary: total_customers_2024
-      # Switch to MCC only when MCC is larger AND a clean reading exceeds the 2024 value.
-      # Clean means not flagged dropout, spike or implausible, with flags run against the 2024 value.
-      mcc_override_requires_reading_above_primary: true
-      fallback: mcc
       # D-058: a state whose 2024 total is more than this share above the EIA-861 customer
       # count, with MCC closer to EIA, starts from MCC instead. The evidence rule runs both ways.
       eia_referee_max_excess: 0.10
@@ -112,18 +112,12 @@ eaglei:
         - [60, 480]
         - [60, 720]
         - [60, 1440]
-    # D-027: one-reading spike.
+    # D-027: one-reading spike. A spike must also be above the county denominator.
     spike:
       min_jump_factor: 10           # at least 10x both neighbouring readings
-      must_exceed_denominator: true
-    # D-029: territories.
-    territories:
-      fema_region: 2
-      census_region: Territory
-      # Puerto Rico rows are LUMA regions: state totals only, never county rankings or maps.
-      pr_state_fips: "72"
-      pr_island_denominator: sum_of_region_total_customers_2024   # MCC island total as fallback
-      pr_exclude_from_county_rankings: true
+    # D-029: Puerto Rico and the Virgin Islands are in FEMA Region II with census region
+    # Territory (data/reference/state_regions.csv). Puerto Rico rows are LUMA regions, so they
+    # count only in state totals, against the island total under FIPS 72000 (D-033).
 
   # Outage events in gold (D-038 to D-044).
   events:
@@ -269,6 +263,8 @@ sources:
     raw_dir: data/raw/oe417
     # D-075: OE-417 major incidents are compared with large EAGLE-I state days.
     check:
+      # An incident is major when its alert criteria contain this text, in lower case.
+      major_criterion: loss of electric service to more than 50,000 customers
       # A state day is large in EAGLE-I when its county peaks add up to this many customers.
       min_eaglei_customers: 50000
       # Days a matching record on the other side may be away from the state day.

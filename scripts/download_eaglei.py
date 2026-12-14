@@ -272,7 +272,7 @@ def download_file(session: requests.Session, job: DownloadJob, cfg: dict) -> str
             if actual_md5 != remote.md5:
                 part.unlink()
                 checksum_failures += 1
-                if checksum_failures >= 2:
+                if checksum_failures >= dl["max_checksum_failures"]:
                     break
                 log.warning(
                     "  checksum mismatch (got %s, expected %s); downloading again",

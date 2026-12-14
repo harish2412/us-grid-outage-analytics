@@ -691,7 +691,7 @@ def run_month(cfg: dict, month: str) -> None:
     load_reference_bronze(con, raw / "metadata" / "MCC.csv")
     load_source_bronze(con, cfg)
     for y in YEAR_COLUMNS:
-        path = raw / str(y) / f"eaglei_outages_{y}.csv"
+        path = raw / str(y) / cfg["eaglei"]["outage_file_pattern"].format(year=y)
         where = f"WHERE run_start_time LIKE '{month}%'" if y == year else "LIMIT 0"
         load_year_bronze(con, y, path, where)
     run_silver(con, cfg, verbose=True)
@@ -714,7 +714,8 @@ def run_all_years(cfg: dict) -> None:
     years = sorted(YEAR_COLUMNS)
     for year in years:
         started = time.perf_counter()
-        load_year_bronze(con, year, raw / str(year) / f"eaglei_outages_{year}.csv", "")
+        name = cfg["eaglei"]["outage_file_pattern"].format(year=year)
+        load_year_bronze(con, year, raw / str(year) / name, "")
         print(f"  {time.perf_counter() - started:6.1f}s  bronze_eaglei_{year} loaded")
     run_silver(con, cfg, verbose=True)
     print()

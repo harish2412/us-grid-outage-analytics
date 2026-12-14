@@ -284,7 +284,7 @@ WITH oe417_days AS (
         MAX(customers_affected) AS oe417_max_customers,
         MAX(state_count) AS oe417_states_named
     FROM workspace.outages.silver_oe417
-    WHERE LOWER(alert_criteria) LIKE '%loss of electric service to more than 50,000 customers%'
+    WHERE LOWER(alert_criteria) LIKE '%${oe417_major_criterion}%'
       AND state_abbr IS NOT NULL
       AND start_utc IS NOT NULL
     GROUP BY state_abbr, date_trunc('DAY', start_utc)
@@ -440,7 +440,7 @@ oe417_incidents AS (
     SELECT
         incident_id,
         MAX(year) AS year,
-        BOOL_OR(LOWER(alert_criteria) LIKE '%loss of electric service to more than 50,000 customers%') AS is_major,
+        BOOL_OR(LOWER(alert_criteria) LIKE '%${oe417_major_criterion}%') AS is_major,
         COUNT(state_abbr) = 0 AS no_state,
         COUNT(start_utc) = 0 AS no_start
     FROM workspace.outages.silver_oe417
