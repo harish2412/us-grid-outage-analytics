@@ -250,6 +250,7 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
 - **How the low period is counted:** Only the first low reading must fall more than 90%. The low period then runs until the first reading back at 50% or more of the pre-drop value, so readings between 10% and 50% are low readings too. Missing slots are allowed inside the low period. The recovery reading must come in the slot right after the last low. I confirmed this definition by recounting 2024 and getting exactly 11,153 dropouts and 23,437 low readings.
 - **Rows affected:** 24,641 (2022), 21,584 (2023) and 23,417 (2024) distinct readings flagged `is_dropout`. Values are kept. The table counts low readings per dropout, so a reading inside two overlapping dropouts counts twice there (27 / 23 / 20 readings).
 - **Year boundaries:** Silver looks for dropouts across all years at once, so a drop at midnight on 1 January can use the last reading of the year before. This adds one dropout to the 2023 count above (21,583 in the per-year recount). St. John the Baptist LA (22095) reads 390 at 2022-12-31 23:45, 2 at 2023-01-01 00:00 and 205 at 00:15 UTC.
+- **Later changes:** D-078 keeps this rule for every drop. A drop from 10,000 or more customers may now stay low for up to 8 hours when every low reading stays below 10% of the pre-drop value. Dropout readings are now 24,898 / 21,852 / 23,754.
 
 ## D-027: One-reading spike rule (**Decided**, neighbours settled in Prompt 5)
 
@@ -364,7 +365,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 - **What:** `02_silver.sql` is written for Databricks and runs in DuckDB with one change, removing `PARTITIONED BY`, which DuckDB tables do not support. Thresholds are `${name}` placeholders filled from `config/pipeline.yml` by `scripts/sql_params.py`. A stage table holds the normalized readings with `is_dropout` and the denominator-free half of the spike rule, and it is dropped at the end of the file. `scripts/test_silver_duckdb.py` runs synthetic tests, then one month, then all years with `--all-years`.
 - **Why:** Testing the exact SQL that will run on Databricks is the point of the local test. A translated copy could drift. Keeping thresholds in config means the sensitivity tests and the pipeline read the same values. The stage table lets the D-021 pre-pass and the final flags reuse one pass of window functions instead of three.
 - **Rows affected:** none. All years run in about 2.5 minutes in DuckDB with the 8 GB memory limit. The synthetic tests check 68 readings and 10 denominators.
-- **Later changes:** D-050 swapped `PARTITIONED BY` for `CLUSTER BY` and added an `OPTIMIZE` statement. The DuckDB test drops both.
+- **Later changes:** D-050 swapped `PARTITIONED BY` for `CLUSTER BY` and added an `OPTIMIZE` statement. The DuckDB test drops both. D-079 split the stage table into three, and the file drops all three at the end.
 
 ---
 
@@ -402,7 +403,7 @@ Counts below come from `scripts/test_gold_events_duckdb.py --real` and `scripts/
 
 A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at 10,000 or more. Every share must keep each of them inside an event.
 
-**Later changes:** D-058 changed 468 denominators, so I reran the sensitivity test. 0.20% still holds with the same margins (1.43x, 3.17x and 1.32x) and the same safe range. Events at 0.20% are now 158,565 / 153,123 / 159,986, and 2,401 counties sit at the floor.
+**Later changes:** D-058 changed 468 denominators, so I reran the sensitivity test. 0.20% still holds with the same margins (1.43x, 3.17x and 1.32x) and the same safe range. Events at 0.20% are now 158,565 / 153,123 / 159,986, and 2,401 counties sit at the floor. D-078 changed the dropout flags, and a second rerun gives the same flip points, margins and recommendation. Events at 0.20% are then 158,546 / 153,106 / 159,970.
 
 ## D-040: Event boundaries, with flagged readings skipped like feed gaps (**Decided**)
 
@@ -428,6 +429,7 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
 - **What:** `03_gold_events.sql` lists every slot with the Databricks functions `SEQUENCE` and `EXPLODE`. DuckDB calls them `generate_series` and `unnest`, so `scripts/test_gold_events_duckdb.py` creates two temporary DuckDB macros with the Databricks names before it runs the file. A few other choices keep the SQL portable. The event ID is built with `TRANSLATE` and `SUBSTR` on the start time cast to text, durations come from slot numbers and computed measures are cast to DOUBLE.
 - **Why:** This extends D-037. The local test should run the exact file that goes to Databricks. Two macros in the test script are smaller and safer than a second copy of the SQL.
 - **Rows affected:** none. The synthetic test checks 20 counties, 23 events, 7 thresholds, 6 flat runs and the collection runs. Gold builds in about 9 seconds in DuckDB for three years.
+- **Later changes:** D-079 needs the same two functions in `02_silver.sql`. The macros now live in `scripts/test_silver_duckdb.py`, and the gold test imports them from there.
 
 ## D-044: Frozen feeds are flagged, not removed (**Decided**)
 
@@ -691,6 +693,7 @@ The counts below come from `scripts/test_silver_duckdb.py --all-years`, `scripts
 - **Known limitations:** MCC gives each county its share inside a state, and that split can be wrong in either direction. Palm Beach FL (12099) falls from 1,125,809 to MCC's 539,728. Its highest clean reading is 78,946, below both counts, so the readings cannot settle it. The Florida total now sits about 1% below EIA, but single counties like Palm Beach may still be off. Fairfax city VA (51600) shows the other side. Its 2024 value of 142,597 is far too large for a small independent city, and MCC's 12,701 is likely right. County per-1,000 values in the nine switched states carry more doubt than state values. Findings should say so for any `mcc_referee` county that ranks high, such as Suwannee FL.
 - **Edge fix:** While testing I found that `is_jump` in the silver stage was NULL for each county's first and last reading, because they have no neighbour. `NOT is_jump` then dropped those readings from the clean peak. A synthetic county with a single reading showed it. A missing neighbour now counts as no jump. On the real data the branch counts and flag counts are the same with and without the fix.
 - **Rows affected:** 525 counties change branch and 468 of them get a new value. 468 move from the 2024 value to MCC and 56 keep the 2024 value on evidence. Galax VA (51640) moves from `mcc_evidence` to `mcc_referee` with the same MCC value. The flag counts in D-024 to D-028 stay the same. A county moves down to MCC only when no clean reading exceeds MCC, so the smaller denominators add no overcounts. The gold numbers after the change are in D-066.
+- **Later changes:** D-078 leaves every denominator as it is. It lowers Yancey NC's three-year average in the county top 25 from 168,700 to 168,600, and the order does not change.
 
   | Branch | Counties | Rows 2022 | Rows 2023 | Rows 2024 |
   |---|---|---|---|---|
@@ -799,6 +802,7 @@ The counts below come from `scripts/test_silver_duckdb.py --all-years`, `scripts
   | 2024 | 622 | 766 | 0 | 0 | 622 | 425 | 242 | 63,166,129 |
 
   The 38 incidents in 2023 with no state name a utility instead, such as "LUMA Energy". The 32 with no start have a blank begin date. The assumed zones are Chicago for 502 incidents, New York 405, Los Angeles 243, Puerto Rico 109, Denver 52 and Phoenix 11, with 38 that have none.
+- **Later changes:** D-080 places the 9 LUMA Energy incidents of 2023 in Puerto Rico. 2023 now has 29 incidents with no state and 287 with a start in UTC.
 
 ## D-065: One cause per OE-417 incident from a crosswalk (**Decided**)
 
@@ -904,12 +908,15 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
   | 2023 | 153,123 | 12,353 | 8.07 | 66.68 |
   | 2024 | 159,986 | 12,868 | 8.04 | 65.45 |
 
+- **Later changes:** After D-078, 38,387 of 471,622 events match (8.14%), and they hold 67.28% of the customer-hours. By year that is 69.26 / 66.69 / 66.32%. The chance share stays 0.24, and the window comparison gives the same choice.
+
 ## D-069: Seventeen storm types stay out of matching (**Decided**)
 
 - **What:** Thirteen types are left out because they carry no timing signal. They are Drought, Heat, Excessive Heat, Wildfire, Dense Fog, Frost/Freeze, Rip Current, High Surf, Sleet, Freezing Fog, Dense Smoke, Tsunami and Sneakerwave. Four more are left out because they do not damage the grid. They are Astronomical Low Tide, Funnel Cloud, Seiche and Dust Devil. The other 27 types match. The three lists sit in config, and `scripts/sql_params.py` stops the run if a type appears twice. The test warns when a matched type falls below a lift of 1.25 (`min_lift`), when a left-out type rises above it and when a NOAA type is in no list.
 - **Why:** Lift is the number of events a type overlaps divided by the mean number it overlaps after the two 7-day moves of D-068. A type that overlaps as many outages a week away tells me nothing about when outages happen. Most of these records span days or weeks, so they overlap almost any outage in their county. Drought overlaps 38,878 events and still 38,300.5 after the move, a lift of 1.02. Heat is at 1.09, Excessive Heat at 1.17 and Dense Fog at 1.00. Matching every type would reach 17.55% of events instead of 8.14%, but with a chance share of 0.66. High Surf is the closest call at 1.249, just under the line, and it overlaps only 183 events. Every matched type clears the line. The lowest is Avalanche at 1.30, and the highest are Tornado at 16.92 and Thunderstorm Wind at 12.78. The four types without grid damage show high lifts only because they come with thunderstorms. A funnel cloud never reaches the ground, and the storm that brought it has its own record.
 - **Wildfire shutoffs:** These cannot be matched through NOAA storm records. Wildfire has a lift of 1.04 (2,550 events real, 2,446.5 after the move), because its records span weeks. A public safety power shutoff is also a utility's choice ahead of fire weather, not storm damage, and NOAA does not record it. For analysis question 3 the planned method is to check OE-417 public safety shutoff events instead. None of the 2022-2024 summaries labels an incident as a public safety shutoff or as fire, and the crosswalk in D-065 has no such label. So that step must first find out how utilities filed their shutoffs.
 - **Rows affected:** by NOAA file year, 14,641 / 17,115 / 13,237 covered storm rows have a type without a timing signal, and 262 / 225 / 296 have a type without grid damage (D-076). Every type in the covered rows is in one of the three lists.
+- **Later changes:** After D-078, Drought overlaps 38,877 events and 38,299.0 after the move, and Thunderstorm Wind's lift is 12.77. The lists stay the same and the test raises no warning.
 
 ## D-070: The most severe storm type wins, then the larger overlap (**Decided**)
 
@@ -940,6 +947,8 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
   | Strong Wind | 1,334 | 1.1 | 1,367 | 1.2 |
   | Tornado | 862 | 1.0 | 1,224 | 3.6 |
 
+- **Later changes:** After D-078, severity first changes the type of 3,072 of the 38,387 matched events, and they hold 29.5% of the matched customer-hours. Tropical Storm now has 772 events and Hurricane (Typhoon) 84, because merged events count once.
+
 ## D-071: One storm row per outage event, and the gaps in NOAA
 
 - **What:** `gold_event_storm_match` has one row for every gold event. Storms come from the covered rows of `silver_storm_events` (D-062), joined on `eaglei_fips`. In 2022 the San Juan region rows also join on `eaglei_fips_alt`, which is Carolina (72031). A storm that lists several municipios of one region counts once for that region. Each row keeps the storm type, severity rank, NOAA event and episode ids, the storm's begin and end, the overlap in hours and `candidate_storms`, which counts every storm that matched. `match_approximate` is true when the winning storm came from a flagged Puerto Rico row. An event with no storm gets the type `unmatched`, empty storm columns and 0 candidates.
@@ -961,6 +970,7 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
 
 - **Gaps:** The largest event, Beryl in Harris County, is unmatched. No storm of a matched type overlaps it, so it has no candidate at all. The Houston forecast office filed no events for July 2024 in the NOAA file I use (D-052). Fiona's Puerto Rico events match Thunderstorm Wind and Flash Flood, because the 2022 file has no Hurricane record for Puerto Rico. Arecibo matches on only 0.13 hours of overlap. I keep NOAA as it is, so every table can be rebuilt from the source files. The findings will footnote these events instead.
 - **Rows affected:** 471,674 rows. 35 matches in 2022 are approximate. All of them go to a 2022 San Juan region storm that may have hit Carolina instead.
+- **Later changes:** D-078 merges Hillsborough FL's Milton event into 12057-202410091730. It enters the top 10 at 8th with 36,411,842 customer-hours and matches Hurricane (Typhoon) with 19.5 hours of overlap and 4 candidates. Greenville and Harris in May move to 9th and 10th, and Spartanburg drops out. The table now has 471,622 rows. D-081 checks the Houston gap in the test report.
 
 ## D-072: County hours per 1,000 customers come from the events (**Decided**)
 
@@ -995,6 +1005,7 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
   | 2024 | 5 | Appling GA | 12,491 | 49 | 2,827,231 | 226,341.4 | eaglei_2024 |
 
   Three of the 2022 top five are Florida counties on MCC by referee, all hit by Hurricane Ian. Their rank depends on the D-058 denominators, so the findings must footnote them as D-058 says.
+- **Later changes:** After D-078, events are 158,546 / 153,106 / 159,970 and customer-hours 1,087,322,287 / 894,239,755 / 1,703,759,688. Three top five values move and no rank changes. Charlotte FL 2022 is 130,540.4, DeSoto FL 2022 is 95,307.8 with 72 events and Yancey NC 2024 is 497,603.9. Yancey's three-year average is 168,600.
 
 ## D-073: State hours per 1,000 customers, with Puerto Rico capped at the island total
 
@@ -1027,6 +1038,8 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
   | 2024 | 3 | SC | 3,339,926 | 139,922,928 | 41,894.0 |
   | 2024 | 4 | ME | 886,513 | 30,771,150 | 34,710.3 |
   | 2024 | 5 | GA | 5,358,681 | 126,683,963 | 23,640.9 |
+
+- **Later changes:** After D-078, Puerto Rico is 195,891.0 / 31,314.5 / 78,973.0 under the island cap, and Florida 2022 is 19,081.7. State customer-hours are 1,087,985,387 / 894,239,755 / 1,703,916,523. No rank changes.
 
 ## D-074: Utility SAIDI and SAIFI ranks within size band and standard
 
@@ -1066,9 +1079,10 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
 
   About two in three OE-417 majors show up in EAGLE-I, but only about one in five large EAGLE-I days was reported in OE-417. On the 95 days with a single-state incident and a customer count, EAGLE-I's total is a median 1.65 times the OE-417 count, with 1.16 at the 25th percentile and 2.48 at the 75th. An OE-417 report counts the customers of the entity that filed it, while EAGLE-I counts every utility in the state.
   - The largest OE-417 majors that EAGLE-I misses all name several states. The customer count covers all of them, so each state's share can stay under 50,000. The largest is Rhode Island on 2022-12-23, an incident that names six states with 500,000 customers. EAGLE-I saw 19,466 in Rhode Island that day.
-  - The two largest EAGLE-I days missing from OE-417 are both in Puerto Rico. They are 2024-12-31 with 1,447,293 customers and 2022-09-17 in Fiona with 962,576. These are gaps in the summaries. The 2022 summary has no Puerto Rico incident in September, and the 2024 summary ends on December 29, before the island blackout. I can check whether the blackout is in the 2025 summary when I load 2025.
-  - Florida on 2024-10-12 is Milton in Hillsborough County, and it comes from a split event. The feed reads near zero for several hours early that day, which is longer than the one hour the dropout rule in D-026 allows. So the Milton event ends there, and a new one starts when the feed returns.
+  - The two largest EAGLE-I days missing from OE-417 are both in Puerto Rico. They are 2024-12-31 with 1,447,293 customers and 2022-09-17 in Fiona with 962,576. These are gaps in the summaries. The 2022 summary has no Puerto Rico incident at all, and the 2024 summary ends on December 29, before the island blackout. D-081 checks both facts in the test report. I can check whether the blackout is in the 2025 summary when I load 2025.
+  - Florida on 2024-10-12 was Milton in Hillsborough County, and it came from a split event. The feed reads near zero for several hours early that day, which is longer than the one hour the dropout rule in D-026 allowed. So the Milton event ended there, and a new one started when the feed returned. D-078 fixed this, and the day is no longer large.
 - **Rows affected:** 1,542 state days. 331 agree, 146 are OE-417 only and 1,065 are EAGLE-I only. 12 major incidents from 2023 are left out (D-076). One names ISO New England instead of a state, and 11 have no start time.
+- **Later changes:** D-078 merges split events, and 5 large EAGLE-I days go. These are Florida on 2024-10-12 to 2024-10-15, from the Hillsborough restarts after Milton, and Puerto Rico on 2023-10-06. All five were EAGLE-I only. The table now has 1,537 state days, with 1,060 EAGLE-I only. Large EAGLE-I days are 412 / 460 / 487, 1,359 in all, and 22.0% of them were reported in OE-417. The OE-417 side does not change. D-080 places 9 LUMA Energy incidents in Puerto Rico, but none of them is a major incident, so this table stays the same.
 
 ## D-076: Quality results for the footnotes
 
@@ -1099,3 +1113,107 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
 - **Comparison:** all 225 rows of the compare step match DuckDB, with no fix needed. The new checks cover the matches per year and per storm type and the storm picked for each top 10 event. They also cover the county and state totals with their top five per year, the utility ranks per band, the OE-417 agreement per year and the quality results.
 - **Why:** The two engines differ in small ways, so the checks compare sums, ranks and the storm picked for named events, not only row counts. Three choices keep the SQL portable. Databricks has `unix_seconds` built in, and the DuckDB test defines a macro with that name, as in D-043. Every cap is written as `LEAST(x, COALESCE(cap, x))`. Both engines skip NULLs in `LEAST`, but Snowflake returns NULL, so the explicit form keeps the meaning for the dbt layer. Customer-hours are sums of quarter hours, which DOUBLE adds without rounding, so the totals do not depend on the order the rows are added in.
 - **Rows affected:** none changed. Databricks now holds the six new gold tables, with 471,674 / 9,176 / 159 / 2,901 / 1,542 / 33 rows.
+- **Later changes:** D-082 reran every table after D-078 and D-080. The storm match table now has 471,622 rows and the OE-417 check 1,537.
+
+---
+
+## Long feed dropouts (Prompt 9d)
+
+Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silver and gold events in DuckDB once for each rule in `eaglei.cleaning.dropout.sensitivity_rules` and prints every table in D-078. The 11 rules take about 70 minutes. A stretch is a run of dropout readings with no valid reading between them. Times are UTC.
+
+## D-078: Large drops that stay flat may stay low for up to 8 hours (**Decided**)
+
+- **What:** D-026 still applies to every drop. On top of it, a drop from a reading of 10,000 or more customers may stay low for up to 8 hours, from the first low to the last low, when every low reading stays below 10% of the pre-drop value. The recovery rule is the same. The slot right after the last low must reach 50% of the pre-drop value. The size test uses the raw reading, before any cap. `long_min_pre_drop_customers` (10000) and `long_max_low_span_minutes` (480) sit in `eaglei.cleaning.dropout` in config.
+- **Why:** Hillsborough FL (12057) reads 210 and then 86 customers out for 4.25 hours on 2024-10-12 during Milton. The readings on either side are 439,960 and 420,870. D-026 allows one hour, so Milton split into 9 events there and the largest ranked 13th. I tested one longer window for every drop, and a longer window only for large drops that stay flat. I judged each stretch by three signs of a feed failure. The recovery comes back near the pre-drop value, at 0.75 to 1.25 times. Another county in the same state starts a stretch in the same slot. Every low reading stays below 10% of the pre-drop value, which I call flat.
+
+  With one window for every drop, the counts follow.
+
+  | Window | Dropout readings 2022 / 2023 / 2024 | Event change 2022 / 2023 / 2024 | Customer-hours change |
+  |---|---|---|---|
+  | 1 h (D-026) | 24,641 / 21,584 / 23,417 | 0 | 0 |
+  | 2 h | 49,722 / 44,310 / 48,614 | -1,491 / -1,275 / -1,507 | -0.01% |
+  | 4 h | 112,684 / 101,148 / 110,511 | -3,424 / -2,944 / -3,334 | -0.03% |
+  | 6 h | 181,069 / 167,724 / 180,767 | -4,587 / -4,094 / -4,646 | -0.04 to -0.06% |
+  | 8 h | 254,403 / 237,502 / 252,017 | -5,492 / -4,942 / -5,516 | -0.06 to -0.08% |
+  | 12 h | 409,502 / 382,298 / 403,989 | -6,737 / -6,121 / -6,843 | -0.08 to -0.11% |
+  | 24 h | 983,863 / 917,478 / 968,880 | -9,005 / -8,286 / -9,335 | -0.19 to -0.27% |
+
+  The stretches 1 hour catches and the ones a 12 hour window adds follow, by pre-drop size.
+
+  | Stretches | Pre-drop | Count | Recovery 0.75-1.25x | Recovery above 1.5x | Same slot | Flat |
+  |---|---|---|---|---|---|---|
+  | Caught by 1 h | 10,000+ | 545 | 89.0% | 3.1% | 58.0% | 95.6% |
+  | Caught by 1 h | 1,000-9,999 | 6,352 | 63.9% | 10.6% | 27.7% | 89.8% |
+  | Caught by 1 h | 100-999 | 27,133 | 56.2% | 20.2% | 21.9% | 86.9% |
+  | Added by 12 h | 10,000+ | 128 | 46.1% | 6.3% | 33.6% | 59.4% |
+  | Added by 12 h | 1,000-9,999 | 8,841 | 38.6% | 19.4% | 9.5% | 52.2% |
+  | Added by 12 h | 100-999 | 46,224 | 28.3% | 32.5% | 7.4% | 40.8% |
+
+  Large drops that 1 hour catches look like feed failures nearly every time. What a longer window adds is mostly small drops, and a third of those come back more than 1.5 times larger. That is a real restoration followed by a new outage. The samples include recoveries at 14.42 times the pre-drop value (4 hours), 11.37 (12 hours), and 18.31 and 6.27 (24 hours). From 4 hours one window also merges Fiona events in Ponce, and from 8 hours in Mayagüez, which changes their event IDs.
+
+  With a longer window only for large drops that stay flat, the counts follow.
+
+  | Rule | Dropout readings 2022 / 2023 / 2024 | Events merged 2022 / 2023 / 2024 | Customer-hours change 2022 / 2023 / 2024 |
+  |---|---|---|---|
+  | 1 h + 6 h | 24,871 / 21,715 / 23,689 | 18 / 11 / 8 | -18,136 / -362 / -46,496 |
+  | **1 h + 8 h (chosen)** | **24,898 / 21,852 / 23,754** | **19 / 16 / 10** | **-18,136 / -4,512 / -48,406** |
+  | 1 h + 12 h | 25,148 / 21,937 / 23,830 | 24 / 18 / 12 | -19,676 / -6,823 / -49,705 |
+  | 1 h + 24 h | 25,776 / 22,402 / 24,768 | 31 / 23 / 24 | -57,469 / -8,351 / -75,333 |
+
+  What each longer span adds over the one before it follows, for all years.
+
+  | Step | New stretches | Recovery 0.75-1.25x | Below 0.75x | Same slot | Puerto Rico |
+  |---|---|---|---|---|---|
+  | 1 h to 6 h | 59 | 44 | 7 | 19 | 17 |
+  | 6 h to 8 h | 8 | 2 | 6 | 2 | 4 |
+  | 8 h to 12 h | 10 | 2 | 7 | 0 | 5 |
+  | 12 h to 24 h | 26 | 15 | 8 | 6 | 14 |
+
+  - 6 hours catches every Hillsborough stretch in Milton, which last 4.25 to 6.0 hours. It also catches Sarasota, Pinellas and Charlotte in Ian and Buncombe NC in Helene. The longest Hillsborough stretch is exactly 6.0 hours, so 6 hours leaves no margin.
+  - 8 hours adds Hillsborough in Ian on 2022-09-29, stuck at 1,210 to 1,214 for 6.5 hours after 201,756. It also adds Santa Clara and Santa Cruz CA, which drop in the same slot on 2023-01-10, Hunterdon NJ and four Puerto Rico regions that come back at about half.
+  - 12 hours adds ten stretches, none in the same slot as another county, and seven come back below 0.75 times. They look more like restoration or Puerto Rico load shedding than a broken feed.
+  - 24 hours adds the DTE failure below and 14 more Puerto Rico stretches.
+
+  I chose 8 hours. It covers Milton with two hours to spare and fixes the Ian split in the same county. The steps past it add mostly doubtful cases.
+- **Known miss:** DTE in Michigan on 2022-08-30. Wayne, Oakland, Macomb, Washtenaw and Livingston start a low stretch in the same slot at 21:45 and stay low for 17.5 hours. Wayne reads 0 after 231,164 and comes back at 209,957. Only the 24 hour rule catches it. Those events stay split, and the findings will footnote them.
+- **Top 20:** The same 20 counties stay in the top 20. Hillsborough's Milton event 12057-202410091730 becomes one 208.5 hour event and moves from 13th to 8th, from 21,489,999 to 36,411,842 customer-hours. Sarasota's two Ian events merge into 12115-202209280600, which ranks 14th with 21.43 million. Spartanburg SC drops from 10th to 11th. The Puerto Rico Fiona events keep their IDs.
+- **Rows affected:** Dropout readings rise to 24,898 / 21,852 / 23,754, which is 257 / 268 / 337 more than D-026 alone. Spike, implausible and overcount flags and every denominator stay the same. Events fall to 158,546 / 153,106 / 159,970, 52 fewer in all, and customer-hours to 1,087,322,287 / 894,239,755 / 1,703,759,688. Yancey NC has 7,907 customers but qualifies, because its Helene readings run above its denominator. On 2024-09-30 it holds at 472 for 4.75 hours between two readings of 11,897, which is a stuck feed. The 0.20% event threshold still holds with the same flip points and margins (D-039).
+- **Effects on the later tables:**
+
+  | Measure | Before | After |
+  |---|---|---|
+  | Events matched to a storm (D-068) | 38,393 (8.14%) | 38,387 (8.14%) |
+  | Matched customer-hours (D-068) | 66.12% | 67.28% |
+  | Types changed by severity first (D-070) | 3,073 (30.0%) | 3,072 (29.5%) |
+  | Yancey NC three-year average per 1,000 (D-072) | 168,700 | 168,600 |
+  | Puerto Rico per 1,000, island cap (D-073) | 195,893.8 / 31,317.5 / 78,976.1 | 195,891.0 / 31,314.5 / 78,973.0 |
+  | Large EAGLE-I days (D-075) | 1,364 | 1,359 |
+  | Rows in `gold_oe417_check` (D-075) | 1,542 | 1,537 |
+
+  Matched customer-hours rise because a merged event matches as a whole. Hours that started after a storm record ended now belong to an event that overlaps the storm. No rank in the county or state tables changes.
+
+## D-079: The dropout step looks ahead by time slot, in its own stage table
+
+- **What:** `02_silver.sql` now builds three stage tables. `silver_readings_stage` holds the normalized readings with the reading before and after each one. `silver_dropouts_stage` holds the dropout readings. `silver_outages_stage` adds `is_dropout` and the first half of the spike rule. For each first low reading the dropout step lists every 15-minute slot up to the longest span that drop may use, with `SEQUENCE` and `EXPLODE`, and joins the readings on county and time. The file drops all three stage tables at the end. `scripts/sql_params.py` checks that both spans are whole intervals and that the long span is not below the short one. The silver test defines the two DuckDB macros of D-043.
+- **Why:** The old step read the next five readings with `LEAD`, which reaches 75 minutes at most. An 8 hour span would need 33 `LEAD` columns. Joining slots by time also handles missing slots inside the low period without counting rows. The stage split fixes a memory problem in DuckDB. With the dropouts as a CTE, DuckDB guessed their size many times too high. It then built the three joins on the 80 million readings and ran out of memory. As a table its row count is known, and DuckDB builds the joins on the small side.
+- **Rows affected:** none by itself. With both spans at 60 minutes the new SQL gives the same flags, denominators and events as the old one. I compared them row for row with `EXCEPT ALL` in both directions. On all years in DuckDB the three stages take about 80, 1 and 12 seconds. The synthetic silver test has six new cases in Brazoria TX, built from the config values. They check a small drop at and just past the short span, a large flat drop at and just past the long span, and a large drop that is not flat at and just past the short span.
+
+## D-080: A utility that works in one state gives an OE-417 incident its state (**Decided**)
+
+- **What:** `data/reference/oe417_utility_states.csv` maps utility names to a state. It holds one row, LUMA Energy to PR. `01_bronze.sql` loads it as `bronze_oe417_utility_states`. In `silver_oe417`, an incident whose area names no state takes the state of a utility it names. Utility names are matched the same way as state names (D-064). An incident that names a state never uses the file.
+- **Why:** The 2023 summary files 9 incidents in December under "LUMA Energy" with no state. LUMA operates only in Puerto Rico, so their state is a fact, not a guess. A reference file keeps the mapping visible and easy to extend. Other 2023 areas also name only a utility, like Austin Energy, Oncor, Con Edison, Pacific Gas and Electric and Tampa Electric. I left them out for now.
+- **Rows affected:** 9 incidents in 2023 move from no state to Puerto Rico, with times read in Puerto Rico time. 2023 now has 29 incidents with no state instead of 38, and 287 with a start in UTC instead of 278. None of the 9 is a major incident. Seven are filed for firm load shedding of 100 MW or more and two for an uncontrolled loss of 300 MW or more. So the D-075 check and the D-076 quality counts stay the same. Two of them fall on days that EAGLE-I marks large in Puerto Rico, 2023-12-15 and 2023-12-16. Those days stay EAGLE-I only, because the check counts only major incidents. The synthetic test now expects the LUMA case in Puerto Rico and keeps an Austin Energy case with no state.
+
+## D-081: The test report checks the NOAA and OE-417 gaps
+
+- **What:** `scripts/test_gold_storms_reliability_duckdb.py --real` prints two more tables and fails when either fact changes. The first counts rows from the Houston forecast office (HGX) in each local begin month of 2024, from `bronze_noaa_storm_events`. The second counts OE-417 incidents per summary year. It shows the Puerto Rico incidents, how many of them get their state from the utility name (D-080), how many begin in September, incidents that name LUMA, PREPA or Puerto Rico but have no state, and the last local start date.
+- **Why:** D-071 and D-075 stated these gaps from one-off queries. A claim in the findings should come from a file anyone can rerun.
+- **Results:** HGX filed 49, 18, 69, 63, 220 and 43 rows from January to June 2024, none in July and 6 in August. The 2022 summary has no Puerto Rico incident at all. The 2023 summary has none filed under the state, and its 9 LUMA Energy incidents reach Puerto Rico only through D-080. The 2024 summary has 109, 10 of them in September, and its last incident starts on 2024-12-29. This corrects D-075, which said only that the 2022 summary had no Puerto Rico incident in September.
+- **Rows affected:** none.
+
+## D-082: Databricks matches DuckDB after the dropout and utility changes
+
+- **What:** I ran `scripts/run_databricks.py --steps upload sql compare`. The upload sent only the new `oe417_utility_states.csv` and skipped the 28 files already in the volume. The SQL step rebuilt every table in `workspace.outages` from bronze up. The expected values in the compare step come from the same queries run on the DuckDB test database after D-078 and D-080.
+- **Run time:** bronze 62 seconds, silver 94 seconds, gold events 11 seconds, the source silver tables 27 seconds and the storm and reliability tables 21 seconds. That is about 3.6 minutes, the same as before D-079. The three silver stages take 50, 9 and 6 seconds on Databricks.
+- **Comparison:** all 227 rows of the compare step match DuckDB, with no fix needed. The two new rows are the row count of the new bronze table and the first Puerto Rico incident of 2023 in the OE-417 time check. That is 2023-0333, which starts at 2023-12-15 17:53 UTC.
+- **Rows affected:** none beyond D-078 and D-080. Databricks now holds 471,622 events and storm matches and 1,537 OE-417 check rows.
