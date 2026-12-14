@@ -27,6 +27,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import duckdb
+from run_log import format_table
 from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
 
 SILVER_SQL = PROJECT_ROOT / "sql" / "databricks" / "02_silver.sql"
@@ -186,21 +187,7 @@ def load_year_bronze(
 
 
 def print_table(headers: list[str], rows: list[tuple]) -> None:
-    def cell(header: str, value: object) -> str:
-        if isinstance(value, bool):
-            return str(value).lower()
-        if isinstance(value, int) and header != "year":
-            return f"{value:,}"
-        return "" if value is None else str(value)
-
-    text = [[cell(h, v) for h, v in zip(headers, row)] for row in rows]
-    widths = [
-        max(len(h), *(len(r[i]) for r in text)) if text else len(h)
-        for i, h in enumerate(headers)
-    ]
-    print("  " + "  ".join(h.rjust(w) for h, w in zip(headers, widths)))
-    for row in text:
-        print("  " + "  ".join(v.rjust(w) for v, w in zip(row, widths)))
+    print(format_table(headers, rows))
     print()
 
 
