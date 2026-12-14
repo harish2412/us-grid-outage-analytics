@@ -1,0 +1,799 @@
+# Storm, Zone, Reliability and Disturbance Sources: Data Profile
+
+I profiled the four sources that sit next to EAGLE-I for 2022, 2023 and 2024 with DuckDB. They are NOAA Storm Events details, the NWS zone-county correlation files, EIA Form 861 and the DOE-417 (OE-417) annual summaries. Every file was read as text first, so nothing was converted behind my back. The tables below the summary are refreshed by `scripts/profile_sources.py`. This summary is mine. The download and profile choices are in `docs/decisions.md` (D-051 to D-057).
+
+## Key findings
+
+### 1. EAGLE-I 2024 customer counts run high against EIA in several states
+
+EIA-861 gives the official customer count of every utility, so it is a good referee for my denominators. Summed by state, the 2024 EAGLE-I `total_customers` is 1.105 times the EIA count nationally. It is within 10% of EIA in 37 states, more than 10% higher in 15 and more than 10% lower in 1 (Alaska, 0.83). The worst cases are Massachusetts at 2.16 times EIA, South Carolina at 1.98 and South Dakota at 1.58. MCC is within 10% of EIA in 48 states and holds 0.966 times the EIA count, but it has its own big misses, like North Carolina at 0.32. At county level all 14 Massachusetts counties have an EAGLE-I count above 1.5 times MCC. Suffolk MA has 1,666,496 against an MCC of 947,211. Nationally 749 of 3,051 counties are above 1.5 times MCC. My denominator rule (D-021) starts from the 2024 value, so outages per 1,000 customers would come out too low in these states. This needs a decision before the state and county rankings.
+
+### 2. NOAA times are local standard time, and the conversion to UTC checks out
+
+NOAA writes each time in local time with the offset in `CZ_TIMEZONE`, like `CST-6`. UTC is the local time minus that offset, so `CST-6` adds 6 hours. Most offices use standard time all year. `CST-6` has 105,653 rows and 74,859 of them fall between April and October. I checked the rule against two storms with documented times. Hurricane Ian made landfall in Lee FL at 19:05 UTC and the Rolling Fork tornado started in Issaquena MS at 00:57 UTC. Both match to the minute. Only 231 rows carry a daylight label (`PDT-7`, `EDT-4`, `CDT-5`), all from six offices. The begin time has to come from `BEGIN_YEARMONTH`, `BEGIN_DAY` and `BEGIN_TIME`, because `BEGIN_DATE_TIME` has a two-digit year.
+
+### 3. About half the storms are coded by zone, and zones change twice a year
+
+Zone-coded events (`CZ_TYPE` Z) are 36,960 / 33,078 / 30,083 rows in 2022 / 2023 / 2024, against 32,927 / 42,515 / 39,719 county-coded rows. NWS published seven zone files that were in force during these years. Each new file added 45 to 145 zones and removed 22 to 52. Looking a zone up in the file in force on the event date finds 99.95 / 99.90 / 99.72% of land zone events. The newest study file alone finds only 96.81 / 98.60 / 98.91%, so the dated lookup is worth the extra work. A few zones are in no dated file at all. WY198 and WY199 appear only in the March 2022 file but NOAA used them through 2024. FL107, IL014 and IL022 are in no file. One zone event covers 1.28 counties on average, so 91,354 zone events become 117,223 event-county pairs.
+
+### 4. Storms reach almost every EAGLE-I county, and most misses are counties EAGLE-I does not cover
+
+County-coded events match an EAGLE-I county 97.64 / 97.60 / 97.14% of the time. Land zone events reach one 96.80 / 96.66 / 96.61% of the time. Most misses are real counties with no EAGLE-I outage rows, 536 / 841 / 725 county-coded events, mostly in Nebraska plus Ford KS, DeKalb AL and Goshen WY. Puerto Rico adds 208 / 133 / 378 misses, because NOAA codes municipios and EAGLE-I reports LUMA regions (D-029). NOAA also uses its own state codes for territories (99 for Puerto Rico, 96 for the Virgin Islands) and 80 to 95 for marine areas, so they need a mapping before any FIPS join. In the end 3,062 of 3,063 EAGLE-I counties have at least one storm event in 2022-2024.
+
+### 5. EIA reliability covers two thirds of customers, and OE-417 can label causes but not time them
+
+In EIA-861, "." marks a missing value, and the sheets have three header rows that name each column in parts. IEEE SAIDI without major event days is reported in 696 / 709 / 730 utility-state rows. Those utilities serve 68.85 / 68.67 / 68.92% of all customers, so any utility ranking leaves out about a third of customers. Reliability rows find their sales row 99.48% of the time or better. OE-417 changes its layout every year. 2024 has four title rows and no NERC Region column. 2023 mixes 107 Excel serial dates and 32 blank begin dates with text dates. Times are fractions of a day before 2024 and `hh:mm AM/PM` after. Restore dates read "Unknown", "Unkonwn" or, in 2024, "N/A" on 197 rows. The form asks for a time zone but the summaries drop it. Event type names changed in 2024 too. OE-417 is useful to confirm a cause and the states hit, but outage timing should come from EAGLE-I.
+
+<!-- profile:start -->
+## Profile tables
+
+Last refreshed 2026-12-14 08:31 UTC by `uv run python scripts/profile_sources.py` (DuckDB 2.0.1, memory_limit 8GB, threads 8). Raw files are read as text and never modified. EAGLE-I counties are the 3,063 FIPS codes in the 2022-2024 files.
+
+
+## Files
+
+| source | file | MB | sha256 (first 12) | server Last-Modified |
+|---|---|---|---|---|
+| noaa_storms | 2022/StormEvents_details-ftp_v1.0_d2022_c20261119.csv.gz | 15.23 | 9dc456141499 | Thu, 19 Nov 2026 22:22:35 GMT |
+| noaa_storms | 2023/StormEvents_details-ftp_v1.0_d2023_c20261119.csv.gz | 16.42 | 731b7c9e7390 | Thu, 19 Nov 2026 22:29:46 GMT |
+| noaa_storms | 2024/StormEvents_details-ftp_v1.0_d2024_c20261119.csv.gz | 15.98 | c8cd847ae2e0 | Thu, 19 Nov 2026 22:36:24 GMT |
+| nws_zones | 2021/bp08se21.dbx | 0.33 | c8a56fcf8684 | Wed, 08 Sep 2021 16:04:07 GMT |
+| nws_zones | 2022/bp13se22.dbx | 0.34 | 01f2e70b7156 | Fri, 18 Nov 2022 19:30:04 GMT |
+| nws_zones | 2022/bp22mr22.dbx | 0.33 | 8c7147225355 | Thu, 07 Apr 2022 15:52:58 GMT |
+| nws_zones | 2023/bp08mr23.dbx | 0.34 | 08b1f1268db8 | Fri, 13 Jan 2023 17:57:17 GMT |
+| nws_zones | 2023/bp19se23.dbx | 0.34 | 4b76cb627bdb | Tue, 08 Aug 2023 11:38:33 GMT |
+| nws_zones | 2024/bp05mr24.dbx | 0.34 | ca0b04f84273 | Mon, 08 Apr 2024 14:44:52 GMT |
+| nws_zones | 2024/bp10se24.dbx | 0.35 | 14c6e54d9bb7 | Thu, 27 Jun 2024 13:27:27 GMT |
+| eia861 | 2022/f8612022.zip | 4.39 | fe2530295d93 | Wed, 04 Oct 2023 19:47:28 GMT |
+| eia861 | 2023/f8612023.zip | 4.60 | 0acd67ab84cd | Wed, 26 Mar 2025 13:05:02 GMT |
+| eia861 | 2024/f8612024.zip | 4.57 | 77ce49c60ac5 | Thu, 04 Dec 2025 19:58:07 GMT |
+| oe417 | 2022/2022_Annual_Summary.xls | 0.13 | 5eb3b3ca666e | Tue, 08 Dec 2026 02:19:58 GMT |
+| oe417 | 2023/2023_Annual_Summary.xls | 0.12 | 712806caf47d | Tue, 08 Dec 2026 02:19:58 GMT |
+| oe417 | 2024/2024_Annual_Summary.xlsx | 0.04 | adf4d94201ad | Tue, 08 Dec 2026 02:19:58 GMT |
+
+
+## Match rates
+
+| join | year | key | rows with a key | matched | match % |
+|---|---|---|---|---|---|
+| NOAA county events | 2022 | state + county FIPS | 32,906 | 32,130 | 97.64 |
+| NOAA county events | 2023 | state + county FIPS | 42,481 | 41,463 | 97.60 |
+| NOAA county events | 2024 | state + county FIPS | 39,693 | 38,556 | 97.14 |
+| NOAA land zone events | 2022 | zone, dated version | 33,945 | 32,858 | 96.80 |
+| NOAA land zone events | 2023 | zone, dated version | 30,065 | 29,062 | 96.66 |
+| NOAA land zone events | 2024 | zone, dated version | 27,468 | 26,538 | 96.61 |
+| EIA reliability to sales | 2022 | utility number + state | 964 | 959 | 99.48 |
+| EIA reliability to sales | 2023 | utility number + state | 970 | 965 | 99.48 |
+| EIA reliability to sales | 2024 | utility number + state | 974 | 969 | 99.49 |
+| EIA service territory counties | 2022 | state + county name | 3,232 | 3,010 | 93.13 |
+| EIA service territory counties | 2023 | state + county name | 3,232 | 3,010 | 93.13 |
+| EIA service territory counties | 2024 | state + county name | 3,232 | 3,010 | 93.13 |
+| OE-417 county mentions | 2022 | state + county name | 590 | 585 | 99.15 |
+| OE-417 county mentions | 2023 | state + county name | 440 | 436 | 99.09 |
+| OE-417 county mentions | 2024 | state + county name | 616 | 616 | 100.00 |
+| OE-417 events with a county or state | 2022 | state name | 390 | 390 | 100.00 |
+| OE-417 events with a county or state | 2023 | state name | 348 | 310 | 89.08 |
+| OE-417 events with a county or state | 2024 | state name | 622 | 622 | 100.00 |
+
+NOAA county and zone rates count events whose location reaches an EAGLE-I county. Name-based rates are measurements, not pipeline joins.
+
+
+## NOAA Storm Events details
+
+### Rows and parsing check
+
+| year | file | rows (DuckDB) | rows (Python csv) | equal |
+|---|---|---|---|---|
+| 2022 | StormEvents_details-ftp_v1.0_d2022_c20261119.csv.gz | 69,887 | 69,887 | true |
+| 2023 | StormEvents_details-ftp_v1.0_d2023_c20261119.csv.gz | 75,593 | 75,593 | true |
+| 2024 | StormEvents_details-ftp_v1.0_d2024_c20261119.csv.gz | 69,802 | 69,802 | true |
+
+
+### Rows, events and date range by year
+
+| year | rows | distinct event_id | distinct episodes | first begin (local) | last begin (local) | unparsed begin | ends next year |
+|---|---|---|---|---|---|---|---|
+| 2022 | 69,887 | 69,887 | 10,464 | 2022-01-01 00:00 | 2022-12-31 23:30 | 0 | 0 |
+| 2023 | 75,593 | 75,593 | 10,359 | 2023-01-01 00:00 | 2023-12-31 05:35 | 0 | 0 |
+| 2024 | 69,802 | 69,802 | 9,909 | 2024-01-01 00:00 | 2024-12-31 23:30 | 0 | 0 |
+
+
+`BEGIN_DATE_TIME` is text like `13-FEB-22 04:00:00` with a two-digit year. The begin time above is built from `BEGIN_YEARMONTH`, `BEGIN_DAY` and `BEGIN_TIME` instead. Rows where the two disagree on the year: 0.
+
+
+### Nulls by column (51 columns, only those with nulls)
+
+| column | 2022 | 2023 | 2024 |
+|---|---|---|---|
+| DAMAGE_PROPERTY | 16,391 | 17,830 | 15,046 |
+| DAMAGE_CROPS | 15,808 | 18,329 | 15,413 |
+| MAGNITUDE | 36,149 | 35,279 | 33,335 |
+| MAGNITUDE_TYPE | 43,358 | 47,068 | 42,298 |
+| FLOOD_CAUSE | 64,650 | 68,957 | 62,498 |
+| CATEGORY | 69,864 | 75,577 | 69,726 |
+| TOR_F_SCALE | 68,503 | 74,071 | 67,664 |
+| TOR_LENGTH | 68,503 | 74,071 | 67,664 |
+| TOR_WIDTH | 68,503 | 74,071 | 67,664 |
+| TOR_OTHER_WFO | 69,671 | 75,394 | 69,451 |
+| TOR_OTHER_CZ_STATE | 69,671 | 75,394 | 69,451 |
+| TOR_OTHER_CZ_FIPS | 69,671 | 75,394 | 69,451 |
+| TOR_OTHER_CZ_NAME | 69,671 | 75,394 | 69,451 |
+| BEGIN_RANGE | 34,036 | 30,143 | 27,611 |
+| BEGIN_AZIMUTH | 34,036 | 30,143 | 27,611 |
+| BEGIN_LOCATION | 34,036 | 30,143 | 27,611 |
+| END_RANGE | 34,036 | 30,143 | 27,611 |
+| END_AZIMUTH | 34,036 | 30,143 | 27,611 |
+| END_LOCATION | 34,036 | 30,143 | 27,611 |
+| BEGIN_LAT | 34,036 | 30,143 | 27,611 |
+| BEGIN_LON | 34,036 | 30,143 | 27,611 |
+| END_LAT | 34,036 | 30,143 | 27,611 |
+| END_LON | 34,036 | 30,143 | 27,611 |
+| EVENT_NARRATIVE | 13,739 | 13,241 | 11,905 |
+
+
+### Location coding
+
+| year | CZ_TYPE C (county) | CZ_TYPE Z (zone) | of which marine zones | other |
+|---|---|---|---|---|
+| 2022 | 32,927 | 36,960 | 2,989 | 0 |
+| 2023 | 42,515 | 33,078 | 2,994 | 0 |
+| 2024 | 39,719 | 30,083 | 2,561 | 0 |
+
+
+State codes that are not standard state FIPS (marine areas use 80 to 95, territories 96 to 99):
+
+| STATE_FIPS | STATE | CZ_TYPE | rows | mapped to |
+|---|---|---|---|---|
+| 81 | LAKE ST CLAIR | Z | 79 |  |
+| 83 | GUAM WATERS | Z | 2 |  |
+| 85 | GULF OF MEXICO | Z | 3,024 |  |
+| 86 | E PACIFIC | Z | 7 |  |
+| 87 | ATLANTIC SOUTH | Z | 1,892 |  |
+| 88 | ATLANTIC NORTH | Z | 2,411 |  |
+| 89 | GULF OF ALASKA | Z | 6 |  |
+| 90 | LAKE HURON | Z | 58 |  |
+| 91 | LAKE MICHIGAN | Z | 370 |  |
+| 92 | LAKE SUPERIOR | Z | 274 |  |
+| 93 | ST LAWRENCE R | Z | 5 |  |
+| 94 | LAKE ONTARIO | Z | 65 |  |
+| 95 | LAKE ERIE | Z | 351 |  |
+| 96 | VIRGIN ISLANDS | C | 5 | 78 |
+| 96 | VIRGIN ISLANDS | Z | 47 | 78 |
+| 97 | AMERICAN SAMOA | C | 62 |  |
+| 97 | AMERICAN SAMOA | Z | 16 |  |
+| 98 | GUAM | C | 19 |  |
+| 98 | GUAM | Z | 83 |  |
+| 99 | PUERTO RICO | C | 1,056 | 72 |
+| 99 | PUERTO RICO | Z | 314 | 72 |
+
+
+### Time zones
+
+| CZ_TIMEZONE | offset (hours) | rows | rows April to October | WFOs |
+|---|---|---|---|---|
+| CST-6 | -6 | 105,653 | 74,859 |  |
+| EST-5 | -5 | 66,478 | 46,623 |  |
+| MST-7 | -7 | 26,308 | 16,938 |  |
+| PST-8 | -8 | 12,831 | 4,923 |  |
+| AST-4 | -4 | 1,446 | 1,127 |  |
+| HST-10 | -10 | 1,111 | 627 |  |
+| AKST-9 | -9 | 1,042 | 312 |  |
+| PDT-7 | -7 | 178 | 68 | LOX, MTR, SLC |
+| GST10 | 10 | 104 | 55 |  |
+| SST-11 | -11 | 78 | 25 |  |
+| EDT-4 | -4 | 41 | 26 | CAE, JAX |
+| CDT-5 | -5 | 12 | 12 | HGX |
+
+
+Check against storms with documented times:
+
+| storm | NOAA begin (local) | CZ_TIMEZONE | begin + offset = UTC | documented (UTC) |
+|---|---|---|---|---|
+| Hurricane Ian landfall, Lee FL | 2022-09-28 14:05 | EST-5 | 2022-09-28 19:05 | 2022-09-28 19:05 |
+| Rolling Fork tornado start, Issaquena MS | 2023-03-24 18:57 | CST-6 | 2023-03-25 00:57 | 2023-03-25 00:57 |
+
+
+### Event types
+
+| event type | 2022 | 2023 | 2024 | zone coded | total |
+|---|---|---|---|---|---|
+| Thunderstorm Wind | 17,595 | 21,237 | 19,940 | 0 | 58,772 |
+| Hail | 7,180 | 11,761 | 8,941 | 0 | 27,882 |
+| Drought | 6,873 | 5,815 | 3,473 | 16,160 | 16,161 |
+| High Wind | 5,179 | 3,491 | 3,994 | 12,660 | 12,664 |
+| Flash Flood | 3,097 | 3,625 | 4,661 | 0 | 11,383 |
+| Winter Weather | 4,762 | 2,891 | 3,557 | 11,210 | 11,210 |
+| Excessive Heat | 1,416 | 5,024 | 2,660 | 9,100 | 9,100 |
+| Heat | 1,947 | 3,323 | 3,171 | 8,439 | 8,441 |
+| Winter Storm | 3,644 | 2,348 | 2,112 | 8,104 | 8,104 |
+| Marine Thunderstorm Wind | 2,579 | 2,643 | 2,192 | 7,414 | 7,414 |
+| Flood | 1,961 | 2,846 | 2,472 | 0 | 7,279 |
+| Heavy Snow | 2,318 | 2,540 | 2,210 | 7,063 | 7,068 |
+| Tornado | 1,384 | 1,522 | 2,138 | 0 | 5,044 |
+| Strong Wind | 1,066 | 1,101 | 1,311 | 3,477 | 3,478 |
+| Extreme Cold/Wind Chill | 1,855 | 408 | 705 | 2,968 | 2,968 |
+| Heavy Rain | 1,047 | 875 | 918 | 0 | 2,840 |
+| Cold/Wind Chill | 992 | 121 | 741 | 1,854 | 1,854 |
+| Dense Fog | 571 | 444 | 839 | 1,854 | 1,854 |
+| Blizzard | 854 | 433 | 332 | 1,619 | 1,619 |
+| Frost/Freeze | 423 | 533 | 393 | 1,349 | 1,349 |
+| Wildfire | 421 | 297 | 336 | 1,053 | 1,054 |
+| Tropical Storm | 230 | 226 | 544 | 1,000 | 1,000 |
+| Coastal Flood | 205 | 210 | 382 | 797 | 797 |
+| Lightning | 261 | 264 | 191 | 0 | 716 |
+| Funnel Cloud | 204 | 212 | 279 | 0 | 695 |
+| Ice Storm | 261 | 283 | 113 | 657 | 657 |
+| Waterspout | 215 | 216 | 192 | 623 | 623 |
+| High Surf | 341 | 147 | 109 | 597 | 597 |
+| Debris Flow | 179 | 165 | 171 | 0 | 515 |
+| Dust Storm | 238 | 84 | 88 | 408 | 410 |
+| Rip Current | 82 | 110 | 73 | 265 | 265 |
+| Lake-Effect Snow | 88 | 28 | 124 | 240 | 240 |
+| Marine High Wind | 105 | 52 | 64 | 221 | 221 |
+| Marine Tropical Storm | 45 | 42 | 74 | 161 | 161 |
+| Storm Surge/Tide | 32 | 30 | 71 | 133 | 133 |
+| Hurricane (Typhoon) | 23 | 16 | 76 | 115 | 115 |
+| Avalanche | 29 | 54 | 26 | 109 | 109 |
+| Marine Hail | 29 | 28 | 22 | 79 | 79 |
+| Astronomical Low Tide | 43 | 13 | 17 | 73 | 73 |
+| Tropical Depression | 22 | 13 | 36 | 71 | 71 |
+| Sleet | 42 | 8 | 6 | 56 | 56 |
+| Dense Smoke | 3 | 46 | 0 | 49 | 49 |
+| Freezing Fog | 3 | 33 | 5 | 41 | 41 |
+| Sneakerwave | 1 | 10 | 15 | 26 | 26 |
+| Marine Hurricane/Typhoon | 4 | 5 | 11 | 20 | 20 |
+| Dust Devil | 10 | 2 | 7 | 0 | 19 |
+| Marine Tropical Depression | 3 | 6 | 1 | 10 | 10 |
+| Marine Strong Wind | 5 | 1 | 3 | 9 | 9 |
+| Tsunami | 9 | 0 | 0 | 9 | 9 |
+| Lakeshore Flood | 4 | 3 | 1 | 8 | 8 |
+| Volcanic Ashfall | 1 | 7 | 0 | 8 | 8 |
+| Marine Dense Fog | 4 | 0 | 2 | 6 | 6 |
+| Seiche | 2 | 0 | 3 | 5 | 5 |
+| Marine Lightning | 0 | 1 | 0 | 1 | 1 |
+
+
+### Damage values
+
+| DAMAGE_PROPERTY form | rows |
+|---|---|
+| number + K | 164,849 |
+| null | 49,267 |
+| number + M | 1,155 |
+| number + B | 11 |
+
+
+## NOAA joins to EAGLE-I counties
+
+### County-coded events (CZ_TYPE C)
+
+| year | events | outside EAGLE-I states (Guam, Samoa) | county in EAGLE-I | county not in EAGLE-I | match rate % (in-area) |
+|---|---|---|---|---|---|
+| 2022 | 32,927 | 21 | 32,130 | 776 | 97.64 |
+| 2023 | 42,515 | 34 | 41,463 | 1,018 | 97.60 |
+| 2024 | 39,719 | 26 | 38,556 | 1,137 | 97.14 |
+
+
+Why county codes in EAGLE-I states miss. A code found in a zone file is a real county:
+
+| year | events that miss | Puerto Rico municipio (EAGLE-I has LUMA regions) | real county EAGLE-I does not cover | code in no zone file | distinct counties |
+|---|---|---|---|---|---|
+| 2022 | 776 | 208 | 536 | 32 | 143 |
+| 2023 | 1,018 | 133 | 841 | 44 | 127 |
+| 2024 | 1,137 | 378 | 725 | 34 | 148 |
+
+
+Most frequent county codes that miss:
+
+| county_fips | state | CZ_NAME | events |
+|---|---|---|---|
+| 20057 | KS | FORD | 123 |
+| 31087 | NE | HITCHCOCK | 104 |
+| 31041 | NE | CUSTER | 103 |
+| 01049 | AL | DEKALB | 81 |
+| 56015 | WY | GOSHEN | 81 |
+| 31035 | NE | CLAY | 78 |
+| 31033 | NE | CHEYENNE | 74 |
+| 31001 | NE | ADAMS | 69 |
+| 31141 | NE | PLATTE | 69 |
+| 31137 | NE | PHELPS | 59 |
+| 31099 | NE | KEARNEY | 56 |
+| 31057 | NE | DUNDY | 53 |
+| 31029 | NE | CHASE | 51 |
+| 31129 | NE | NUCKOLLS | 51 |
+| 72061 | PR | GUAYNABO | 47 |
+
+
+### Zone-coded events (CZ_TYPE Z, land zones only)
+
+| year | land zone events | zone in version valid on the date | zone in latest study version | zone in any version | found only by the dated version | found only by the latest | reaches an EAGLE-I county | dated match % | latest match % | any version match % | reach % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2022 | 33,945 | 33,927 | 32,863 | 33,940 | 1,069 | 5 | 32,858 | 99.95 | 96.81 | 99.99 | 96.80 |
+| 2023 | 30,065 | 30,036 | 29,645 | 30,053 | 396 | 5 | 29,062 | 99.90 | 98.60 | 99.96 | 96.66 |
+| 2024 | 27,468 | 27,391 | 27,168 | 27,454 | 226 | 3 | 26,538 | 99.72 | 98.91 | 99.95 | 96.61 |
+
+
+Why zone events do not reach an EAGLE-I county:
+
+| year | events that miss | zone not in the dated version | zone in Puerto Rico (municipios) | zone counties not covered by EAGLE-I |
+|---|---|---|---|---|
+| 2022 | 1,087 | 18 | 18 | 1,051 |
+| 2023 | 1,003 | 29 | 33 | 941 |
+| 2024 | 930 | 77 | 97 | 756 |
+
+
+Zone events in Guam and American Samoa (outside EAGLE-I): 99. Marine zone events are left out of the table.
+
+
+Zones not found in the version valid on the event date:
+
+| state_zone | CZ_NAME | events | first | last | in another version |
+|---|---|---|---|---|---|
+| WY199 | SHERIDAN FOOTHILLS | 20 | 2022-02-20 | 2024-12-18 | bp22mr22 |
+| FL107 | NORTH WALTON | 17 | 2022-10-25 | 2024-11-12 |  |
+| WY198 | NORTHEAST BIGHORN MOUNTAINS | 17 | 2022-02-20 | 2024-11-05 | bp22mr22 |
+| ME033 | INTERIOR CUMBERLAND HIGHLANDS | 13 | 2022-01-17 | 2024-01-09 | bp05mr24 bp10se24 bp22mr22 |
+| IL014 | COOK | 11 | 2024-06-06 | 2024-12-04 |  |
+| WA510 | ADMIRALTY INLET AREA | 6 | 2024-11-04 | 2024-11-19 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+| AK121 | KENAI PENINSULA | 4 | 2024-11-03 | 2024-12-12 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+| WA558 | SEATTLE AND VICINITY | 4 | 2024-11-19 | 2024-11-19 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+| AK102 | ANCHORAGE | 3 | 2024-11-13 | 2024-12-09 | bp05mr24 bp19se23 |
+| IL022 | WILL | 3 | 2022-03-25 | 2024-12-04 |  |
+| WA503 | WESTERN WHATCOM COUNTY | 3 | 2024-11-04 | 2024-11-19 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+| AK155 | KUSKOKWIM DELTA | 2 | 2024-11-04 | 2024-12-18 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+| AK181 | ALASKA PENINSULA | 2 | 2024-09-16 | 2024-12-28 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+| AK185 | EASTERN ALEUTIANS | 2 | 2024-09-17 | 2024-11-14 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+| WA507 | EVERETT AND VICINITY | 2 | 2024-11-19 | 2024-11-19 | bp05mr24 bp08mr23 bp08se21 bp13se22 bp19se23 bp22mr22 |
+
+
+Mapped through the dated version, 91,354 zone events become 117,223 event-county pairs (1.28 counties per event). 111,554 of those pairs land on an EAGLE-I county.
+
+
+3,062 of 3,063 EAGLE-I counties have at least one storm event in 2022-2024, by county code or through a zone.
+
+
+## NWS zone-county correlation files
+
+| version | in force from | until | lines | distinct zone-county pairs | repeated lines | zones | counties | states |
+|---|---|---|---|---|---|---|---|---|
+| bp08se21 | 2021-09-08 | 2022-03-21 | 4,623 | 4,592 | 31 | 3,789 | 3,231 | 55 |
+| bp22mr22 | 2022-03-22 | 2022-09-12 | 4,707 | 4,677 | 30 | 3,882 | 3,268 | 59 |
+| bp13se22 | 2022-09-13 | 2023-03-07 | 4,736 | 4,705 | 31 | 3,898 | 3,268 | 59 |
+| bp08mr23 | 2023-03-08 | 2023-09-18 | 4,763 | 4,732 | 31 | 3,923 | 3,270 | 59 |
+| bp19se23 | 2023-09-19 | 2024-03-04 | 4,769 | 4,737 | 32 | 3,957 | 3,270 | 59 |
+| bp05mr24 | 2024-03-05 | 2024-09-09 | 4,793 | 4,762 | 31 | 3,978 | 3,269 | 59 |
+| bp10se24 | 2024-09-10 |  | 4,831 | 4,800 | 31 | 4,024 | 3,269 | 59 |
+
+
+A line is one polygon, so a zone that covers a county in two pieces repeats the same pair.
+
+
+### Changes between versions
+
+| version | zones added | zones removed | zones with a changed county list |
+|---|---|---|---|
+| bp22mr22 | 145 | 52 | 11 |
+| bp13se22 | 56 | 40 | 0 |
+| bp08mr23 | 47 | 22 | 0 |
+| bp19se23 | 69 | 35 | 2 |
+| bp05mr24 | 45 | 24 | 1 |
+| bp10se24 | 84 | 38 | 0 |
+
+
+### Time zone codes (latest study version)
+
+| TIME_ZONE | lines | states |
+|---|---|---|
+| C | 1,606 | AL, AR, FL, IA, IL, IN, KS, KY, LA, MI, MN, MO, MS, ND, NE, OK, SD, TN, TX, WI |
+| E | 1,416 | CT, DC, DE, FL, GA, IN, KY, MA, MD, ME, MI, NC, NH, NJ, NY, OH, PA, RI, SC, TN, VA, VT, WV |
+| M | 850 | AZ, CO, ID, KS, MT, ND, NE, NM, SD, TX, UT, WY |
+| P | 579 | AZ, CA, ID, NV, OR, WA |
+| A | 117 | AK |
+| V | 81 | PR, VI |
+| m | 61 | AZ |
+| H | 43 | HI |
+| G | 22 | FM, GU, MP |
+| CM | 10 | ND, SD, TX |
+| F | 9 | FM |
+| J | 9 | MH, PW |
+| K | 9 | MH |
+| MP | 6 | ID, OR |
+| S | 5 | AS |
+| CE | 3 | FL |
+| MC | 2 | NE |
+| h | 2 | AK |
+| e | 1 | VA |
+
+
+### Counties per zone and zones per county (latest study version)
+
+| measure | min | median | max |
+|---|---|---|---|
+| counties per zone | 1 | 1.00 | 10 |
+| zones per county | 1 | 1.00 | 19 |
+
+
+### County codes against EAGLE-I
+
+| version | EAGLE-I counties found | EAGLE-I counties missing | zone-file counties not in EAGLE-I | Connecticut codes in the zone file |
+|---|---|---|---|---|
+| bp08se21 | 3,061 | 2 | 170 | 09001 09003 09005 09007 09009 09011 09013 09015 |
+| bp22mr22 | 3,061 | 2 | 207 | 09001 09003 09005 09007 09009 09011 09013 09015 |
+| bp13se22 | 3,061 | 2 | 207 | 09001 09003 09005 09007 09009 09011 09013 09015 |
+| bp08mr23 | 3,061 | 2 | 209 | 09001 09003 09005 09007 09009 09011 09013 09015 |
+| bp19se23 | 3,061 | 2 | 209 | 09001 09003 09005 09007 09009 09011 09013 09015 |
+| bp05mr24 | 3,061 | 2 | 208 | 09001 09003 09005 09007 09009 09011 09013 09015 |
+| bp10se24 | 3,061 | 2 | 208 | 09001 09003 09005 09007 09009 09011 09013 09015 |
+
+
+EAGLE-I counties missing from the latest study version:
+
+| fips | county | state |
+|---|---|---|
+| 02261 | Valdez-Cordova | Alaska |
+| 15005 | Kalawao | Hawaii |
+
+
+## EIA Form 861
+
+### Workbooks and sheets
+
+| year | workbook | sheet | header rows | data rows | footer rows | columns |
+|---|---|---|---|---|---|---|
+| 2022 | Reliability_2022.xlsx | Reliability_States | 3 | 960 | 1 | 28 |
+| 2022 | Reliability_2022.xlsx | Reliability_Territories | 3 | 4 | 1 | 28 |
+| 2022 | Sales_Ult_Cust_2022.xlsx | States | 3 | 2,829 | 1 | 24 |
+| 2022 | Sales_Ult_Cust_2022.xlsx | Territories | 3 | 13 | 1 | 24 |
+| 2022 | Sales_Ult_Cust_2022.xlsx | Decoupled |  |  |  | not profiled |
+| 2022 | Service_Territory_2022.xlsx | Counties_States | 1 | 11,782 | 0 | 6 |
+| 2022 | Service_Territory_2022.xlsx | Counties_Territories | 1 | 90 | 0 | 6 |
+| 2023 | Reliability_2023.xlsx | Reliability_States | 3 | 967 | 1 | 28 |
+| 2023 | Reliability_2023.xlsx | Reliability_Territories | 3 | 3 | 1 | 28 |
+| 2023 | Reliability_2023.xlsx | State Totals |  |  |  | not profiled |
+| 2023 | Sales_Ult_Cust_2023.xlsx | States | 3 | 2,822 | 1 | 24 |
+| 2023 | Sales_Ult_Cust_2023.xlsx | Territories | 3 | 10 | 1 | 24 |
+| 2023 | Sales_Ult_Cust_2023.xlsx | Decoupled |  |  |  | not profiled |
+| 2023 | Service_Territory_2023.xlsx | Counties_States | 1 | 11,782 | 0 | 6 |
+| 2023 | Service_Territory_2023.xlsx | Counties_Territories | 1 | 90 | 0 | 6 |
+| 2024 | Reliability_2024.xlsx | Reliability_States | 3 | 971 | 1 | 28 |
+| 2024 | Reliability_2024.xlsx | Reliability_Territories | 3 | 3 | 1 | 28 |
+| 2024 | Reliability_2024.xlsx | State Totals |  |  |  | not profiled |
+| 2024 | Sales_Ult_Cust_2024.xlsx | States | 3 | 2,815 | 1 | 24 |
+| 2024 | Sales_Ult_Cust_2024.xlsx | Territories | 3 | 13 | 1 | 24 |
+| 2024 | Sales_Ult_Cust_2024.xlsx | Decoupled |  |  |  | not profiled |
+| 2024 | Service_Territory_2024.xlsx | Counties_States | 1 | 11,776 | 0 | 6 |
+| 2024 | Service_Territory_2024.xlsx | Counties_Territories | 1 | 90 | 0 | 6 |
+
+
+### Reliability values (states and territories)
+
+| year | rows | utilities | states | repeated utility + state |
+|---|---|---|---|---|
+| 2022 | 964 | 899 | 55 | 0 |
+| 2023 | 970 | 905 | 54 | 0 |
+| 2024 | 974 | 911 | 54 | 0 |
+
+
+Each metric column, by year. "." is EIA's missing value.
+
+| column | year | rows | numeric | "." | blank | other text |
+|---|---|---|---|---|---|---|
+| IEEE Standard / All Events (With Major Event Days) / SAIDI (minutes per year) | 2022 | 964 | 714 | 250 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / SAIDI (minutes per year) | 2023 | 970 | 734 | 236 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / SAIDI (minutes per year) | 2024 | 974 | 746 | 228 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / SAIFI (times per year) | 2022 | 964 | 678 | 286 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / SAIFI (times per year) | 2023 | 970 | 695 | 275 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / SAIFI (times per year) | 2024 | 974 | 712 | 262 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / CAIDI (minutes per interruption) | 2022 | 964 | 677 | 287 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / CAIDI (minutes per interruption) | 2023 | 970 | 695 | 275 | 0 | 0 |
+| IEEE Standard / All Events (With Major Event Days) / CAIDI (minutes per interruption) | 2024 | 974 | 710 | 264 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / SAIDI (minutes per year) | 2022 | 964 | 696 | 268 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / SAIDI (minutes per year) | 2023 | 970 | 709 | 261 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / SAIDI (minutes per year) | 2024 | 974 | 730 | 244 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / SAIFI (times per year) | 2022 | 964 | 658 | 306 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / SAIFI (times per year) | 2023 | 970 | 669 | 301 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / SAIFI (times per year) | 2024 | 974 | 695 | 279 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / CAIDI (minutes per interruption) | 2022 | 964 | 653 | 311 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / CAIDI (minutes per interruption) | 2023 | 970 | 666 | 304 | 0 | 0 |
+| IEEE Standard / Without Major Event Days / CAIDI (minutes per interruption) | 2024 | 974 | 693 | 281 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIDI (minutes per year) | 2022 | 964 | 626 | 338 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIDI (minutes per year) | 2023 | 970 | 634 | 336 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIDI (minutes per year) | 2024 | 974 | 644 | 330 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIFI (times per year) | 2022 | 964 | 592 | 372 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIFI (times per year) | 2023 | 970 | 597 | 373 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIFI (times per year) | 2024 | 974 | 614 | 360 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / CAIDI (minutes per interruption) | 2022 | 964 | 579 | 385 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / CAIDI (minutes per interruption) | 2023 | 970 | 588 | 382 | 0 | 0 |
+| IEEE Standard / Loss of Supply Removed (With Major Event Days) / CAIDI (minutes per interruption) | 2024 | 974 | 601 | 373 | 0 | 0 |
+| IEEE Standard / Number of Customers | 2022 | 964 | 719 | 245 | 0 | 0 |
+| IEEE Standard / Number of Customers | 2023 | 970 | 736 | 234 | 0 | 0 |
+| IEEE Standard / Number of Customers | 2024 | 974 | 749 | 225 | 0 | 0 |
+| IEEE Standard / Highest Dist. Voltage | 2022 | 964 | 701 | 263 | 0 | 0 |
+| IEEE Standard / Highest Dist. Voltage | 2023 | 970 | 720 | 250 | 0 | 0 |
+| IEEE Standard / Highest Dist. Voltage | 2024 | 974 | 734 | 240 | 0 | 0 |
+| IEEE Standard / Outages Recorded Automatically | 2022 | 964 | 0 | 0 | 245 | 719 |
+| IEEE Standard / Outages Recorded Automatically | 2023 | 970 | 0 | 0 | 236 | 734 |
+| IEEE Standard / Outages Recorded Automatically | 2024 | 974 | 0 | 0 | 225 | 749 |
+| Other Standard / All Events (With Major Event Days) / SAIDI (minutes per year) | 2022 | 964 | 241 | 723 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / SAIDI (minutes per year) | 2023 | 970 | 231 | 739 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / SAIDI (minutes per year) | 2024 | 974 | 222 | 752 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / SAIFI (times per year) | 2022 | 964 | 216 | 748 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / SAIFI (times per year) | 2023 | 970 | 207 | 763 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / SAIFI (times per year) | 2024 | 974 | 200 | 774 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / CAIDI With MED | 2022 | 964 | 213 | 751 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / CAIDI With MED | 2023 | 970 | 205 | 765 | 0 | 0 |
+| Other Standard / All Events (With Major Event Days) / CAIDI With MED | 2024 | 974 | 199 | 775 | 0 | 0 |
+| Other Standard / Without Major Event Days / SAIDI (minutes per year) | 2022 | 964 | 202 | 762 | 0 | 0 |
+| Other Standard / Without Major Event Days / SAIDI (minutes per year) | 2023 | 970 | 196 | 774 | 0 | 0 |
+| Other Standard / Without Major Event Days / SAIDI (minutes per year) | 2024 | 974 | 193 | 781 | 0 | 0 |
+| Other Standard / Without Major Event Days / SAIFI (times per year) | 2022 | 964 | 178 | 786 | 0 | 0 |
+| Other Standard / Without Major Event Days / SAIFI (times per year) | 2023 | 970 | 172 | 798 | 0 | 0 |
+| Other Standard / Without Major Event Days / SAIFI (times per year) | 2024 | 974 | 171 | 803 | 0 | 0 |
+| Other Standard / Without Major Event Days / CAIDI Without MED | 2022 | 964 | 169 | 795 | 0 | 0 |
+| Other Standard / Without Major Event Days / CAIDI Without MED | 2023 | 970 | 165 | 805 | 0 | 0 |
+| Other Standard / Without Major Event Days / CAIDI Without MED | 2024 | 974 | 166 | 808 | 0 | 0 |
+| Other Standard / Number of Customers | 2022 | 964 | 245 | 719 | 0 | 0 |
+| Other Standard / Number of Customers | 2023 | 970 | 232 | 738 | 0 | 0 |
+| Other Standard / Number of Customers | 2024 | 974 | 225 | 749 | 0 | 0 |
+| Other Standard / Inactive Accounts Included | 2022 | 964 | 0 | 0 | 721 | 243 |
+| Other Standard / Inactive Accounts Included | 2023 | 970 | 0 | 0 | 736 | 234 |
+| Other Standard / Inactive Accounts Included | 2024 | 974 | 0 | 0 | 747 | 227 |
+| Other Standard / Momentary Interruptions | 2022 | 964 | 1 | 0 | 720 | 243 |
+| Other Standard / Momentary Interruptions | 2023 | 970 | 0 | 0 | 736 | 234 |
+| Other Standard / Momentary Interruptions | 2024 | 974 | 0 | 0 | 747 | 227 |
+| Other Standard / Highest Dist. Voltage | 2022 | 964 | 238 | 726 | 0 | 0 |
+| Other Standard / Highest Dist. Voltage | 2023 | 970 | 225 | 745 | 0 | 0 |
+| Other Standard / Highest Dist. Voltage | 2024 | 974 | 220 | 754 | 0 | 0 |
+| Other Standard / Outages Recorded Automatically | 2022 | 964 | 0 | 0 | 720 | 244 |
+| Other Standard / Outages Recorded Automatically | 2023 | 970 | 0 | 0 | 737 | 233 |
+| Other Standard / Outages Recorded Automatically | 2024 | 974 | 0 | 0 | 748 | 226 |
+
+
+Other text values in the metric columns:
+
+| column | value | rows |
+|---|---|---|
+| IEEE Standard / Outages Recorded Automatically | Y | 1,645 |
+| Other Standard / Inactive Accounts Included | N | 617 |
+| IEEE Standard / Outages Recorded Automatically | N | 557 |
+| Other Standard / Outages Recorded Automatically | Y | 370 |
+| Other Standard / Outages Recorded Automatically | N | 333 |
+| Other Standard / Momentary Interruptions | F | 325 |
+| Other Standard / Momentary Interruptions | L | 289 |
+| Other Standard / Momentary Interruptions | O | 90 |
+| Other Standard / Inactive Accounts Included | Y | 87 |
+
+
+### Retail sales and customers
+
+| year | rows | utilities | Part A | Part B | Part C | Part D | "." in total customers | customers (Parts A, B, D) |
+|---|---|---|---|---|---|---|---|---|
+| 2022 | 2,842 | 1,535 | 1,774 | 907 | 76 | 85 | 0 | 156,184,824 |
+| 2023 | 2,832 | 1,538 | 1,825 | 853 | 76 | 78 | 0 | 158,260,186 |
+| 2024 | 2,828 | 1,523 | 1,836 | 834 | 73 | 85 | 0 | 159,986,715 |
+
+
+Customers come from `TOTAL / Customers / Count`. The sheet footnote says to add Parts A, B and D for customers and to leave out 'Behind the Meter' owners.
+
+
+### Joins
+
+| year | reliability utility-states | found in sales | with IEEE SAIDI without MED | sales customers | customers of SAIDI reporters | match % | customer coverage % |
+|---|---|---|---|---|---|---|---|
+| 2022 | 964 | 959 | 696 | 156,184,824 | 107,532,462 | 99.48 | 68.85 |
+| 2023 | 970 | 965 | 709 | 158,260,186 | 108,680,015 | 99.48 | 68.67 |
+| 2024 | 974 | 969 | 730 | 159,986,715 | 110,261,744 | 99.49 | 68.92 |
+
+
+State codes not in `state_regions.csv`: AS, GU, MP.
+
+
+Customer counts by state for 2024, joined on the state code. EAGLE-I is the sum of its 2024 `total_customers` and MCC the sum of `MCC.csv`, both over the counties each file lists. 53 states compared. EAGLE-I is within 10% of EIA in 37 states, more than 10% lower in 1 and more than 10% higher in 15. Nationally it holds 1.105 times the EIA count. MCC is within 10% in 48 states and holds 0.966 times the EIA count.
+
+
+States where EAGLE-I differs from EIA by more than 10%:
+
+| state | EIA customers 2024 | EAGLE-I total_customers 2024 | EAGLE-I / EIA | MCC | MCC / EIA |
+|---|---|---|---|---|---|
+| AK | 320,466 | 267,310 | 0.83 | 335,515 | 1.05 |
+| WY | 305,607 | 337,758 | 1.10 | 327,888 | 1.07 |
+| NM | 1,033,169 | 1,162,427 | 1.12 | 1,053,737 | 1.02 |
+| VT | 338,458 | 393,338 | 1.16 | 380,092 | 1.12 |
+| KS | 1,339,297 | 1,580,807 | 1.18 | 1,490,674 | 1.11 |
+| FL | 11,733,298 | 14,032,596 | 1.20 | 11,192,057 | 0.95 |
+| OK | 2,073,562 | 2,481,257 | 1.20 | 2,066,485 | 1.00 |
+| DE | 514,283 | 627,374 | 1.22 | 508,412 | 0.99 |
+| VA | 4,024,631 | 4,915,491 | 1.22 | 3,962,973 | 0.98 |
+| IA | 1,470,722 | 1,844,990 | 1.25 | 1,614,450 | 1.10 |
+| NC | 5,667,937 | 7,115,460 | 1.25 | 1,821,437 | 0.32 |
+| HI | 506,984 | 668,078 | 1.32 | 504,268 | 0.99 |
+| MO | 3,109,267 | 4,321,653 | 1.39 | 2,892,799 | 0.93 |
+| SD | 415,372 | 658,178 | 1.58 | 471,806 | 1.14 |
+| SC | 2,906,516 | 5,758,961 | 1.98 | 2,832,284 | 0.97 |
+| MA | 3,152,717 | 6,799,970 | 2.16 | 3,298,434 | 1.05 |
+
+
+County level, in the states where EAGLE-I is more than 1.5 times EIA:
+
+| state | counties with both values | EAGLE-I more than 1.5x MCC | median EAGLE-I / MCC | largest county | its EAGLE-I | its MCC |
+|---|---|---|---|---|---|---|
+| MA | 14 | 14 | 2.11 | 25025 | 1,666,496 | 947,211 |
+| SC | 46 | 41 | 1.99 | 45051 | 636,919 | 259,189 |
+| SD | 66 | 35 | 1.53 | 46099 | 121,004 | 91,940 |
+
+
+Nationally, 749 of 3,051 counties with both values have an EAGLE-I 2024 count above 1.5 times MCC.
+
+
+### Service territory counties against EAGLE-I (by name, measurement only)
+
+| year | distinct state + county names | match one EAGLE-I county | match two or more | no match | match % |
+|---|---|---|---|---|---|
+| 2022 | 3,232 | 3,010 | 6 | 216 | 93.13 |
+| 2023 | 3,232 | 3,010 | 6 | 216 | 93.13 |
+| 2024 | 3,232 | 3,010 | 6 | 216 | 93.13 |
+
+
+Most common names with no match:
+
+| state | county | utility rows |
+|---|---|---|
+| AK | Bethel | 10 |
+| NE | Custer | 8 |
+| NE | Wayne | 7 |
+| WY | Goshen | 7 |
+| AK | Lake and Peninsula | 6 |
+| NE | Banner | 6 |
+| AK | Skagway Hoonah Angoon | 5 |
+| KS | Kiowa | 5 |
+| ND | Billings | 5 |
+| NE | Chase | 5 |
+| NE | Cheyenne | 5 |
+| NE | Clay | 5 |
+| NE | Cuming | 5 |
+| NE | Frontier | 5 |
+| NE | Greeley | 5 |
+
+
+## DOE-417 (OE-417) annual summaries
+
+### Layout
+
+| year | file | title rows | header row | data rows | footer rows | columns | columns without a common name |
+|---|---|---|---|---|---|---|---|
+| 2022 | 2022_Annual_Summary.xls | 1 | 2 | 390 | 0 | 11 | none |
+| 2023 | 2023_Annual_Summary.xls | 1 | 2 | 348 | 0 | 11 | none |
+| 2024 | 2024_Annual_Summary.xlsx | 4 | 5 | 622 | 2 | 10 | none |
+
+
+Columns are renamed to one set of names here (`date_began`, `area_affected`, and so on). 2024 has no NERC Region column.
+
+
+### Date and time formats
+
+| year | column | form | rows |
+|---|---|---|---|
+| 2022 | date began | text mm/dd/yyyy | 390 |
+| 2022 | date restored | text mm/dd/yyyy | 334 |
+| 2022 | date restored | Unknown | 55 |
+| 2022 | date restored | Excel serial number | 1 |
+| 2022 | time began | fraction of a day | 390 |
+| 2022 | time restored | fraction of a day | 335 |
+| 2022 | time restored | Unknown | 55 |
+| 2023 | date began | text mm/dd/yyyy | 209 |
+| 2023 | date began | Excel serial number | 107 |
+| 2023 | date began | blank | 32 |
+| 2023 | date restored | text mm/dd/yyyy | 181 |
+| 2023 | date restored | Excel serial number | 119 |
+| 2023 | date restored | Unknown | 43 |
+| 2023 | date restored | other text | 5 |
+| 2023 | time began | fraction of a day | 348 |
+| 2023 | time restored | fraction of a day | 296 |
+| 2023 | time restored | Unknown | 46 |
+| 2023 | time restored | other text | 5 |
+| 2023 | time restored | text hh:mm | 1 |
+| 2024 | date began | text mm/dd/yyyy | 622 |
+| 2024 | date restored | text mm/dd/yyyy | 425 |
+| 2024 | date restored | other text | 197 |
+| 2024 | time began | text hh:mm AM/PM | 622 |
+| 2024 | time restored | text hh:mm AM/PM | 425 |
+| 2024 | time restored | other text | 197 |
+
+
+Restore dates that are not dates:
+
+| year | date restored | rows |
+|---|---|---|
+| 2022 | Unknown | 53 |
+| 2022 | Unknown  | 2 |
+| 2023 | Unknown | 39 |
+| 2023 | - Unknown | 4 |
+| 2023 | Unknown  | 4 |
+| 2023 | Unkonwn | 1 |
+| 2024 | N/A | 197 |
+
+
+The form asks the filer to tick a time zone next to each date and time (lines F and G of the DOE-417 instructions), but no summary year carries that column. A UTC time needs the zone of the affected area.
+
+
+### Unknown and blank values
+
+| year | rows | demand loss Unknown | demand loss blank | customers Unknown | customers blank | customers numeric | customers affected (sum of numeric) |
+|---|---|---|---|---|---|---|---|
+| 2022 | 390 | 98 | 0 | 38 | 0 | 352 | 13,178,009 |
+| 2023 | 348 | 81 | 0 | 37 | 0 | 311 | 9,761,854 |
+| 2024 | 622 | 438 | 0 | 401 | 0 | 219 | 63,166,129 |
+
+
+### Event types (most common raw values)
+
+| event type | 2022 | 2023 | 2024 |
+|---|---|---|---|
+| Vandalism | 80 | 40 | 33 |
+| Severe Weather | 84 | 33 | 0 |
+| System Operations | 87 | 18 | 0 |
+| Weather or natural disaster | 0 | 0 | 102 |
+| Suspicious Activity | 53 | 36 | 0 |
+| Other | 0 | 0 | 53 |
+| Unknown | 0 | 0 | 50 |
+| - Weather or natural disaster | 0 | 43 | 0 |
+| Generator loss or failure | 0 | 0 | 39 |
+| Transmission Interruption | 27 | 11 | 0 |
+| Suspicious activity | 4 | 0 | 26 |
+| - Other | 0 | 28 | 0 |
+| - Suspicious activity | 0 | 24 | 0 |
+| Actual Physical Attack/Vandalism | 10 | 13 | 0 |
+| - Vandalism | 0 | 19 | 0 |
+| Other; Additional Information/Comments (limit 250 characters): | 0 | 0 | 19 |
+| Weather or natural disaster; Additional Information/Comments (limit 250 characters): | 0 | 0 | 18 |
+| Physical attack; Cyber event (information technology); Cyber event (operational technology) | 0 | 0 | 17 |
+| Generator loss or failure not due to fuel supply interruption or deficiency or transmission failure.; Additional Information/Comments (limit 250 characters): | 0 | 0 | 16 |
+| Physical attack | 0 | 0 | 16 |
+
+
+### Area affected
+
+| year | events | name at least one county | name states only | name no known state | contain a part that is not a state |
+|---|---|---|---|---|---|
+| 2022 | 390 | 287 | 103 | 0 | 0 |
+| 2023 | 348 | 222 | 88 | 38 | 38 |
+| 2024 | 622 | 383 | 239 | 0 | 0 |
+
+
+Areas that name no known state:
+
+| area affected | events |
+|---|---|
+| LUMA Energy | 9 |
+| Austin Energy | 2 |
+| Bonneville Power Administration | 2 |
+| Consolidated Edison of New York, Inc. | 2 |
+| Consumers Energy Co | 2 |
+| Pacificorp | 2 |
+| Seminole Electric Cooperative Inc | 2 |
+| American Electric Power (Regulated Generation) | 1 |
+| Apex Generating Station | 1 |
+| First Energy Solutions Corp. | 1 |
+| GenOn Energy – New Castle Power LLC | 1 |
+| ISO New England | 1 |
+
+
+County names against EAGLE-I (by state and name, measurement only):
+
+| year | county mentions | match one EAGLE-I county | match two or more | no match | match % |
+|---|---|---|---|---|---|
+| 2022 | 590 | 585 | 3 | 2 | 99.15 |
+| 2023 | 440 | 436 | 2 | 2 | 99.09 |
+| 2024 | 616 | 616 | 0 | 0 | 100.00 |
+
+
+County mentions with no match:
+
+| state | county key | mentions |
+|---|---|---|
+| Maryland | cityof | 1 |
+| Nebraska | kearney | 1 |
+| Nebraska | wayne | 1 |
+| Virginia | cityof | 1 |
+
+<!-- profile:end -->
