@@ -76,6 +76,9 @@ eaglei:
       # Clean means not flagged dropout, spike or implausible, with flags run against the 2024 value.
       mcc_override_requires_reading_above_primary: true
       fallback: mcc
+      # D-058: a state whose 2024 total is more than this share above the EIA-861 customer
+      # count, with MCC closer to EIA, starts from MCC instead. The evidence rule runs both ways.
+      eia_referee_max_excess: 0.10
     # D-023: counties below this denominator are left out of per-1,000 rankings.
     ranking_min_customers: 1000
     # D-024 / D-028: readings above the denominator are capped. Above this multiple
@@ -164,6 +167,13 @@ sources:
     members: ["Reliability_{year}.xlsx", "Sales_Ult_Cust_{year}.xlsx", "Service_Territory_{year}.xlsx"]
     years: [2022, 2023, 2024]
     raw_dir: data/raw/eia861
+    # D-063: utilities are compared within size bands by customer count. A band holds
+    # utilities below its max_customers and at or above the band before it.
+    size_bands:
+      - {label: Under 10k, max_customers: 10000}
+      - {label: 10k to 100k, max_customers: 100000}
+      - {label: 100k to 1M, max_customers: 1000000}
+      - {label: 1M and over, max_customers: null}
 
   oe417:
     # DOE-417 electric emergency incident and disturbance annual summaries. The old host
@@ -187,6 +197,9 @@ databricks:
   # Parquet copies of the yearly CSVs are uploaded instead of the CSVs (D-045).
   parquet_dir: data/raw/eaglei_parquet
   parquet_compression: zstd
+  # Text-only Parquet copies of the EIA-861 and OE-417 workbooks, from scripts/convert_sources.py.
+  eia861_parquet_dir: data/raw/eia861_parquet
+  oe417_parquet_dir: data/raw/oe417_parquet
   # Metadata files uploaded with the Parquet files. The R scripts stay local.
   upload_metadata_files: [MCC.csv, coverage_history.csv, DQI.csv]
   # A statement running longer than this fails, so one slow statement cannot use up the
