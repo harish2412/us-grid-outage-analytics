@@ -151,7 +151,8 @@ dropout_readings AS (
     FROM dropout_low_readings
 )
 -- D-027: neighbours are the readings in the adjacent slots only. A missing slot or a dropout
--- reading there means no neighbour on that side, so the reading cannot be a spike.
+-- reading there means no neighbour on that side, so the reading cannot be a spike. The first
+-- and last reading of a county have no neighbour at all, and COALESCE makes that FALSE too.
 SELECT
     n.fips_code,
     n.county,
@@ -162,14 +163,16 @@ SELECT
     YEAR(n.reading_time) AS year,
     n.source_file,
     d.fips_code IS NOT NULL AS is_dropout,
-    d.fips_code IS NULL
+    COALESCE(
+        d.fips_code IS NULL
         AND n.prev_time = n.reading_time - INTERVAL '${interval_minutes}' MINUTE
         AND n.next1_time = n.reading_time + INTERVAL '${interval_minutes}' MINUTE
         AND dp.fips_code IS NULL
         AND dn.fips_code IS NULL
         AND n.customers_out >= ${spike_min_jump_factor} * n.prev_value
-        AND n.customers_out >= ${spike_min_jump_factor} * n.next1_value
-        AS is_jump
+        AND n.customers_out >= ${spike_min_jump_factor} * n.next1_value,
+        FALSE
+    ) AS is_jump
 FROM neighbours AS n
 LEFT JOIN dropout_readings AS d
     ON d.fips_code = n.fips_code AND d.reading_time = n.reading_time
@@ -179,7 +182,7 @@ LEFT JOIN dropout_readings AS dn
     ON dn.fips_code = n.fips_code AND dn.reading_time = n.next1_time;
 
 -- D-021, D-022, D-029: one denominator per county for all years, plus the Puerto Rico island
--- total under FIPS 72000 (D-033).
+-- total under FIPS 72000 (D-033). D-058 adds EIA-861 as a referee between the two sources.
 CREATE OR REPLACE TABLE workspace.outages.dim_county_customers AS
 WITH county_2024 AS (
     SELECT fips_code, MAX(total_customers) AS customers_2024
@@ -194,29 +197,75 @@ mcc AS (
 ),
 -- Safeguard: evidence must be a clean reading, with the flags run against the 2024 value.
 -- For a reading above that value, the spike rule reduces to is_jump, and implausible means
--- above ${implausible_factor}x the value, so clean means neither.
-mcc_evidence AS (
-    SELECT DISTINCT s.fips_code
+-- above ${implausible_factor}x the value, so clean means neither. The largest clean reading
+-- serves both directions of the evidence rule.
+clean_peak AS (
+    SELECT s.fips_code, MAX(s.customers_out) AS peak
     FROM workspace.outages.silver_outages_stage AS s
     INNER JOIN county_2024 AS c
         ON c.fips_code = s.fips_code
     WHERE NOT s.is_dropout
       AND NOT s.is_jump
-      AND s.customers_out > c.customers_2024
       AND s.customers_out <= ${implausible_factor} * c.customers_2024
+    GROUP BY s.fips_code
+),
+-- EIA customers are Parts A, B and D without Behind the Meter owners, as the sheet footnote
+-- says. Adjustment rows have no owner and stay in (D-059).
+eia_states AS (
+    SELECT state AS state_abbr, SUM(TRY_CAST(total_customers AS BIGINT)) AS eia_customers
+    FROM workspace.outages.bronze_eia861_sales
+    WHERE data_year = '2024'
+      AND part IN ('A', 'B', 'D')
+      AND COALESCE(ownership, '') <> 'Behind the Meter'
+    GROUP BY state
+),
+eaglei_states AS (
+    SELECT SUBSTR(fips_code, 1, 2) AS state_fips, SUM(customers_2024) AS eaglei_customers
+    FROM county_2024
+    GROUP BY SUBSTR(fips_code, 1, 2)
+),
+mcc_states AS (
+    SELECT SUBSTR(fips_code, 1, 2) AS state_fips, SUM(mcc_customers) AS mcc_customers
+    FROM mcc
+    GROUP BY SUBSTR(fips_code, 1, 2)
+),
+-- A state starts from MCC when its 2024 total is too high against EIA and MCC is closer.
+-- Puerto Rico rows are LUMA regions, not municipios like MCC, so the referee leaves it alone.
+referee_states AS (
+    SELECT r.state_fips
+    FROM workspace.outages.bronze_state_regions AS r
+    INNER JOIN eia_states AS e
+        ON e.state_abbr = r.state_abbr
+    INNER JOIN eaglei_states AS g
+        ON g.state_fips = r.state_fips
+    INNER JOIN mcc_states AS m
+        ON m.state_fips = r.state_fips
+    WHERE r.state_fips <> '72'
+      AND g.eaglei_customers > (1 + ${referee_max_excess}) * e.eia_customers
+      AND ABS(m.mcc_customers - e.eia_customers) < ABS(g.eaglei_customers - e.eia_customers)
 ),
 outage_counties AS (
     SELECT DISTINCT fips_code
     FROM workspace.outages.silver_outages_stage
 ),
+-- In a referee state the evidence rule runs the other way. A county keeps its 2024 value
+-- when that value is larger and a clean reading is above MCC.
 county_denominators AS (
     SELECT
         o.fips_code,
         CASE
-            WHEN c.customers_2024 IS NOT NULL AND m.mcc_customers > c.customers_2024
-                 AND e.fips_code IS NOT NULL THEN 'mcc_evidence'
-            WHEN c.customers_2024 IS NOT NULL THEN 'eaglei_2024'
-            WHEN m.mcc_customers IS NOT NULL THEN 'mcc_fallback'
+            WHEN rs.state_fips IS NULL THEN
+                CASE
+                    WHEN c.customers_2024 IS NOT NULL AND m.mcc_customers > c.customers_2024
+                         AND p.peak > c.customers_2024 THEN 'mcc_evidence'
+                    WHEN c.customers_2024 IS NOT NULL THEN 'eaglei_2024'
+                    WHEN m.mcc_customers IS NOT NULL THEN 'mcc_fallback'
+                    ELSE 'none'
+                END
+            WHEN m.mcc_customers IS NOT NULL AND c.customers_2024 > m.mcc_customers
+                 AND p.peak > m.mcc_customers THEN 'eaglei_evidence'
+            WHEN m.mcc_customers IS NOT NULL THEN 'mcc_referee'
+            WHEN c.customers_2024 IS NOT NULL THEN 'eaglei_fallback'
             ELSE 'none'
         END AS denominator_source,
         c.customers_2024,
@@ -226,8 +275,10 @@ county_denominators AS (
         ON c.fips_code = o.fips_code
     LEFT JOIN mcc AS m
         ON m.fips_code = o.fips_code
-    LEFT JOIN mcc_evidence AS e
-        ON e.fips_code = o.fips_code
+    LEFT JOIN clean_peak AS p
+        ON p.fips_code = o.fips_code
+    LEFT JOIN referee_states AS rs
+        ON rs.state_fips = SUBSTR(o.fips_code, 1, 2)
 ),
 pr_2024 AS (
     SELECT SUM(customers_2024) AS customers
@@ -254,10 +305,9 @@ pr_island AS (
 all_denominators AS (
     SELECT
         fips_code,
-        CASE denominator_source
-            WHEN 'mcc_evidence' THEN mcc_customers
-            WHEN 'eaglei_2024' THEN customers_2024
-            WHEN 'mcc_fallback' THEN mcc_customers
+        CASE
+            WHEN denominator_source IN ('mcc_evidence', 'mcc_fallback', 'mcc_referee') THEN mcc_customers
+            WHEN denominator_source IN ('eaglei_2024', 'eaglei_evidence', 'eaglei_fallback') THEN customers_2024
         END AS customers,
         denominator_source
     FROM county_denominators
@@ -273,7 +323,7 @@ SELECT
 FROM all_denominators;
 
 COMMENT ON TABLE workspace.outages.dim_county_customers IS
-    'One denominator per county for all years (D-021). FIPS 72000 is the Puerto Rico island total, for state-level metrics only (D-029, D-033).';
+    'One denominator per county for all years (D-021), with EIA-861 state totals as referee (D-058). FIPS 72000 is the Puerto Rico island total, for state-level metrics only (D-029, D-033).';
 
 -- Final flags against the final denominator, in the D-031 order. Each flag only looks at
 -- readings that no earlier rule has flagged. Liquid clustering on year and state (D-050).

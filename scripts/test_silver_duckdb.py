@@ -43,6 +43,17 @@ YEAR_COLUMNS = {
     ],
 }
 FLAGS = ["is_dropout", "is_spike", "is_implausible", "is_overcount"]
+NOAA_COLUMNS = [
+    "begin_yearmonth", "begin_day", "begin_time", "end_yearmonth", "end_day", "end_time",
+    "episode_id", "event_id", "state", "state_fips", "year", "month_name", "event_type",
+    "cz_type", "cz_fips", "cz_name", "wfo", "begin_date_time", "cz_timezone", "end_date_time",
+    "injuries_direct", "injuries_indirect", "deaths_direct", "deaths_indirect",
+    "damage_property", "damage_crops", "source", "magnitude", "magnitude_type", "flood_cause",
+    "category", "tor_f_scale", "tor_length", "tor_width", "tor_other_wfo", "tor_other_cz_state",
+    "tor_other_cz_fips", "tor_other_cz_name", "begin_range", "begin_azimuth", "begin_location",
+    "end_range", "end_azimuth", "end_location", "begin_lat", "begin_lon", "end_lat", "end_lon",
+    "episode_narrative", "event_narrative", "data_source",
+]
 
 
 def sql_path(path: Path) -> str:
@@ -98,6 +109,53 @@ def load_reference_bronze(
         )
 
 
+def load_source_bronze(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
+    """Build the storm, zone, reliability and disturbance bronze tables the way 01_bronze.sql does."""
+    sources = cfg["sources"]
+    nws = sources["nws_zones"]
+    noaa_dir = PROJECT_ROOT / sources["noaa_storms"]["raw_dir"]
+    nws_dir = PROJECT_ROOT / nws["raw_dir"]
+    eia_dir = PROJECT_ROOT / cfg["databricks"]["eia861_parquet_dir"]
+    oe417_dir = PROJECT_ROOT / cfg["databricks"]["oe417_parquet_dir"]
+    reference = PROJECT_ROOT / "data" / "reference"
+    readers = {
+        "bronze_noaa_storm_events": (
+            f"read_csv({sql_path(noaa_dir / '*' / 'StormEvents_details-*.csv.gz')}, header = true, "
+            f"all_varchar = true, names = {NOAA_COLUMNS}, filename = true)"
+        ),
+        "bronze_nws_zone_counties": (
+            f"read_csv({sql_path(nws_dir / '*' / '*.dbx')}, delim = '|', header = false, quote = '', "
+            f"all_varchar = true, names = {nws['columns']}, filename = true)"
+        ),
+        "bronze_eia861_reliability": (
+            f"read_parquet({sql_path(eia_dir / '*' / 'Reliability_*.parquet')}, filename = true)"
+        ),
+        "bronze_eia861_sales": (
+            f"read_parquet({sql_path(eia_dir / '*' / 'Sales_Ult_Cust_*.parquet')}, filename = true)"
+        ),
+        "bronze_pr_municipio_regions": (
+            f"read_csv({sql_path(reference / 'pr_municipio_regions.csv')}, header = true, "
+            "all_varchar = true, filename = true)"
+        ),
+        "bronze_oe417_event_types": (
+            f"read_csv({sql_path(reference / 'oe417_event_types.csv')}, header = true, "
+            "all_varchar = true, filename = true)"
+        ),
+    }
+    for year in sources["oe417"]["years"]:
+        path = oe417_dir / str(year) / f"{year}_Annual_Summary.parquet"
+        readers[f"bronze_oe417_{year}"] = f"read_parquet({sql_path(path)}, filename = true)"
+    for table, reader in readers.items():
+        con.execute(
+            f"""
+            CREATE OR REPLACE TABLE {SCHEMA}.{table} AS
+            SELECT * EXCLUDE (filename), parse_filename(filename) AS source_file,
+                   current_timestamp AS loaded_at
+            FROM {reader}
+            """
+        )
+
+
 def load_year_bronze(
     con: duckdb.DuckDBPyConnection, year: int, path: Path, where: str
 ) -> None:
@@ -143,6 +201,9 @@ COUNTIES = {
     "02063": ("Chugach", "Alaska", None),
     "72127": ("San Juan", "Puerto Rico", "800000"),
     "72021": ("Bayamon", "Puerto Rico", "685249"),
+    "25025": ("Suffolk", "Massachusetts", "1666496"),
+    "25019": ("Nantucket", "Massachusetts", "6451"),
+    "25001": ("Barnstable", "Massachusetts", "5000"),
 }
 
 MCC_ROWS = [
@@ -154,7 +215,23 @@ MCC_ROWS = [
     ("51530", "5000"),
     ("72127", "700000"),
     ("72021", "600000"),
+    ("25025", "947211"),
+    ("25019", "680"),
     ("Grand Total", "999"),
+]
+
+# EIA-861 sales rows for the referee (D-058). Massachusetts is 1.68x EIA only if Part C,
+# Behind the Meter and other years stay out. Arizona stays below the 10% line only if the
+# Adjustment row (no owner) counts. Texas is far below EIA, which never switches a state.
+EIA_SALES_ROWS = [
+    ("2024", "A", "MA", "Investor Owned", "900000"),
+    ("2024", "A", "MA", None, "100000"),
+    ("2024", "C", "MA", "Investor Owned", "800000"),
+    ("2024", "A", "MA", "Behind the Meter", "700000"),
+    ("2023", "A", "MA", "Investor Owned", "5000000"),
+    ("2024", "A", "TX", "Investor Owned", "2000000"),
+    ("2024", "A", "AZ", "Cooperative", "60000"),
+    ("2024", "A", "AZ", None, "20000"),
 ]
 
 READINGS = [
@@ -244,6 +321,11 @@ READINGS = [
     # Puerto Rico regions.
     ("72127", "2024-09-18 06:00:00", 500000, None),
     ("72021", "2024-09-18 06:00:00", 400000, None),
+    # Massachusetts is a referee state. Suffolk moves to MCC. Nantucket keeps its 2024 value,
+    # because a clean reading is far above its MCC. Barnstable has no MCC row.
+    ("25025", "2024-10-01 12:00:00", 500000, None),
+    ("25019", "2024-10-01 12:00:00", 5764, None),
+    ("25001", "2024-10-01 12:00:00", 100, None),
 ]
 
 EXPECTED_DIM = {
@@ -257,6 +339,9 @@ EXPECTED_DIM = {
     "72127": (800000, "eaglei_2024"),
     "72021": (685249, "eaglei_2024"),
     "72000": (1485249, "pr_island_2024"),
+    "25025": (947211, "mcc_referee"),
+    "25019": (6451, "eaglei_evidence"),
+    "25001": (5000, "eaglei_fallback"),
 }
 
 
@@ -282,6 +367,14 @@ def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
     con.executemany(
         f"INSERT INTO {SCHEMA}.bronze_mcc VALUES (?, ?, 'synthetic_mcc.csv', current_timestamp)",
         MCC_ROWS,
+    )
+    con.execute(
+        f"CREATE OR REPLACE TABLE {SCHEMA}.bronze_eia861_sales (data_year VARCHAR, part VARCHAR, "
+        "state VARCHAR, ownership VARCHAR, total_customers VARCHAR, source_file VARCHAR, loaded_at TIMESTAMP)"
+    )
+    con.executemany(
+        f"INSERT INTO {SCHEMA}.bronze_eia861_sales VALUES (?, ?, ?, ?, ?, 'synthetic_sales.parquet', current_timestamp)",
+        EIA_SALES_ROWS,
     )
 
 
@@ -551,6 +644,7 @@ def run_month(cfg: dict, month: str) -> None:
     raw = PROJECT_ROOT / cfg["eaglei"]["raw_dir"]
     con = connect(cfg, None)
     load_reference_bronze(con, raw / "metadata" / "MCC.csv")
+    load_source_bronze(con, cfg)
     for y in YEAR_COLUMNS:
         path = raw / str(y) / f"eaglei_outages_{y}.csv"
         where = f"WHERE run_start_time LIKE '{month}%'" if y == year else "LIMIT 0"
@@ -571,6 +665,7 @@ def run_all_years(cfg: dict) -> None:
         leftover.unlink(missing_ok=True)
     con = connect(cfg, database)
     load_reference_bronze(con, raw / "metadata" / "MCC.csv")
+    load_source_bronze(con, cfg)
     years = sorted(YEAR_COLUMNS)
     for year in years:
         started = time.perf_counter()
