@@ -1054,14 +1054,14 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
                 SELECT "Data Year", COUNT(*), COUNT(DISTINCT "Utility Number"),
                        COUNT_IF("Part" = 'A'), COUNT_IF("Part" = 'B'), COUNT_IF("Part" = 'C'), COUNT_IF("Part" = 'D'),
                        COUNT_IF("{total_cust}" = '.'),
-                       SUM(TRY_CAST("{total_cust}" AS BIGINT)) FILTER (WHERE "Part" IN ('A', 'B', 'D') AND "Ownership" <> 'Behind the Meter')
+                       SUM(TRY_CAST("{total_cust}" AS BIGINT)) FILTER (WHERE "Part" IN ('A', 'B', 'D') AND COALESCE("Ownership", '') <> 'Behind the Meter')
                 FROM eia_sales GROUP BY 1 ORDER BY 1
                 """,
             ),
         )
     )
     out.append(
-        f"\nCustomers come from `{total_cust}`. The sheet footnote says to add Parts A, B and D for customers and to leave out 'Behind the Meter' owners.\n"
+        f"\nCustomers come from `{total_cust}`. The sheet footnote says to add Parts A, B and D for customers and to leave out 'Behind the Meter' owners. EIA's Adjustment rows (utility 99999) have a blank owner and stay in, because they stand for small utilities on the short form.\n"
     )
 
     out.append("\n### Joins\n")
@@ -1077,7 +1077,7 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
             SELECT "Data Year" AS yr, "Utility Number" AS utility, "State" AS st,
                    SUM(TRY_CAST("{total_cust}" AS BIGINT)) AS customers
             FROM eia_sales
-            WHERE "Part" IN ('A', 'B', 'D') AND "Ownership" <> 'Behind the Meter'
+            WHERE "Part" IN ('A', 'B', 'D') AND COALESCE("Ownership", '') <> 'Behind the Meter'
             GROUP BY ALL
         )
         SELECT r.yr, COUNT(*), COUNT(s.utility), COUNT_IF(r.has_saidi),
@@ -1120,7 +1120,7 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
         WITH eia AS (
             SELECT "State" AS state_abbr, SUM(TRY_CAST("{total_cust}" AS BIGINT)) AS customers
             FROM eia_sales
-            WHERE "Data Year" = '2024' AND "Part" IN ('A', 'B', 'D') AND "Ownership" <> 'Behind the Meter'
+            WHERE "Data Year" = '2024' AND "Part" IN ('A', 'B', 'D') AND COALESCE("Ownership", '') <> 'Behind the Meter'
             GROUP BY 1
         )
         SELECT e.state_abbr, e.customers AS eia, g.customers AS eaglei_2024, m.customers AS mcc,

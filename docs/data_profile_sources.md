@@ -6,7 +6,7 @@ I profiled the four sources that sit next to EAGLE-I for 2022, 2023 and 2024 wit
 
 ### 1. EAGLE-I 2024 customer counts run high against EIA in several states
 
-EIA-861 gives the official customer count of every utility, so it is a good referee for my denominators. Summed by state, the 2024 EAGLE-I `total_customers` is 1.105 times the EIA count nationally. It is within 10% of EIA in 37 states, more than 10% higher in 15 and more than 10% lower in 1 (Alaska, 0.83). The worst cases are Massachusetts at 2.16 times EIA, South Carolina at 1.98 and South Dakota at 1.58. MCC is within 10% of EIA in 48 states and holds 0.966 times the EIA count, but it has its own big misses, like North Carolina at 0.32. At county level all 14 Massachusetts counties have an EAGLE-I count above 1.5 times MCC. Suffolk MA has 1,666,496 against an MCC of 947,211. Nationally 749 of 3,051 counties are above 1.5 times MCC. My denominator rule (D-021) starts from the 2024 value, so outages per 1,000 customers would come out too low in these states. This needs a decision before the state and county rankings.
+EIA-861 gives the official customer count of every utility, so it is a good referee for my denominators. Summed by state, the 2024 EAGLE-I `total_customers` is 1.078 times the EIA count nationally. It is within 10% of EIA in 40 states, more than 10% higher in 10 and more than 10% lower in 3 (Alaska 0.75, Nebraska 0.86 and DC 0.89). The worst cases are Massachusetts at 2.08 times EIA, South Carolina at 1.93 and Hawaii at 1.38. MCC is within 10% of EIA in 49 states and holds 0.942 times the EIA count, but it has its own big misses, like North Carolina at 0.31. At county level all 14 Massachusetts counties have an EAGLE-I count above 1.5 times MCC. Suffolk MA has 1,666,496 against an MCC of 947,211. Nationally 749 of 3,051 counties are above 1.5 times MCC. My first denominator rule (D-021) started from the 2024 value, so outages per 1,000 customers came out too low in these states. D-058 now uses EIA as a referee. The first version of this profile left EIA's Adjustment rows out of the EIA counts by mistake, which made EAGLE-I look a little worse than it is (D-059).
 
 ### 2. NOAA times are local standard time, and the conversion to UTC checks out
 
@@ -22,12 +22,12 @@ County-coded events match an EAGLE-I county 97.64 / 97.60 / 97.14% of the time. 
 
 ### 5. EIA reliability covers two thirds of customers, and OE-417 can label causes but not time them
 
-In EIA-861, "." marks a missing value, and the sheets have three header rows that name each column in parts. IEEE SAIDI without major event days is reported in 696 / 709 / 730 utility-state rows. Those utilities serve 68.85 / 68.67 / 68.92% of all customers, so any utility ranking leaves out about a third of customers. Reliability rows find their sales row 99.48% of the time or better. OE-417 changes its layout every year. 2024 has four title rows and no NERC Region column. 2023 mixes 107 Excel serial dates and 32 blank begin dates with text dates. Times are fractions of a day before 2024 and `hh:mm AM/PM` after. Restore dates read "Unknown", "Unkonwn" or, in 2024, "N/A" on 197 rows. The form asks for a time zone but the summaries drop it. Event type names changed in 2024 too. OE-417 is useful to confirm a cause and the states hit, but outage timing should come from EAGLE-I.
+In EIA-861, "." marks a missing value, and the sheets have three header rows that name each column in parts. IEEE SAIDI without major event days is reported in 696 / 709 / 730 utility-state rows. Those utilities serve 66.96 / 67.08 / 67.26% of all customers, so any utility ranking leaves out about a third of customers. Reliability rows find their sales row 99.48% of the time or better. OE-417 changes its layout every year. 2024 has four title rows and no NERC Region column. 2023 mixes 107 Excel serial dates and 32 blank begin dates with text dates. Times are fractions of a day before 2024 and `hh:mm AM/PM` after. Restore dates read "Unknown", "Unkonwn" or, in 2024, "N/A" on 197 rows. The form asks for a time zone but the summaries drop it. Event type names changed in 2024 too. OE-417 is useful to confirm a cause and the states hit, but outage timing should come from EAGLE-I.
 
 <!-- profile:start -->
 ## Profile tables
 
-Last refreshed 2026-12-14 08:31 UTC by `uv run python scripts/profile_sources.py` (DuckDB 2.0.1, memory_limit 8GB, threads 8). Raw files are read as text and never modified. EAGLE-I counties are the 3,063 FIPS codes in the 2022-2024 files.
+Last refreshed 2026-12-14 15:45 UTC by `uv run python scripts/profile_sources.py` (DuckDB 2.0.1, memory_limit 8GB, threads 8). Raw files are read as text and never modified. EAGLE-I counties are the 3,063 FIPS codes in the 2022-2024 files.
 
 
 ## Files
@@ -568,49 +568,46 @@ Other text values in the metric columns:
 
 | year | rows | utilities | Part A | Part B | Part C | Part D | "." in total customers | customers (Parts A, B, D) |
 |---|---|---|---|---|---|---|---|---|
-| 2022 | 2,842 | 1,535 | 1,774 | 907 | 76 | 85 | 0 | 156,184,824 |
-| 2023 | 2,832 | 1,538 | 1,825 | 853 | 76 | 78 | 0 | 158,260,186 |
-| 2024 | 2,828 | 1,523 | 1,836 | 834 | 73 | 85 | 0 | 159,986,715 |
+| 2022 | 2,842 | 1,535 | 1,774 | 907 | 76 | 85 | 0 | 160,595,614 |
+| 2023 | 2,832 | 1,538 | 1,825 | 853 | 76 | 78 | 0 | 162,017,023 |
+| 2024 | 2,828 | 1,523 | 1,836 | 834 | 73 | 85 | 0 | 163,921,931 |
 
 
-Customers come from `TOTAL / Customers / Count`. The sheet footnote says to add Parts A, B and D for customers and to leave out 'Behind the Meter' owners.
+Customers come from `TOTAL / Customers / Count`. The sheet footnote says to add Parts A, B and D for customers and to leave out 'Behind the Meter' owners. EIA's Adjustment rows (utility 99999) have a blank owner and stay in, because they stand for small utilities on the short form.
 
 
 ### Joins
 
 | year | reliability utility-states | found in sales | with IEEE SAIDI without MED | sales customers | customers of SAIDI reporters | match % | customer coverage % |
 |---|---|---|---|---|---|---|---|
-| 2022 | 964 | 959 | 696 | 156,184,824 | 107,532,462 | 99.48 | 68.85 |
-| 2023 | 970 | 965 | 709 | 158,260,186 | 108,680,015 | 99.48 | 68.67 |
-| 2024 | 974 | 969 | 730 | 159,986,715 | 110,261,744 | 99.49 | 68.92 |
+| 2022 | 964 | 959 | 696 | 160,595,614 | 107,532,462 | 99.48 | 66.96 |
+| 2023 | 970 | 965 | 709 | 162,017,023 | 108,680,015 | 99.48 | 67.08 |
+| 2024 | 974 | 969 | 730 | 163,921,931 | 110,261,744 | 99.49 | 67.26 |
 
 
 State codes not in `state_regions.csv`: AS, GU, MP.
 
 
-Customer counts by state for 2024, joined on the state code. EAGLE-I is the sum of its 2024 `total_customers` and MCC the sum of `MCC.csv`, both over the counties each file lists. 53 states compared. EAGLE-I is within 10% of EIA in 37 states, more than 10% lower in 1 and more than 10% higher in 15. Nationally it holds 1.105 times the EIA count. MCC is within 10% in 48 states and holds 0.966 times the EIA count.
+Customer counts by state for 2024, joined on the state code. EAGLE-I is the sum of its 2024 `total_customers` and MCC the sum of `MCC.csv`, both over the counties each file lists. 53 states compared. EAGLE-I is within 10% of EIA in 40 states, more than 10% lower in 3 and more than 10% higher in 10. Nationally it holds 1.078 times the EIA count. MCC is within 10% in 49 states and holds 0.942 times the EIA count.
 
 
 States where EAGLE-I differs from EIA by more than 10%:
 
 | state | EIA customers 2024 | EAGLE-I total_customers 2024 | EAGLE-I / EIA | MCC | MCC / EIA |
 |---|---|---|---|---|---|
-| AK | 320,466 | 267,310 | 0.83 | 335,515 | 1.05 |
-| WY | 305,607 | 337,758 | 1.10 | 327,888 | 1.07 |
-| NM | 1,033,169 | 1,162,427 | 1.12 | 1,053,737 | 1.02 |
-| VT | 338,458 | 393,338 | 1.16 | 380,092 | 1.12 |
-| KS | 1,339,297 | 1,580,807 | 1.18 | 1,490,674 | 1.11 |
-| FL | 11,733,298 | 14,032,596 | 1.20 | 11,192,057 | 0.95 |
-| OK | 2,073,562 | 2,481,257 | 1.20 | 2,066,485 | 1.00 |
-| DE | 514,283 | 627,374 | 1.22 | 508,412 | 0.99 |
-| VA | 4,024,631 | 4,915,491 | 1.22 | 3,962,973 | 0.98 |
-| IA | 1,470,722 | 1,844,990 | 1.25 | 1,614,450 | 1.10 |
-| NC | 5,667,937 | 7,115,460 | 1.25 | 1,821,437 | 0.32 |
-| HI | 506,984 | 668,078 | 1.32 | 504,268 | 0.99 |
-| MO | 3,109,267 | 4,321,653 | 1.39 | 2,892,799 | 0.93 |
-| SD | 415,372 | 658,178 | 1.58 | 471,806 | 1.14 |
-| SC | 2,906,516 | 5,758,961 | 1.98 | 2,832,284 | 0.97 |
-| MA | 3,152,717 | 6,799,970 | 2.16 | 3,298,434 | 1.05 |
+| AK | 356,597 | 267,310 | 0.75 | 335,515 | 0.94 |
+| NE | 1,131,588 | 977,635 | 0.86 | 1,036,741 | 0.92 |
+| DC | 345,680 | 308,844 | 0.89 | 325,122 | 0.94 |
+| OK | 2,197,270 | 2,481,257 | 1.13 | 2,066,485 | 0.94 |
+| DE | 531,590 | 627,374 | 1.18 | 508,412 | 0.96 |
+| FL | 11,746,863 | 14,032,596 | 1.20 | 11,192,057 | 0.95 |
+| VA | 4,103,962 | 4,915,491 | 1.20 | 3,962,973 | 0.97 |
+| NC | 5,827,707 | 7,115,460 | 1.22 | 1,821,437 | 0.31 |
+| SD | 516,156 | 658,178 | 1.27 | 471,806 | 0.91 |
+| MO | 3,347,315 | 4,321,653 | 1.29 | 2,892,799 | 0.86 |
+| HI | 484,669 | 668,078 | 1.38 | 504,268 | 1.04 |
+| SC | 2,991,209 | 5,758,961 | 1.93 | 2,832,284 | 0.95 |
+| MA | 3,273,330 | 6,799,970 | 2.08 | 3,298,434 | 1.01 |
 
 
 County level, in the states where EAGLE-I is more than 1.5 times EIA:
@@ -619,7 +616,6 @@ County level, in the states where EAGLE-I is more than 1.5 times EIA:
 |---|---|---|---|---|---|---|
 | MA | 14 | 14 | 2.11 | 25025 | 1,666,496 | 947,211 |
 | SC | 46 | 41 | 1.99 | 45051 | 636,919 | 259,189 |
-| SD | 66 | 35 | 1.53 | 46099 | 121,004 | 91,940 |
 
 
 Nationally, 749 of 3,051 counties with both values have an EAGLE-I 2024 count above 1.5 times MCC.
