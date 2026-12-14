@@ -115,3 +115,18 @@ eaglei:
     # D-044: events whose flat_reading_hours exceed this are possible frozen feeds. They stay in
     # gold, and duration analyses leave them out or footnote them.
     flat_reading_flag_hours: 24
+
+# Databricks run with scripts/run_databricks.py (D-045 to D-048).
+databricks:
+  # Every object the runner creates or changes lives in this schema.
+  schema: workspace.outages
+  # Uploaded files go here, in the same folders as under data/raw/ and data/reference/.
+  volume_path: /Volumes/workspace/outages/raw
+  # Parquet copies of the yearly CSVs are uploaded instead of the CSVs (D-045).
+  parquet_dir: data/raw/eaglei_parquet
+  parquet_compression: zstd
+  # Metadata files uploaded with the Parquet files. The R scripts stay local.
+  upload_metadata_files: [MCC.csv, coverage_history.csv, DQI.csv]
+  # A statement running longer than this fails, so one slow statement cannot use up the
+  # Free Edition compute quota unnoticed.
+  statement_timeout_seconds: 1800
