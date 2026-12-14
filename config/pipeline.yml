@@ -1,0 +1,117 @@
+# Pipeline configuration: every tunable value lives here.
+
+duckdb:
+  # Local engine limits (16 GB machine): leave headroom for the OS and IDE.
+  memory_limit: 8GB
+  threads: 8
+  # Spill folder for queries larger than memory_limit (under data/raw/, never committed).
+  temp_directory: data/raw/_duckdb_tmp
+  # Raw timestamps are naive UTC. Pin the session time zone so nothing is shifted.
+  timezone: UTC
+
+eaglei:
+  # ORNL EAGLE-I county outages on Figshare.
+  # The version is pinned so reruns always get the same files and checksums.
+  figshare_api_base: https://api.figshare.com/v2
+  figshare_article_id: 24237376
+  figshare_version: 4
+
+  # Years downloaded when --years is not given.
+  years: [2022, 2023, 2024]
+
+  # Yearly file name pattern on Figshare.
+  outage_file_pattern: "eaglei_outages_{year}.csv"
+
+  # Metadata and reference files, saved to <raw_dir>/metadata/.
+  metadata_files:
+    - MCC.csv
+    - coverage_history.csv
+    - DQI.csv
+    - DQI_processing.R
+    - Uri_Map.R
+
+  # Download location, relative to the project root.
+  raw_dir: data/raw/eaglei
+
+  download:
+    chunk_size_mb: 8
+    max_attempts: 5
+    backoff_seconds: 5
+    timeout_seconds: 60
+    # Extra free disk space required on top of the files to download.
+    min_free_disk_gb: 2
+
+  # Column name variants seen across years, mapped to one standard name.
+  # Used only to read the files. The silver layer applies the same mapping.
+  column_aliases:
+    customers_out: [customers_out, sum]
+
+  # Expected collection interval in minutes.
+  interval_minutes: 15
+
+  profile:
+    output_doc: docs/data_profile.md
+    # Specific cases from earlier work, checked against the real data.
+    checks:
+      dropout:
+        fips: "48201"
+        start_utc: "2024-07-10 00:00:00"
+        end_utc: "2024-07-10 03:00:00"
+      undercount_fips: "37089"
+    # Ratio between MCC and 2024 total_customers flagged as a large difference.
+    denominator_ratio_flag: 2.0
+    # Counties below this many customers are excluded from per-1,000 rankings.
+    min_denominator_customers: 1000
+    # How many examples to list for each check.
+    top_n: 10
+
+  # Cleaning rules decided in docs/decisions.md (D-017 to D-031).
+  cleaning:
+    # D-031: reading-level rules run in this order.
+    rule_order: [dropout, spike, implausible, overcount_cap]
+    # D-021: one denominator per county.
+    denominator:
+      primary: total_customers_2024
+      # Switch to MCC only when MCC is larger AND a clean reading exceeds the 2024 value.
+      # Clean means not flagged dropout, spike or implausible, with flags run against the 2024 value.
+      mcc_override_requires_reading_above_primary: true
+      fallback: mcc
+    # D-023: counties below this denominator are left out of per-1,000 rankings.
+    ranking_min_customers: 1000
+    # D-024 / D-028: readings above the denominator are capped. Above this multiple
+    # they are flagged implausible and excluded from peaks, customer-hours and per-1,000.
+    implausible_factor: 2.0
+    # D-025: county-level missing stretches up to this long stay in the same event
+    # and add no customer-hours. Nationwide gaps never split an event.
+    max_bridged_gap_minutes: 60
+    # D-026: feed dropout.
+    dropout:
+      min_pre_drop_customers: 100   # reading before the drop
+      max_fall_share: 0.10          # first low reading below 10% of the pre-drop value (>90% fall)
+      max_low_span_minutes: 60      # first low reading to last low reading
+      min_recovery_share: 0.50      # readings below this share stay low, the next slot after the last low must reach it
+    # D-027: one-reading spike.
+    spike:
+      min_jump_factor: 10           # at least 10x both neighbouring readings
+      must_exceed_denominator: true
+    # D-029: territories.
+    territories:
+      fema_region: 2
+      census_region: Territory
+      # Puerto Rico rows are LUMA regions: state totals only, never county rankings or maps.
+      pr_state_fips: "72"
+      pr_island_denominator: sum_of_region_total_customers_2024   # MCC island total as fallback
+      pr_exclude_from_county_rankings: true
+
+  # Outage events in gold (D-038 to D-044).
+  events:
+    # A valid reading qualifies when customers_out >= GREATEST(min_customers, CEIL(threshold_share x customers)).
+    min_customers: 100
+    # D-039: chosen with scripts/sensitivity_event_threshold.py, which compares these shares.
+    threshold_share: 0.002
+    sensitivity_shares: [0.001, 0.0015, 0.002, 0.0025, 0.005, 0.01]
+    # Every outage peaking at this many customers or more must still count at the chosen share.
+    must_count_peak: 10000
+    # D-044: events whose flat_reading_hours exceed this are possible frozen feeds. They stay in
+    # gold, and duration analyses leave them out or footnote them.
+    flat_reading_flag_hours: 24
