@@ -276,9 +276,9 @@ COMMENT ON TABLE workspace.outages.dim_county_customers IS
     'One denominator per county for all years (D-021). FIPS 72000 is the Puerto Rico island total, for state-level metrics only (D-029, D-033).';
 
 -- Final flags against the final denominator, in the D-031 order. Each flag only looks at
--- readings that no earlier rule has flagged.
+-- readings that no earlier rule has flagged. Liquid clustering on year and state (D-050).
 CREATE OR REPLACE TABLE workspace.outages.silver_outages
-PARTITIONED BY (year, state_abbr)
+CLUSTER BY (year, state_abbr)
 AS
 WITH regions AS (
     SELECT
@@ -348,5 +348,8 @@ COMMENT ON TABLE workspace.outages.silver_outages IS
 
 COMMENT ON COLUMN workspace.outages.silver_outages.reading_time IS
     'UTC start of the 15-minute collection run, floored to the slot (D-017, D-020).';
+
+-- A write this small can skip clustering, so cluster the files now.
+OPTIMIZE workspace.outages.silver_outages;
 
 DROP TABLE IF EXISTS workspace.outages.silver_outages_stage;

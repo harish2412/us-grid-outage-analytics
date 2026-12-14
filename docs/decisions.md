@@ -341,6 +341,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 - **What:** `silver_outages` has `fips_code`, `county`, `state`, `state_abbr`, `census_region`, `census_division`, `fema_region`, `pr_region`, `reading_time`, `customers_out`, `total_customers`, `year`, `source_file` and the four flags. The names `fips_code`, `reading_time` and `pr_region` replace `fips`, `interval_start_utc` (D-018) and `luma_region` (D-029). `reading_time` is UTC and carries a column comment saying so. Region columns come from `data/reference/state_regions.csv`, built by `scripts/census_regions.py` (53 rows covering 50 states, DC, PR and VI). They are joined on the first two digits of `fips_code`, never on the state name. Puerto Rico and the US Virgin Islands get census division 'Territory' as well as census region 'Territory', so no group-by on division returns NULL. The table is partitioned by `year` and `state_abbr`.
 - **Why:** The new names were set in the Prompt 5 brief and match the rest of the model. The two-letter code makes a short partition value without spaces. A filter on year and state then reads only the matching folders, which keeps Free Edition queries small.
 - **Rows affected:** none modified. 0 rows lack a region match. 649,843 Puerto Rico rows carry `pr_region` (7 regions across the three years).
+- **Later changes:** D-050 replaced the partitions with liquid clustering on the same two columns.
 
 ## D-035: Each reading gets at most one flag
 
@@ -360,6 +361,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 - **What:** `02_silver.sql` is written for Databricks and runs in DuckDB with one change, removing `PARTITIONED BY`, which DuckDB tables do not support. Thresholds are `${name}` placeholders filled from `config/pipeline.yml` by `scripts/sql_params.py`. A stage table holds the normalized readings with `is_dropout` and the denominator-free half of the spike rule, and it is dropped at the end of the file. `scripts/test_silver_duckdb.py` runs synthetic tests, then one month, then all years with `--all-years`.
 - **Why:** Testing the exact SQL that will run on Databricks is the point of the local test. A translated copy could drift. Keeping thresholds in config means the sensitivity tests and the pipeline read the same values. The stage table lets the D-021 pre-pass and the final flags reuse one pass of window functions instead of three.
 - **Rows affected:** none. All years run in about 2.5 minutes in DuckDB with the 8 GB memory limit. The synthetic tests check 68 readings and 10 denominators.
+- **Later changes:** D-050 swapped `PARTITIONED BY` for `CLUSTER BY` and added an `OPTIMIZE` statement. The DuckDB test drops both.
 
 ---
 
@@ -502,3 +504,15 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
   Four of the ten are Puerto Rico regions in Hurricane Fiona. They are LUMA regions, not municipios, so they stay out of county rankings (D-029).
 - **Layout on Databricks:** `silver_outages` has 159 partitions (3 years by 53 states and territories) in 159 files, 264 MB in all. `gold_outage_events` has 8 files and 15.3 MB. Silver `source_file` holds the three Parquet file names (D-045).
 - **Rows affected:** none changed. This entry records a check.
+- **Later changes:** D-050 changed the silver layout to liquid clustering.
+
+---
+
+## Follow-ups (Prompt 9a)
+
+## D-050: Liquid clustering on silver instead of partitions
+
+- **What:** `silver_outages` is created with `CLUSTER BY (year, state_abbr)` instead of `PARTITIONED BY (year, state_abbr)`. `02_silver.sql` runs `OPTIMIZE` on the table right after it is built. `scripts/test_silver_duckdb.py` drops both, because DuckDB has neither. The schema guard in `scripts/run_databricks.py` now also checks the table name after `OPTIMIZE`. Queries should still filter on `year` and `state_abbr`, now as clustering columns.
+- **Why:** Partitions split the table into 159 small folders. The replaced version held 159 files and 117.2 MB according to the Delta table history. D-049 recorded 264 MB, and the history is the number I can check now. Databricks advises against partitions for tables under 1 TB, because many small files slow reads down. Liquid clustering keeps files at a useful size and still skips files that cannot match a filter. The clustered table has 3 files and 91.2 MB. Each file holds one year with all 53 states and territories, so a filter on one year reads one file instead of 53. A query on `year = 2024 AND state_abbr = 'TX'` passes both filters to the scan. On this run `OPTIMIZE` found nothing to do, because the write had already grouped the rows. I keep it because a later load such as 2025 may be too small to be clustered on write.
+- **Incremental loads:** Overwriting one partition no longer applies. Prompt 13 adds 2025 with `INSERT INTO ... REPLACE WHERE year = 2025` when it reloads a whole year, or with `MERGE` on `fips_code` and `reading_time` when it adds readings to a year already loaded. Both rewrite only the files that hold matching rows. The dropout rule looks across the turn of the year (D-026), so that load must also read the last readings of 2024.
+- **Rows affected:** none changed. I reran bronze, silver and gold on Databricks, and all 43 comparison rows in `scripts/run_databricks.py --steps compare` still match DuckDB. The silver table built in 21 seconds and `OPTIMIZE` took 4 seconds. The 68 synthetic readings in the DuckDB test still pass.

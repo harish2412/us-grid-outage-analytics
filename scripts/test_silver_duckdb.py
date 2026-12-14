@@ -8,7 +8,7 @@ Three runs, in order:
 
 DuckDB stands in for Databricks: the Bronze tables are built here the way 01_bronze.sql builds
 them (all columns as text, plus source_file and loaded_at), then the silver SQL runs unchanged
-except for PARTITIONED BY, which DuckDB tables do not support.
+except for CLUSTER BY and OPTIMIZE, which DuckDB does not support.
 
 Usage:
     uv run python scripts/test_silver_duckdb.py
@@ -66,7 +66,9 @@ def connect(cfg: dict, database: Path | None) -> duckdb.DuckDBPyConnection:
 
 def run_silver(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool) -> None:
     for stmt in split_statements(render_sql(SILVER_SQL, cfg)):
-        stmt = re.sub(r"\s*PARTITIONED BY \([^)]*\)", "", stmt)
+        if stmt.startswith("OPTIMIZE "):
+            continue
+        stmt = re.sub(r"\s*CLUSTER BY \([^)]*\)", "", stmt)
         started = time.perf_counter()
         con.execute(stmt)
         if verbose:

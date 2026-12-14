@@ -46,7 +46,7 @@ MB = 1_000_000
 # Names after these keywords must sit inside the project schema. SQL keywords are uppercase in
 # this project, so lowercase words inside comment strings are never matched.
 OBJECT_NAME = re.compile(
-    r"\b(?:TABLE|VOLUME|SCHEMA|COLUMN)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([\w.]+)"
+    r"\b(?:TABLE|VOLUME|SCHEMA|COLUMN|OPTIMIZE)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([\w.]+)"
 )
 
 # DuckDB results from scripts/test_silver_duckdb.py --all-years and
