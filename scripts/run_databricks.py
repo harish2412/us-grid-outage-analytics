@@ -4,9 +4,13 @@ Steps run in this order.
   convert  yearly CSVs and the EIA-861 and OE-417 workbooks to text-only Parquet (D-045, D-060)
   upload   00_setup.sql, then the Parquet, raw source, metadata and reference files to the volume
            (D-046, D-047, D-060)
-  sql      01_bronze, 02_silver, 03_gold_events, 04_silver_sources and 05_gold_storms_reliability
-           on the SQL warehouse, one statement at a time (D-048)
-  compare  row counts and key numbers against the DuckDB results in docs/decisions.md
+  sql      the pipeline SQL on the SQL warehouse, one statement at a time (D-048) and one layer at
+           a time. Bronze is 01, silver is 02 and 04, gold is 03 and 05. The quality gates in
+           90_quality_checks.sql run after each layer and stop the run when a check fails (D-085)
+  compare  row counts against config quality.expected_rows and key numbers against the DuckDB
+           results in docs/decisions.md
+
+Every step is logged to logs/run_databricks_<UTC start time>.log with a summary at the end (D-086).
 
 Connection values come from .env (DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH and
 DATABRICKS_TOKEN). The token goes to the clients only and is never printed.
@@ -26,23 +30,24 @@ import time
 from decimal import Decimal
 from pathlib import Path
 
+import quality
 from convert_sources import convert_eia, convert_oe417
 from databricks import sql
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.errors import NotFound
 from dotenv import load_dotenv
+from run_log import RunLog, format_table
 from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
-from test_silver_duckdb import connect, print_table, sql_path
+from test_silver_duckdb import connect, sql_path
 
 SQL_DIR = PROJECT_ROOT / "sql" / "databricks"
 SETUP_SQL = SQL_DIR / "00_setup.sql"
-PIPELINE_SQL = [
-    SQL_DIR / "01_bronze.sql",
-    SQL_DIR / "02_silver.sql",
-    SQL_DIR / "03_gold_events.sql",
-    SQL_DIR / "04_silver_sources.sql",
-    SQL_DIR / "05_gold_storms_reliability.sql",
-]
+# 03 reads only the silver tables of 02, so it can wait until 04 has built the rest of silver.
+LAYERS = {
+    "bronze": [SQL_DIR / "01_bronze.sql"],
+    "silver": [SQL_DIR / "02_silver.sql", SQL_DIR / "04_silver_sources.sql"],
+    "gold": [SQL_DIR / "03_gold_events.sql", SQL_DIR / "05_gold_storms_reliability.sql"],
+}
 REFERENCE_FILES = [
     PROJECT_ROOT / "data" / "reference" / name
     for name in [
@@ -59,43 +64,9 @@ MB = 1_000_000
 # Names after these keywords must sit inside the project schema. SQL keywords are uppercase in
 # this project, so lowercase words inside comment strings are never matched.
 OBJECT_NAME = re.compile(
-    r"\b(?:TABLE|VOLUME|SCHEMA|COLUMN|OPTIMIZE)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([\w.]+)"
+    r"\b(?:TABLE|VOLUME|SCHEMA|COLUMN|OPTIMIZE|INTO)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([\w.]+)"
 )
-
-# DuckDB results from scripts/test_silver_duckdb.py --all-years and
-# scripts/test_gold_events_duckdb.py --real, as recorded in docs/decisions.md.
-TABLE_ROWS = {
-    "bronze_eaglei_2022": 25_796_465,  # D-011
-    "bronze_eaglei_2023": 26_101_051,
-    "bronze_eaglei_2024": 27_701_334,
-    "bronze_mcc": 3_234,  # D-019, 3,233 counties and the Grand Total row
-    "bronze_state_regions": 53,  # D-034
-    "bronze_noaa_storm_events": 215_282,  # D-052
-    "bronze_nws_zone_counties": 33_222,  # D-053, seven versions
-    "bronze_eia861_reliability": 2_908,  # D-054
-    "bronze_eia861_sales": 8_502,
-    "bronze_oe417_2022": 390,  # D-055
-    "bronze_oe417_2023": 348,
-    "bronze_oe417_2024": 622,
-    "bronze_pr_municipio_regions": 78,  # D-062
-    "bronze_oe417_event_types": 28,  # D-065
-    "bronze_oe417_utility_states": 13,  # D-080, D-083
-    "silver_outages": 79_598_850,  # D-017
-    "dim_county_customers": 3_064,  # D-033
-    "gold_collection_runs": 105_216,  # D-038
-    "gold_event_thresholds": 3_064,  # one row per dim_county_customers row
-    "gold_outage_events": 471_622,  # D-078
-    "silver_storm_events": 232_415,  # D-061
-    "silver_storm_events_excluded": 8_755,
-    "silver_utility_reliability": 2_901,  # D-063
-    "silver_oe417": 1_743,  # D-064
-    "gold_event_storm_match": 471_622,  # D-071, one row per event
-    "gold_county_reliability": 9_176,  # D-072, one row per county and year it reports
-    "gold_state_reliability": 159,  # D-073, 53 states and territories a year
-    "gold_utility_reliability": 2_901,  # D-074, one row per silver row
-    "gold_oe417_check": 1_537,  # D-075, D-078
-    "gold_quality_results": 33,  # D-076, 11 checks a year
-}
+CREATED_TABLE = re.compile(r"\s*CREATE OR REPLACE TABLE ([\w.]+)")
 
 TOP_EVENTS = [
     ("48201-202407081415", "Harris", "TX", 255.25, 1_660_703, 137_447_054),
@@ -294,7 +265,9 @@ OE417_CHECK_YEARS = [
     (2023, 104, 68, 460, 79, 85, 36, 381, 49_592_062),
     (2024, 170, 108, 487, 128, 147, 62, 359, 65_417_831),
 ]
-QUALITY_RESULTS = [
+# DuckDB results from scripts/quality.py on the test database (D-085).
+QUALITY_LAYERS = [("bronze", 30, 30, 0), ("gold", 79, 49, 0), ("silver", 29, 29, 0)]
+QUALITY_FOOTNOTES = [
     ("oe417_major_incidents", 77, 67, 114),
     ("oe417_major_no_start", 0, 11, 0),
     ("oe417_major_no_state", 0, 1, 0),
@@ -708,16 +681,42 @@ CHECKS = [
         OE417_CHECK_YEARS,
     ),
     (
-        "Quality results (D-076)",
+        "Quality checks of the latest run (D-085)",
+        ["layer", "checks", "with limits", "failed"],
+        """
+        WITH latest AS (
+            SELECT MAX(run_started_at) AS run_started_at
+            FROM {schema}.gold_quality_results
+        )
+        SELECT q.layer, COUNT(*), COUNT(q.passed), COUNT_IF(NOT q.passed)
+        FROM {schema}.gold_quality_results AS q
+        INNER JOIN latest AS l
+            ON l.run_started_at = q.run_started_at
+        GROUP BY q.layer
+        ORDER BY q.layer
+        """,
+        QUALITY_LAYERS,
+    ),
+    (
+        "Quality footnotes of the latest run (D-076, D-085)",
         ["check", "2022", "2023", "2024"],
         """
-        SELECT check_name, SUM(CASE WHEN year = 2022 THEN value END),
-               SUM(CASE WHEN year = 2023 THEN value END), SUM(CASE WHEN year = 2024 THEN value END)
-        FROM {schema}.gold_quality_results
-        GROUP BY check_name
-        ORDER BY check_name
+        WITH latest AS (
+            SELECT MAX(run_started_at) AS run_started_at
+            FROM {schema}.gold_quality_results
+            WHERE check_type = 'footnote'
+        )
+        SELECT q.check_name, SUM(CASE WHEN q.year = 2022 THEN q.value END),
+               SUM(CASE WHEN q.year = 2023 THEN q.value END),
+               SUM(CASE WHEN q.year = 2024 THEN q.value END)
+        FROM {schema}.gold_quality_results AS q
+        INNER JOIN latest AS l
+            ON l.run_started_at = q.run_started_at
+        WHERE q.check_type = 'footnote'
+        GROUP BY q.check_name
+        ORDER BY q.check_name
         """,
-        QUALITY_RESULTS,
+        QUALITY_FOOTNOTES,
     ),
 ]
 
@@ -735,8 +734,7 @@ def yearly_files(cfg: dict) -> list[tuple[int, Path, Path]]:
     return files
 
 
-def convert(cfg: dict) -> None:
-    print("== Convert yearly CSVs to Parquet ==")
+def convert(cfg: dict, log: RunLog) -> int:
     compression = cfg["databricks"]["parquet_compression"]
     con = connect(cfg, None)
     rows = []
@@ -764,10 +762,15 @@ def convert(cfg: dict) -> None:
         parquet_mb = round(parquet_path.stat().st_size / MB, 1)
         rows.append((year, count, csv_mb, parquet_mb, status))
     con.close()
-    print_table(["year", "rows", "csv MB", "parquet MB", "status"], rows)
+    log.info(format_table(["year", "rows", "csv MB", "parquet MB", "status"], rows))
+    return sum(row[1] for row in rows)
+
+
+def convert_workbooks(cfg: dict, log: RunLog) -> int:
     # The workbooks are small, so they are always converted again.
-    print("== Convert the EIA-861 and OE-417 workbooks to Parquet ==")
-    print_table(["year", "file", "rows"], convert_eia(cfg) + convert_oe417(cfg))
+    rows = convert_eia(cfg) + convert_oe417(cfg)
+    log.info(format_table(["year", "file", "rows"], rows))
+    return sum(row[2] for row in rows)
 
 
 def connection_values() -> tuple[str, str, str]:
@@ -781,27 +784,54 @@ def connection_values() -> tuple[str, str, str]:
     return host, os.environ["DATABRICKS_HTTP_PATH"], os.environ["DATABRICKS_TOKEN"]
 
 
-def execute(cursor, stmt: str, schema: str) -> None:
-    for name in OBJECT_NAME.findall(stmt):
-        if name != schema and not name.startswith(schema + "."):
-            sys.exit(
-                f"Refusing a statement on {name}, which is outside {schema}.\n{stmt}"
-            )
+def run_statement(cursor, stmt: str, log: RunLog) -> None:
     started = time.perf_counter()
     try:
         cursor.execute(stmt)
     except sql.Error as err:
-        print(f"\nFAILED after {time.perf_counter() - started:.1f}s\n\n{stmt}\n\n{err}")
+        log.info(f"\nFAILED after {time.perf_counter() - started:.1f}s\n\n{stmt}\n\n{err}")
         sys.exit(1)
-    summary = " ".join(stmt.split())[:90]
-    print(f"  {time.perf_counter() - started:7.1f}s  {summary}", flush=True)
+    log.info(f"  {time.perf_counter() - started:7.1f}s  {' '.join(stmt.split())[:90]}")
 
 
-def run_sql_file(cursor, path: Path, cfg: dict) -> None:
+def execute(cursor, stmt: str, schema: str, log: RunLog) -> None:
+    for name in OBJECT_NAME.findall(stmt):
+        if name != schema and not name.startswith(schema + "."):
+            log.info(f"Refusing a statement on {name}, which is outside {schema}.\n{stmt}")
+            sys.exit(1)
+    created = CREATED_TABLE.match(stmt)
+    if not created:
+        run_statement(cursor, stmt, log)
+        return
+    table = created.group(1)
+    with log.step(table.removeprefix(schema + ".")) as step:
+        run_statement(cursor, stmt, log)
+        cursor.execute(f"SELECT COUNT(*) FROM {table}")
+        step.rows = cursor.fetchone()[0]
+
+
+def run_sql_file(cursor, path: Path, cfg: dict, log: RunLog) -> None:
     statements = split_statements(render_sql(path, cfg))
-    print(f"{path.name} ({len(statements)} statements)", flush=True)
+    log.info(f"{path.name} ({len(statements)} statements)")
     for stmt in statements:
-        execute(cursor, stmt, cfg["databricks"]["schema"])
+        execute(cursor, stmt, cfg["databricks"]["schema"], log)
+
+
+def run_layers(cursor, cfg: dict, log: RunLog) -> None:
+    schema = cfg["databricks"]["schema"]
+    run_started_at = quality.run_timestamp()
+    checks = quality.sections(cfg, run_started_at)
+    for stmt in checks["setup"]:
+        execute(cursor, stmt, schema, log)
+    for layer, paths in LAYERS.items():
+        log.info(f"== Build the {layer} layer ==")
+        for path in paths:
+            run_sql_file(cursor, path, cfg, log)
+        with log.step(f"quality {layer}") as step:
+            for name in quality.LAYER_SECTIONS[layer]:
+                for stmt in checks[name]:
+                    execute(cursor, stmt, schema, log)
+            step.rows = quality.gate(cursor, layer, run_started_at, log)
 
 
 def source_files(cfg: dict) -> list[Path]:
@@ -844,9 +874,8 @@ def upload_plan(cfg: dict) -> list[tuple[Path, str]]:
     return plan
 
 
-def upload(cfg: dict, workspace: WorkspaceClient, cursor) -> None:
-    print("== Upload files to the volume ==")
-    run_sql_file(cursor, SETUP_SQL, cfg)
+def upload(cfg: dict, workspace: WorkspaceClient, cursor, log: RunLog) -> None:
+    run_sql_file(cursor, SETUP_SQL, cfg, log)
     for local_path, volume_path in upload_plan(cfg):
         size = local_path.stat().st_size
         try:
@@ -862,8 +891,7 @@ def upload(cfg: dict, workspace: WorkspaceClient, cursor) -> None:
             with local_path.open("rb") as fh:
                 workspace.files.upload(volume_path, fh, overwrite=True)
             status = f"uploaded in {time.perf_counter() - started:.0f}s"
-        print(f"  {size / MB:8.1f} MB  {volume_path}  {status}", flush=True)
-    print()
+        log.info(f"  {size / MB:8.1f} MB  {volume_path}  {status}")
 
 
 def clean(value: object) -> object:
@@ -880,7 +908,7 @@ def query(cursor, statement: str) -> list[tuple]:
 
 
 def show_check(
-    title: str, headers: list[str], actual: list[tuple], expected: list[tuple]
+    log: RunLog, title: str, headers: list[str], actual: list[tuple], expected: list[tuple]
 ) -> bool:
     empty = (None,) * len(headers)
     rows = []
@@ -892,29 +920,40 @@ def show_check(
         else:
             rows.append((*got, "DIFF, databricks"))
             rows.append((*want, "duckdb"))
-    print(title)
-    print_table([*headers, "check"], rows)
+    log.info(title)
+    log.info(format_table([*headers, "check"], rows))
+    log.info()
     return actual == expected
 
 
-def compare(cfg: dict, cursor) -> bool:
-    print("== Compare with the DuckDB results ==")
+def compare(cfg: dict, cursor, log: RunLog) -> bool:
     schema = cfg["databricks"]["schema"]
-    tables = [row[1] for row in query(cursor, f"SHOW TABLES IN {schema}")]
+    expected_rows = {
+        table: rows
+        for layer in cfg["quality"]["expected_rows"].values()
+        for table, rows in layer.items()
+    }
+    # The quality history grows with every run, so the latest-run checks below cover it.
+    tables = [
+        row[1]
+        for row in query(cursor, f"SHOW TABLES IN {schema}")
+        if row[1] != "gold_quality_results"
+    ]
     counts = {
         t: query(cursor, f"SELECT COUNT(*) FROM {schema}.{t}")[0][0] for t in tables
     }
-    names = sorted(set(counts) | set(TABLE_ROWS))
+    names = sorted(set(counts) | set(expected_rows))
     ok = show_check(
+        log,
         "Rows per table",
         ["table", "rows"],
         [(name, counts.get(name)) for name in names],
-        [(name, TABLE_ROWS.get(name)) for name in names],
+        [(name, expected_rows.get(name)) for name in names],
     )
     for title, headers, statement, expected in CHECKS:
         actual = query(cursor, statement.format(schema=schema))
-        ok = show_check(title, headers, actual, expected) and ok
-    print("All checks match DuckDB." if ok else "Some checks differ from DuckDB.")
+        ok = show_check(log, title, headers, actual, expected) and ok
+    log.info("All checks match DuckDB." if ok else "Some checks differ from DuckDB.")
     return ok
 
 
@@ -929,9 +968,20 @@ def main() -> int:
     )
     args = parser.parse_args()
     cfg = load_config()
-    if "convert" in args.steps:
-        convert(cfg)
-    if not {"upload", "sql", "compare"} & set(args.steps):
+    log = RunLog("run_databricks")
+    try:
+        return run_steps(args.steps, cfg, log)
+    finally:
+        log.summary()
+
+
+def run_steps(steps: list[str], cfg: dict, log: RunLog) -> int:
+    if "convert" in steps:
+        with log.step("convert yearly CSVs") as step:
+            step.rows = convert(cfg, log)
+        with log.step("convert workbooks") as step:
+            step.rows = convert_workbooks(cfg, log)
+    if not {"upload", "sql", "compare"} & set(steps):
         return 0
 
     host, http_path, token = connection_values()
@@ -946,18 +996,18 @@ def main() -> int:
         cursor.execute("SET TIME ZONE 'UTC'")
         timeout = int(cfg["databricks"]["statement_timeout_seconds"])
         cursor.execute(f"SET STATEMENT_TIMEOUT = {timeout}")
-        if "upload" in args.steps:
+        if "upload" in steps:
             workspace = WorkspaceClient(
                 host=f"https://{host}", token=token, auth_type="pat"
             )
-            upload(cfg, workspace, cursor)
-        if "sql" in args.steps:
-            print("== Run the pipeline SQL ==")
-            for path in PIPELINE_SQL:
-                run_sql_file(cursor, path, cfg)
-            print()
-        if "compare" in args.steps and not compare(cfg, cursor):
-            return 1
+            with log.step("upload"):
+                upload(cfg, workspace, cursor, log)
+        if "sql" in steps:
+            run_layers(cursor, cfg, log)
+        if "compare" in steps:
+            with log.step("compare"):
+                if not compare(cfg, cursor, log):
+                    return 1
     return 0
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from pathlib import Path
 from string import Template
 
@@ -63,6 +65,23 @@ def storm_type_rows(cfg: dict) -> str:
     return union_rows(rows)
 
 
+def row_count_rows(cfg: dict, layer: str) -> str:
+    """Each table's row count with the range config allows, for 90_quality_checks.sql."""
+    schema = cfg["databricks"]["schema"]
+    tolerance = cfg["quality"]["row_count_tolerance"]
+    rows = []
+    for table, expected in cfg["quality"]["expected_rows"][layer].items():
+        if not re.fullmatch(r"[a-z0-9_]+", table):
+            raise ValueError(f"unexpected table name in quality.expected_rows: {table}")
+        low = math.floor(expected * (1 - tolerance))
+        high = math.ceil(expected * (1 + tolerance))
+        rows.append(
+            f"SELECT '{table}' AS table_name, COUNT(*) AS value, {low} AS min_value, "
+            f"{high} AS max_value FROM {schema}.{table}"
+        )
+    return union_rows(rows)
+
+
 def sql_params(cfg: dict) -> dict[str, str]:
     eaglei = cfg["eaglei"]
     cleaning = eaglei["cleaning"]
@@ -105,11 +124,16 @@ def sql_params(cfg: dict) -> dict[str, str]:
         "oe417_major_criterion": criterion,
         "oe417_min_customers": str(int(oe417_check["min_eaglei_customers"])),
         "oe417_tolerance_days": str(int(oe417_check["tolerance_days"])),
+        "study_years": ", ".join(str(int(year)) for year in eaglei["years"]),
+        "bronze_row_counts": row_count_rows(cfg, "bronze"),
+        "silver_row_counts": row_count_rows(cfg, "silver"),
+        "gold_row_counts": row_count_rows(cfg, "gold"),
     }
 
 
-def render_sql(path: Path, cfg: dict) -> str:
-    return Template(path.read_text(encoding="utf-8")).substitute(sql_params(cfg))
+def render_sql(path: Path, cfg: dict, **run_values: str) -> str:
+    """run_values fill placeholders known only when a run starts, like run_started_at."""
+    return Template(path.read_text(encoding="utf-8")).substitute(sql_params(cfg), **run_values)
 
 
 def split_statements(sql: str) -> list[str]:

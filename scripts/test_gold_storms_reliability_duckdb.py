@@ -22,6 +22,7 @@ import time
 from datetime import datetime, timedelta
 
 import duckdb
+import quality
 from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
 from test_gold_events_duckdb import silver_database
 from test_silver_duckdb import SCHEMA, connect, print_table
@@ -44,6 +45,19 @@ def run_gold_storms(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool = F
         con.execute(stmt)
         if verbose:
             print(f"  {time.perf_counter() - started:6.1f}s  {' '.join(stmt.split())[:80]}")
+
+
+def run_footnotes(con: duckdb.DuckDBPyConnection, cfg: dict) -> str:
+    """Write the D-076 footnote counts the way a quality run does and return its run time."""
+    run_started_at = quality.run_timestamp()
+    checks = quality.sections(cfg, run_started_at)
+    for stmt in checks["setup"] + checks["footnotes"]:
+        con.execute(stmt)
+    return run_started_at
+
+
+def footnote_filter(run_started_at: str) -> str:
+    return f"run_started_at = TIMESTAMP '{run_started_at}' AND check_type = 'footnote'"
 
 
 # The synthetic run pins its own settings, so tuning config never breaks it.
@@ -464,6 +478,7 @@ def run_synthetic(cfg: dict) -> bool:
     con = connect(test_cfg, None)
     load_synthetic(con)
     run_gold_storms(con, test_cfg)
+    run_started_at = run_footnotes(con, test_cfg)
     failures: list[str] = []
 
     rows = con.execute(
@@ -534,7 +549,8 @@ def run_synthetic(cfg: dict) -> bool:
     compare("oe417 check", {r[:2]: r[2:] for r in rows}, EXPECTED_OE417_CHECK, failures)
 
     rows = con.execute(
-        f"SELECT check_name, year, value FROM {SCHEMA}.gold_quality_results"
+        f"SELECT check_name, year, value FROM {SCHEMA}.gold_quality_results "
+        f"WHERE {footnote_filter(run_started_at)}"
     ).fetchall()
     compare("quality", {r[:2]: r[2] for r in rows}, EXPECTED_QUALITY, failures)
 
@@ -1136,13 +1152,16 @@ def report_source_gaps(con: duckdb.DuckDBPyConnection) -> list[str]:
     return problems
 
 
-def report_quality(con: duckdb.DuckDBPyConnection, years: list[int]) -> list[str]:
-    print("Quality results (D-076)")
+def report_quality(con: duckdb.DuckDBPyConnection, cfg: dict) -> list[str]:
+    print("Quality footnotes (D-076)")
+    years = cfg["eaglei"]["years"]
+    run_started_at = run_footnotes(con, cfg)
     columns = ", ".join(f"SUM(value) FILTER (WHERE year = {y})" for y in years)
     rows = con.execute(
         f"""
         SELECT check_name, {columns}
         FROM {SCHEMA}.gold_quality_results
+        WHERE {footnote_filter(run_started_at)}
         GROUP BY check_name
         ORDER BY check_name
         """
@@ -1183,7 +1202,7 @@ def run_real(cfg: dict) -> bool:
     problems += report_utilities(con)
     report_oe417(con)
     problems += report_source_gaps(con)
-    problems += report_quality(con, cfg["eaglei"]["years"])
+    problems += report_quality(con, cfg)
     con.close()
     for warning in warnings:
         print(f"Warning: {warning}")

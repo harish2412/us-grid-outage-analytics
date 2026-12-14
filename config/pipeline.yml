@@ -290,3 +290,43 @@ databricks:
   # A statement running longer than this fails, so one slow statement cannot use up the
   # Free Edition compute quota unnoticed.
   statement_timeout_seconds: 1800
+
+# Quality gates in sql/databricks/90_quality_checks.sql, run after each layer (D-085).
+quality:
+  # A table passes its row count check when it is within this share of the expected count.
+  row_count_tolerance: 0.01
+  # Expected rows per table, from the DuckDB test run. The Databricks compare step expects them
+  # exactly. Change them on purpose when the data or a rule changes, like a new year.
+  expected_rows:
+    bronze:
+      bronze_eaglei_2022: 25796465      # D-011
+      bronze_eaglei_2023: 26101051
+      bronze_eaglei_2024: 27701334
+      bronze_mcc: 3234                  # D-019, 3,233 counties and the Grand Total row
+      bronze_state_regions: 53          # D-034
+      bronze_noaa_storm_events: 215282  # D-052
+      bronze_nws_zone_counties: 33222   # D-053, seven versions
+      bronze_eia861_reliability: 2908   # D-054
+      bronze_eia861_sales: 8502
+      bronze_oe417_2022: 390            # D-055
+      bronze_oe417_2023: 348
+      bronze_oe417_2024: 622
+      bronze_pr_municipio_regions: 78   # D-062
+      bronze_oe417_event_types: 28      # D-065
+      bronze_oe417_utility_states: 13   # D-080, D-083
+    silver:
+      silver_outages: 79598850          # D-017
+      dim_county_customers: 3064        # D-033
+      silver_storm_events: 232415       # D-061
+      silver_storm_events_excluded: 8755
+      silver_utility_reliability: 2901  # D-063
+      silver_oe417: 1743                # D-064
+    gold:
+      gold_collection_runs: 105216      # D-038
+      gold_event_thresholds: 3064       # one row per dim_county_customers row
+      gold_outage_events: 471622        # D-078
+      gold_event_storm_match: 471622    # D-071, one row per event
+      gold_county_reliability: 9176     # D-072, one row per county and year it reports
+      gold_state_reliability: 159       # D-073, 53 states and territories a year
+      gold_utility_reliability: 2901    # D-074, one row per silver row
+      gold_oe417_check: 1537            # D-075, D-078
