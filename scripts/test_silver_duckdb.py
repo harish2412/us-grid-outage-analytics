@@ -152,6 +152,10 @@ def load_source_bronze(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
             f"read_csv({sql_path(reference / 'oe417_event_types.csv')}, header = true, "
             "all_varchar = true, filename = true)"
         ),
+        "bronze_oe417_utility_states": (
+            f"read_csv({sql_path(reference / 'oe417_utility_states.csv')}, header = true, "
+            "all_varchar = true, filename = true)"
+        ),
     }
     for year in sources["oe417"]["years"]:
         path = oe417_dir / str(year) / f"{year}_Annual_Summary.parquet"

@@ -241,3 +241,17 @@ FROM read_files(
     header => true,
     schema => 'label STRING, category STRING, category_rank STRING'
 );
+
+-- Utilities that work in one state, for OE-417 areas that name a utility but no state (D-080).
+CREATE OR REPLACE TABLE workspace.outages.bronze_oe417_utility_states AS
+SELECT
+    utility,
+    state_abbr,
+    _metadata.file_name AS source_file,
+    current_timestamp() AS loaded_at
+FROM read_files(
+    '/Volumes/workspace/outages/raw/reference/oe417_utility_states.csv',
+    format => 'csv',
+    header => true,
+    schema => 'utility STRING, state_abbr STRING'
+);

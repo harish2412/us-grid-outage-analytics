@@ -342,8 +342,8 @@ LEFT JOIN size_bands AS b
 COMMENT ON TABLE workspace.outages.silver_utility_reliability IS
     'EIA-861 SAIDI and SAIFI per utility, state and year, from the standard each row reports, with customer size bands (D-063). Compare utilities only within a size band and a standard.';
 
--- DOE-417 incidents, one row per incident and state named in the area (D-064, D-065). An
--- incident that names no state keeps one row with a NULL state.
+-- DOE-417 incidents, one row per incident and state named in the area (D-064, D-065), or the
+-- state of the utility it names (D-080). An incident with neither keeps one row with a NULL state.
 CREATE OR REPLACE TABLE workspace.outages.silver_oe417
 CLUSTER BY (year, state_abbr)
 AS
@@ -422,11 +422,39 @@ state_keys AS (
     SELECT state_fips, state_abbr, REPLACE(REPLACE(LOWER(state), ' ', ''), '.', '') AS state_key
     FROM workspace.outages.bronze_state_regions
 ),
-incident_states AS (
+state_matches AS (
     SELECT a.incident_id, s.state_fips, s.state_abbr, INSTR(a.area_key, CONCAT('|', s.state_key, '|')) AS position
     FROM area_keys AS a
     INNER JOIN state_keys AS s
         ON INSTR(a.area_key, CONCAT('|', s.state_key, '|')) > 0
+),
+named_incidents AS (
+    SELECT DISTINCT incident_id
+    FROM state_matches
+),
+-- D-080: an area that names no state but names a utility that works in only one state, like
+-- LUMA Energy, takes that state from data/reference/oe417_utility_states.csv.
+utility_keys AS (
+    SELECT REPLACE(REPLACE(LOWER(u.utility), ' ', ''), '.', '') AS utility_key, s.state_fips, s.state_abbr
+    FROM workspace.outages.bronze_oe417_utility_states AS u
+    INNER JOIN workspace.outages.bronze_state_regions AS s
+        ON s.state_abbr = u.state_abbr
+),
+utility_matches AS (
+    SELECT a.incident_id, u.state_fips, u.state_abbr, INSTR(a.area_key, CONCAT('|', u.utility_key, '|')) AS position
+    FROM area_keys AS a
+    INNER JOIN utility_keys AS u
+        ON INSTR(a.area_key, CONCAT('|', u.utility_key, '|')) > 0
+    LEFT JOIN named_incidents AS n
+        ON n.incident_id = a.incident_id
+    WHERE n.incident_id IS NULL
+),
+incident_states AS (
+    SELECT incident_id, state_fips, state_abbr, position
+    FROM state_matches
+    UNION ALL
+    SELECT incident_id, state_fips, state_abbr, position
+    FROM utility_matches
 ),
 first_states AS (
     SELECT incident_id, MIN_BY(state_abbr, position) AS first_state_abbr, COUNT(*) AS state_count

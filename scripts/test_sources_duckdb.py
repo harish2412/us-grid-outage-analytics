@@ -179,6 +179,8 @@ OE417 = [
      "LUMA Energy", "- Weather or natural disaster", "0", "0"),
     (2023, "5", "06/01/2023", "0.5", "06/01/2023", "1/0/1900",
      "Arkansas: Mississippi:", "- Vandalism - Suspicious activity", "0", "0"),
+    (2023, "6", "07/01/2023", "0.5", "07/01/2023", "0.75",
+     "Austin Energy", "- Vandalism", "0", "0"),
     (2024, "6", "01/01/2024", "12:00 AM", "01/04/2024", "12:00 AM",
      "GarlandCounty, Arkansas", "Fuel supply emergency; Weather or natural disaster", "1,300", "Unknown"),
     (2024, "7", "01/01/2024", "01:55 PM", "01/01/2024", "02:05 PM",
@@ -210,12 +212,14 @@ EXPECTED_OE417 = {
                           DEN, True, True, 3, WEATHER, True, 100.0, 1234),
     ("2023-0003", "TX"): (None, None, None, None,
                           CHI, True, False, 1, "Failure at high voltage substation or switchyard", False, None, None),
-    ("2023-0004", None): ("2023-03-28 00:00", "2023-03-28 16:41", None, None,
-                          None, None, True, 0, WEATHER, True, 0.0, 0),
+    ("2023-0004", "PR"): ("2023-03-28 00:00", "2023-03-28 16:41", "2023-03-28 04:00", "2023-03-28 20:41",
+                          "America/Puerto_Rico", False, True, 1, WEATHER, True, 0.0, 0),
     ("2023-0005", "AR"): ("2023-06-01 12:00", None, "2023-06-01 17:00", None,
                           CHI, False, False, 2, "Vandalism", False, 0.0, 0),
     ("2023-0005", "MS"): ("2023-06-01 12:00", None, "2023-06-01 17:00", None,
                           CHI, False, False, 2, "Vandalism", False, 0.0, 0),
+    ("2023-0006", None): ("2023-07-01 12:00", "2023-07-01 18:00", None, None,
+                          None, None, True, 0, "Vandalism", False, 0.0, 0),
     ("2024-0006", "AR"): ("2024-01-01 00:00", "2024-01-04 00:00", "2024-01-01 06:00", "2024-01-04 06:00",
                           CHI, False, True, 1, WEATHER, True, 1300.0, None),
     ("2024-0007", "PR"): ("2024-01-01 13:55", "2024-01-01 14:05", "2024-01-01 17:55", "2024-01-01 18:05",
@@ -237,6 +241,7 @@ def load_reference_csvs(con: duckdb.DuckDBPyConnection) -> None:
     for table, name in [
         ("bronze_pr_municipio_regions", "pr_municipio_regions.csv"),
         ("bronze_oe417_event_types", "oe417_event_types.csv"),
+        ("bronze_oe417_utility_states", "oe417_utility_states.csv"),
     ]:
         con.execute(
             f"""
