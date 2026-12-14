@@ -4,8 +4,8 @@ Steps run in this order.
   convert  yearly CSVs and the EIA-861 and OE-417 workbooks to text-only Parquet (D-045, D-060)
   upload   00_setup.sql, then the Parquet, raw source, metadata and reference files to the volume
            (D-046, D-047, D-060)
-  sql      01_bronze, 02_silver, 03_gold_events and 04_silver_sources on the SQL warehouse, one
-           statement at a time (D-048)
+  sql      01_bronze, 02_silver, 03_gold_events, 04_silver_sources and 05_gold_storms_reliability
+           on the SQL warehouse, one statement at a time (D-048)
   compare  row counts and key numbers against the DuckDB results in docs/decisions.md
 
 Connection values come from .env (DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH and
@@ -41,6 +41,7 @@ PIPELINE_SQL = [
     SQL_DIR / "02_silver.sql",
     SQL_DIR / "03_gold_events.sql",
     SQL_DIR / "04_silver_sources.sql",
+    SQL_DIR / "05_gold_storms_reliability.sql",
 ]
 REFERENCE_FILES = [
     PROJECT_ROOT / "data" / "reference" / name
@@ -82,6 +83,12 @@ TABLE_ROWS = {
     "silver_storm_events_excluded": 8_755,
     "silver_utility_reliability": 2_901,  # D-063
     "silver_oe417": 1_743,  # D-064
+    "gold_event_storm_match": 471_674,  # D-071, one row per event
+    "gold_county_reliability": 9_176,  # D-072, one row per county and year it reports
+    "gold_state_reliability": 159,  # D-073, 53 states and territories a year
+    "gold_utility_reliability": 2_901,  # D-074, one row per silver row
+    "gold_oe417_check": 1_542,  # D-075
+    "gold_quality_results": 33,  # D-076, 11 checks a year
 }
 
 TOP_EVENTS = [
@@ -155,6 +162,143 @@ OE417_TIMES = [
     ("2024-0018", "GA", NY, "2024-01-08 14:00:00", "2024-01-08 14:01:00"),
     ("2024-0065", "NM", DEN, "2024-01-24 08:22:00", "2024-01-24 08:23:00"),
     ("2024-0272", "AZ", PHX, "2024-04-26 16:00:00", None),
+]
+
+# DuckDB results from scripts/test_gold_storms_reliability_duckdb.py --real (D-077).
+STORM_MATCH_YEARS = [
+    (2022, 158_565, 13_172, 725_534_412, 13_657_138_373, 35),
+    (2023, 153_123, 12_353, 596_326_308, 13_672_982_055, 0),
+    (2024, 159_986, 12_868, 1_115_060_151, 15_272_453_657, 0),
+]
+STORM_MATCH_TYPES = [
+    ("Avalanche", 17, 17),
+    ("Blizzard", 332, 761),
+    ("Coastal Flood", 256, 355),
+    ("Cold/Wind Chill", 517, 603),
+    ("Debris Flow", 66, 81),
+    ("Dust Storm", 33, 40),
+    ("Extreme Cold/Wind Chill", 676, 1_098),
+    ("Flash Flood", 2_017, 5_011),
+    ("Flood", 1_766, 2_706),
+    ("Hail", 1_542, 3_119),
+    ("Heavy Rain", 418, 684),
+    ("Heavy Snow", 2_313, 4_507),
+    ("High Wind", 3_111, 6_169),
+    ("Hurricane (Typhoon)", 85, 200),
+    ("Ice Storm", 429, 581),
+    ("Lake-Effect Snow", 112, 147),
+    ("Lakeshore Flood", 1, 1),
+    ("Lightning", 107, 124),
+    ("Storm Surge/Tide", 89, 105),
+    ("Strong Wind", 1_334, 1_917),
+    ("Thunderstorm Wind", 16_202, 47_590),
+    ("Tornado", 862, 1_729),
+    ("Tropical Depression", 37, 76),
+    ("Tropical Storm", 775, 1_692),
+    ("Volcanic Ashfall", 1, 5),
+    ("Winter Storm", 3_410, 5_813),
+    ("Winter Weather", 1_885, 2_476),
+    ("unmatched", 433_281, 0),
+]
+TOP_EVENT_MATCHES = [
+    ("48201-202407081415", "unmatched", None, None, 0),
+    ("72097-202209171230", "Thunderstorm Wind", 1058474, 1.0, 5),
+    ("12071-202209280630", "Hurricane (Typhoon)", 1058654, 1.0, 3),
+    ("72113-202209171915", "Thunderstorm Wind", 1058471, 1.0, 12),
+    ("72025-202209170345", "Flash Flood", 1141219, 2.0, 8),
+    ("72013-202209170945", "Thunderstorm Wind", 1058118, 0.13, 7),
+    ("12103-202410091145", "Hurricane (Typhoon)", 1221581, 22.0, 3),
+    ("45045-202409270315", "Tropical Storm", 1218261, 8.0, 6),
+    ("48201-202405162315", "Thunderstorm Wind", 1167861, 1.0, 20),
+    ("45083-202409270730", "Tropical Storm", 1218269, 8.0, 4),
+]
+COUNTY_YEARS = [
+    (2022, 3_057, 3_003, 116, 158_565, 1_087_340_422),
+    (2023, 3_058, 3_005, 134, 153_123, 894_244_267),
+    (2024, 3_061, 3_007, 113, 159_986, 1_703_808_093),
+]
+COUNTY_TOP = [
+    (2022, 1, "12015", 130551.3),
+    (2022, 2, "51620", 114867.6),
+    (2022, 3, "12071", 108653.7),
+    (2022, 4, "12027", 95380.8),
+    (2022, 5, "26001", 87241.1),
+    (2023, 1, "48015", 117504.8),
+    (2023, 2, "48315", 115955.3),
+    (2023, 3, "06051", 115436.9),
+    (2023, 4, "06015", 107263.4),
+    (2023, 5, "12079", 101006.6),
+    (2024, 1, "37199", 497902.4),
+    (2024, 2, "37121", 387703.4),
+    (2024, 3, "13003", 352556.8),
+    (2024, 4, "13161", 305016.7),
+    (2024, 5, "13001", 226341.4),
+]
+STATE_YEARS = [
+    (2022, 53, 3_057, 165_608_791, 1_088_003_523),
+    (2023, 53, 3_058, 165_623_886, 894_244_267),
+    (2024, 53, 3_061, 165_707_192, 1_703_964_928),
+]
+STATE_TOP = [
+    (2022, 1, "PR", 1_485_249, 290_951_142, 195893.8),
+    (2022, 2, "VI", 56_307, 2_392_709, 42494.0),
+    (2022, 3, "ME", 886_513, 17_536_833, 19781.8),
+    (2022, 4, "FL", 11_627_878, 221_890_324, 19082.6),
+    (2022, 5, "WV", 993_116, 16_741_771, 16857.8),
+    (2023, 1, "VI", 56_307, 2_246_598, 39899.1),
+    (2023, 2, "ME", 886_513, 31_410_637, 35431.7),
+    (2023, 3, "PR", 1_485_249, 46_514_341, 31317.5),
+    (2023, 4, "MI", 5_307_102, 121_511_901, 22896.1),
+    (2023, 5, "KY", 2_445_600, 32_802_888, 13413.0),
+    (2024, 1, "VI", 56_307, 6_665_766, 118382.5),
+    (2024, 2, "PR", 1_485_249, 117_299_144, 78976.1),
+    (2024, 3, "SC", 3_339_926, 139_922_928, 41894.0),
+    (2024, 4, "ME", 886_513, 30_771_150, 34710.3),
+    (2024, 5, "GA", 5_358_681, 126_683_963, 23640.9),
+]
+UTILITY_BANDS = [
+    (2022, "IEEE", "Under 10k", 83, 83, 78, 40304),
+    (2022, "IEEE", "10k to 100k", 473, 469, 458, 20413),
+    (2022, "IEEE", "100k to 1M", 125, 125, 124, 40228),
+    (2022, "IEEE", "1M and over", 36, 36, 36, 15497),
+    (2022, "Other", "Under 10k", 53, 53, 42, 13757),
+    (2022, "Other", "10k to 100k", 157, 153, 128, 12706),
+    (2022, "Other", "100k to 1M", 29, 29, 26, 10857),
+    (2022, "Other", "1M and over", 5, 5, 5, 19876),
+    (2023, "IEEE", "Under 10k", 88, 88, 83, 19219),
+    (2023, "IEEE", "10k to 100k", 483, 481, 462, 19161),
+    (2023, "IEEE", "100k to 1M", 128, 128, 128, 17698),
+    (2023, "IEEE", "1M and over", 36, 36, 36, 15497),
+    (2023, "Other", "Under 10k", 51, 51, 42, 219),
+    (2023, "Other", "10k to 100k", 147, 144, 122, 11843),
+    (2023, "Other", "100k to 1M", 28, 28, 25, 4624),
+    (2023, "Other", "1M and over", 5, 5, 5, 44372),
+    (2024, "IEEE", "Under 10k", 87, 87, 83, 5860),
+    (2024, "IEEE", "10k to 100k", 496, 493, 482, 407),
+    (2024, "IEEE", "100k to 1M", 128, 128, 128, 5416),
+    (2024, "IEEE", "1M and over", 37, 37, 37, 15497),
+    (2024, "Other", "Under 10k", 51, 51, 42, 13757),
+    (2024, "Other", "10k to 100k", 144, 141, 122, 13524),
+    (2024, "Other", "100k to 1M", 24, 24, 23, 40051),
+    (2024, "Other", "1M and over", 5, 5, 5, 44372),
+]
+OE417_CHECK_YEARS = [
+    (2022, 125, 77, 412, 92, 99, 48, 320, 47_537_247),
+    (2023, 104, 68, 461, 79, 85, 36, 382, 49_671_624),
+    (2024, 170, 108, 491, 128, 147, 62, 363, 66_533_285),
+]
+QUALITY_RESULTS = [
+    ("oe417_major_incidents", 77, 67, 114),
+    ("oe417_major_no_start", 0, 11, 0),
+    ("oe417_major_no_state", 0, 1, 0),
+    ("outage_events_matched_approximate", 35, 0, 0),
+    ("storm_events_marine_zone", 2_989, 2_994, 2_561),
+    ("storm_events_outside_eaglei_area", 47, 53, 80),
+    ("storm_events_zone_not_found", 5, 12, 14),
+    ("storm_rows_no_grid_damage", 262, 225, 296),
+    ("storm_rows_no_timing_signal", 14_641, 17_115, 13_237),
+    ("storm_rows_not_covered", 2_166, 2_166, 1_788),
+    ("storm_rows_type_not_listed", 0, 0, 0),
 ]
 
 CHECKS = [
@@ -431,6 +575,142 @@ CHECKS = [
         ORDER BY incident_id
         """,
         OE417_TIMES,
+    ),
+    (
+        "Storm matches per event year (D-068 to D-071)",
+        ["year", "events", "matched", "matched customer-hours", "storm id sum", "approximate"],
+        """
+        SELECT m.year, COUNT(*), COUNT_IF(m.storm_event_type <> 'unmatched'),
+               CAST(ROUND(SUM(CASE WHEN m.storm_event_type <> 'unmatched' THEN e.customer_hours_lost END)) AS BIGINT),
+               SUM(m.storm_event_id), COUNT_IF(m.match_approximate)
+        FROM {schema}.gold_event_storm_match AS m
+        INNER JOIN {schema}.gold_outage_events AS e
+            ON e.event_id = m.event_id
+        GROUP BY m.year
+        ORDER BY m.year
+        """,
+        STORM_MATCH_YEARS,
+    ),
+    (
+        "Storm matches per storm type (D-069, D-070)",
+        ["storm type", "events", "candidates"],
+        """
+        SELECT storm_event_type, COUNT(*), SUM(candidate_storms)
+        FROM {schema}.gold_event_storm_match
+        GROUP BY storm_event_type
+        ORDER BY storm_event_type
+        """,
+        STORM_MATCH_TYPES,
+    ),
+    (
+        "Storm match for the 10 largest events (D-071)",
+        ["event_id", "storm type", "storm id", "overlap hours", "candidates"],
+        """
+        SELECT e.event_id, m.storm_event_type, m.storm_event_id, m.overlap_hours, m.candidate_storms
+        FROM {schema}.gold_outage_events AS e
+        INNER JOIN {schema}.gold_event_storm_match AS m
+            ON m.event_id = e.event_id
+        ORDER BY e.customer_hours_lost DESC, e.event_id
+        LIMIT 10
+        """,
+        TOP_EVENT_MATCHES,
+    ),
+    (
+        "County reliability per year (D-072)",
+        ["year", "rows", "rankable", "no event", "events", "customer-hours"],
+        """
+        SELECT year, COUNT(*), COUNT_IF(ranking_eligible), COUNT_IF(events = 0), SUM(events),
+               CAST(ROUND(SUM(customer_hours_lost)) AS BIGINT)
+        FROM {schema}.gold_county_reliability
+        GROUP BY year
+        ORDER BY year
+        """,
+        COUNTY_YEARS,
+    ),
+    (
+        "Top 5 counties per year by customer-hours per 1,000 (D-072)",
+        ["year", "rank", "fips", "per 1,000"],
+        """
+        SELECT year, rank_in_year, fips_code, ROUND(customer_hours_per_1000, 1)
+        FROM {schema}.gold_county_reliability
+        WHERE rank_in_year <= 5
+        ORDER BY year, rank_in_year, fips_code
+        """,
+        COUNTY_TOP,
+    ),
+    (
+        "States per year (D-073)",
+        ["year", "states", "counties", "customers", "customer-hours"],
+        """
+        SELECT year, COUNT(*), SUM(counties_reporting), SUM(customers),
+               CAST(ROUND(SUM(customer_hours_lost)) AS BIGINT)
+        FROM {schema}.gold_state_reliability
+        GROUP BY year
+        ORDER BY year
+        """,
+        STATE_YEARS,
+    ),
+    (
+        "Top 5 states per year, Puerto Rico capped at the island total (D-073)",
+        ["year", "rank", "state", "customers", "customer-hours", "per 1,000"],
+        """
+        SELECT year, rank_in_year, state_abbr, customers, CAST(ROUND(customer_hours_lost) AS BIGINT),
+               ROUND(customer_hours_per_1000, 1)
+        FROM {schema}.gold_state_reliability
+        WHERE rank_in_year <= 5
+        ORDER BY year, rank_in_year, state_abbr
+        """,
+        STATE_TOP,
+    ),
+    (
+        "Utility ranks per year, standard and band (D-074)",
+        ["year", "standard", "band", "rows", "ranked with MED", "ranked without MED", "rank 1 utility"],
+        """
+        SELECT year, reporting_standard, size_band, COUNT(*), COUNT(saidi_with_med_rank),
+               COUNT(saidi_without_med_rank),
+               MIN(CASE WHEN saidi_with_med_rank = 1 THEN utility_number END)
+        FROM {schema}.gold_utility_reliability
+        WHERE size_band IS NOT NULL
+        GROUP BY year, reporting_standard, size_band, size_band_rank
+        ORDER BY year, reporting_standard, size_band_rank
+        """,
+        UTILITY_BANDS,
+    ),
+    (
+        "OE-417 majors against large EAGLE-I days (D-075)",
+        [
+            "year",
+            "OE-417 days",
+            "confirmed",
+            "EAGLE-I large days",
+            "reported",
+            "both",
+            "OE-417 only",
+            "EAGLE-I only",
+            "EAGLE-I customers",
+        ],
+        """
+        SELECT year, COUNT_IF(is_oe417_major), COUNT_IF(confirmed_by_eaglei),
+               COUNT_IF(is_eaglei_large), COUNT_IF(reported_in_oe417), COUNT_IF(agreement = 'both'),
+               COUNT_IF(agreement = 'oe417_only'), COUNT_IF(agreement = 'eaglei_only'),
+               SUM(eaglei_customers)
+        FROM {schema}.gold_oe417_check
+        GROUP BY year
+        ORDER BY year
+        """,
+        OE417_CHECK_YEARS,
+    ),
+    (
+        "Quality results (D-076)",
+        ["check", "2022", "2023", "2024"],
+        """
+        SELECT check_name, SUM(CASE WHEN year = 2022 THEN value END),
+               SUM(CASE WHEN year = 2023 THEN value END), SUM(CASE WHEN year = 2024 THEN value END)
+        FROM {schema}.gold_quality_results
+        GROUP BY check_name
+        ORDER BY check_name
+        """,
+        QUALITY_RESULTS,
     ),
 ]
 
