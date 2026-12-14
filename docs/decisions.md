@@ -353,6 +353,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 - **What:** `sql/databricks/01_bronze.sql` creates schema `workspace.outages` and volume `workspace.outages.raw` if missing. It then builds `bronze_eaglei_2022`, `bronze_eaglei_2023`, `bronze_eaglei_2024`, `bronze_mcc` and `bronze_state_regions` with `read_files`. Each call names its columns as STRING, so nothing is inferred. `source_file` is the file name from `_metadata.file_name`, and `loaded_at` is the load time. Each table is rebuilt with `CREATE OR REPLACE`. The volume keeps the local folder layout (`eaglei/<year>/`, `eaglei/metadata/`, `reference/`).
 - **Why:** An explicit schema keeps every value as the original text and applies names by position after the header line. That makes the MCC BOM harmless (D-019) and stops type inference from dropping FIPS leading zeros. The file name is stable across machines, unlike a full path. Rebuilding is safe because the raw files never change (D-006).
 - **Rows affected:** none modified. Bronze holds every raw row, including the MCC `Grand Total` row and the short MCC FIPS codes.
+- **Later changes:** D-045 switched the yearly files to Parquet copies, and D-047 moved the schema and volume into `00_setup.sql`.
 
 ## D-037: One silver SQL file for Databricks and DuckDB, thresholds from config
 
@@ -427,3 +428,77 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
 - **Why:** Wilkinson MS (28157) has a 962.5-hour event from 2023-03-31 where the reading sits at 147 most of each day and 148 in the evening. A frozen feed like that inflates duration and customer-hours. I tested two removal rules at 0.20%. Treating exact repeats after the first 24 hours as missing cut customer-hours by 0.16%. It also cut 9 outages that peaked at 10,000 or more by over 1%, including Maui on 2023-08-08 by 31.7% and Fort Bend TX in the May 2024 derecho by 14.3%. A looser rule that treated values within 1% or 2 customers as repeats cut 0.60% and hit 21 large outages, including Lee FL in Ian, which fell from 560 to 341 hours. Feeds also hold one value in real storms while nothing gets restored, so removal would cut real outages along with stale ones. I chose to flag them.
 - **Limits:** The measure catches exact repeats only. Wilkinson is flagged with a 39.25-hour stretch, which understates how long it was stuck. A feed that moves by a customer or two every few hours stays below the flag.
 - **Rows affected:** none removed. 246 events are above 24 hours (72 / 80 / 94) in 178 counties, with 96,215,967 customer-hours or 2.6% of the event total. 33 are above 72 hours and 9 above 168 hours. The longest is Morris NJ from 2024-08-20, with one value held for 530.3 hours. McKean, Potter and Bradford PA and Wood and Hancock WV all froze within a few hours on 2024-05-08 and held for about 196 hours, which points to one upstream feed. 11 flagged events peaked at 10,000 or more, most of them in known storms such as the Maui fire, Elliott in Belknap NH and the May 2024 Houston derecho.
+
+---
+
+## Databricks run (Prompt 8)
+
+`scripts/run_databricks.py` converts, uploads, runs the SQL files on my Databricks Free Edition SQL warehouse (Serverless Starter Warehouse, 2X-Small) and compares the result with the DuckDB numbers above.
+
+## D-045: Upload Parquet copies of the yearly files, every column kept as text
+
+- **What:** Before the upload, DuckDB converts each yearly CSV to Parquet, one year at a time, into `data/raw/eaglei_parquet/<year>/eaglei_outages_<year>.parquet`. Every column is read and written as text and keeps its original name, including `sum` in 2023. Compression is zstd. Each file is written as `.part` and renamed when complete, like the downloads (D-007). `01_bronze.sql` reads these files with `format => 'parquet'` and the same explicit all-STRING schemas. `MCC.csv` and `state_regions.csv` stay CSV.
+- **Why:** The three CSVs are 3,832.2 MB (1,187.6 / 1,199.8 / 1,444.8 MB) and the Parquet copies are 194.4 MB (69.8 / 70.6 / 54.0 MB), about 20 times smaller. That makes the upload faster, and Databricks reads Parquet column by column instead of parsing text. Keeping every column as text means the copy cannot change a value, so bronze still holds the raw values (D-036). Bronze `source_file` now names the Parquet file, for example `eaglei_outages_2022.parquet`, which maps one to one to the source CSV.
+- **Rows affected:** none changed. The copies hold 25,796,465 / 26,101,051 / 27,701,334 rows, the same as D-011. An `EXCEPT ALL` check in both directions found 0 rows that differ between each CSV and its copy. Conversion takes 3 to 4 seconds a year.
+
+## D-046: Volume layout and upload rule
+
+- **What:** The runner uploads to `/Volumes/workspace/outages/raw/` with the Databricks SDK, in the same folders as on my machine. The Parquet copies go to `eaglei_parquet/<year>/`, `MCC.csv`, `coverage_history.csv` and `DQI.csv` go to `eaglei/metadata/`, and `state_regions.csv` goes to `reference/`. The two R scripts stay local. A file is skipped when the volume already holds a file of the same size.
+- **Why:** The same layout keeps every path predictable (D-036). The R scripts are not part of the pipeline (D-009). The Files API does not return a checksum, so size is the cheap check. The EAGLE-I files are pinned and never change (D-006). Only `state_regions.csv` can change, and an edit that keeps the exact byte size is unlikely.
+- **Rows affected:** none. 7 files and 194.4 MB uploaded in about 65 seconds. A rerun skipped all 7.
+
+## D-047: Schema and volume in 00_setup.sql
+
+- **What:** `CREATE SCHEMA` and `CREATE VOLUME` moved from `01_bronze.sql` to a new file, `sql/databricks/00_setup.sql`. The runner runs it right before the upload.
+- **Why:** The files need the volume before they can be uploaded, and bronze needs the files. A separate setup file keeps every object in SQL and makes the order plain to see.
+- **Rows affected:** n/a.
+
+## D-048: One SQL session in UTC, a statement timeout and a schema guard
+
+- **What:** The runner sends SQL through `databricks-sql-connector` on one session for the whole run. It renders each file with `render_sql` and runs it statement by statement with `split_statements` from `scripts/sql_params.py`. The session starts with `SET TIME ZONE 'UTC'` and `SET STATEMENT_TIMEOUT = 1800` (from config). Before each statement, the runner reads every object name after `TABLE`, `VOLUME`, `SCHEMA` or `COLUMN` and refuses the statement if the name is outside `workspace.outages`. Connection values come from `.env`, and `.env` wins over variables already set in the shell.
+- **Why:** The SDK statement API runs every call in a fresh session, so `SET TIME ZONE` would not reach the next statement. `YEAR()`, the 15-minute floor and `event_id` all depend on the session time zone (D-017). The timeout stops a runaway statement before it eats the Free Edition compute quota. The guard enforces the rule that the pipeline only touches its own schema. The `.env` override fixed a real failure. Git Bash rewrites inherited variables that start with a slash, so the HTTP path reached Python as `C:/Program Files/Git/sql/1.0/warehouses/...` and the warehouse answered with HTTP 404. A fresh session on my warehouse already uses `Etc/UTC`, so on this workspace the UTC setting is a safeguard. It matters on any workspace set to another zone.
+- **Rows affected:** n/a.
+
+## D-049: Databricks results match DuckDB exactly
+
+- **What:** The first full run on Databricks needed no SQL changes. All 20 statements in `01_bronze.sql`, `02_silver.sql` and `03_gold_events.sql` ran as written. That includes the parts I expected to need fixes. These were `COMMENT ON COLUMN`, `PARTITIONED BY` on a create-as-select, `read_files` on Parquet with an explicit schema, `SEQUENCE` and `EXPLODE` on timestamps, `QUALIFY`, named windows, `ANY_VALUE` and the `TRANSLATE` event ID. The warehouse runs with ANSI mode on, where a bad cast or a division by zero fails instead of returning NULL. No statement failed, and the smallest denominator is 5, so no per-1,000 value divides by zero.
+- **Run time:** bronze 38 seconds, silver 87 seconds (65 of them for the stage table) and gold 15 seconds, about 2.3 minutes in all. DuckDB on my laptop takes about 127 seconds for silver and 9 seconds for gold.
+- **Comparison:** `scripts/run_databricks.py --steps compare` checks every number below against DuckDB, and every check matches exactly.
+
+  | Check | Values (2022 / 2023 / 2024 where split) | Source |
+  |---|---|---|
+  | Bronze rows | 25,796,465 / 26,101,051 / 27,701,334, MCC 3,234, state regions 53 | D-011, D-019, D-034 |
+  | Silver rows | 79,598,850 | D-017 |
+  | Dropout readings | 24,641 / 21,584 / 23,417 | D-026 |
+  | Spike readings | 0 / 1 / 2 | D-027 |
+  | Implausible readings (counties) | 118 (3) / 50 (3) / 1,214 (12) | D-028 |
+  | Overcount readings (counties) | 1,702 (21) / 314 (18) / 6,949 (61) | D-024 |
+  | Denominator branches | 3,051 on the 2024 value, 8 on MCC evidence, 2 on the MCC fallback, 2 with none, and the island row | D-021, D-033 |
+  | Harris TX and Puerto Rico denominators | 1,827,686 and 1,485,249 | D-021, D-029 |
+  | Slots (feed gap slots) | 35,040 (3) / 35,040 (16) / 35,136 (41) | D-038 |
+  | Thresholds | 3,063 counties, 2,381 at the floor, largest 7,600 | D-039 |
+  | Events at 0.20% | 156,469 / 151,148 / 157,879 | D-040 |
+  | Customer-hours | 1,084,674,859 / 891,485,147 / 1,701,246,376 | D-041 |
+  | Removed by the cap | 863,490 / 54,395 / 4,408,807 | D-041 |
+  | Events spanning a feed gap, a dropout, implausible readings | 47 / 759 / 253, 5,875 / 5,077 / 5,221, 2 / 1 / 8 | D-040 |
+  | Events not rankable, flat over 24 hours | 3,364 / 3,366 / 3,547, 72 / 80 / 94 | D-042, D-044 |
+  | Median and 95th percentile duration (hours) | 1.5 and 10.5 / 11.25 / 11.75 | D-041 |
+
+- **10 largest events by customer-hours lost:** These come from DuckDB and match Databricks row for row. This is the first time the list is recorded here.
+
+  | Event ID | County | Start (UTC) | Hours | Peak out | Customer-hours | Rankable |
+  |---|---|---|---|---|---|---|
+  | 48201-202407081415 | Harris, TX | 2024-07-08 14:15 | 255.25 | 1,660,703 | 137,447,054 | yes |
+  | 72097-202209171230 | Mayagüez, PR | 2022-09-17 12:30 | 786.0 | 219,197 | 69,990,356 | no |
+  | 12071-202209280645 | Lee, FL | 2022-09-28 06:45 | 559.75 | 456,573 | 66,586,434 | yes |
+  | 72113-202209171915 | Ponce, PR | 2022-09-17 19:15 | 755.25 | 210,593 | 60,311,708 | no |
+  | 72025-202209170345 | Caguas, PR | 2022-09-17 03:45 | 620.75 | 243,802 | 51,625,402 | no |
+  | 72013-202209170945 | Arecibo, PR | 2022-09-17 09:45 | 592.25 | 191,803 | 39,769,925 | no |
+  | 12103-202410091145 | Pinellas, FL | 2024-10-09 11:45 | 238.5 | 449,310 | 39,215,051 | yes |
+  | 45045-202409270315 | Greenville, SC | 2024-09-27 03:15 | 310.0 | 270,050 | 33,813,040 | yes |
+  | 48201-202405162315 | Harris, TX | 2024-05-16 23:15 | 179.0 | 502,077 | 29,732,815 | yes |
+  | 45083-202409270730 | Spartanburg, SC | 2024-09-27 07:30 | 297.0 | 183,816 | 25,640,818 | yes |
+
+  Four of the ten are Puerto Rico regions in Hurricane Fiona. They are LUMA regions, not municipios, so they stay out of county rankings (D-029).
+- **Layout on Databricks:** `silver_outages` has 159 partitions (3 years by 53 states and territories) in 159 files, 264 MB in all. `gold_outage_events` has 8 files and 15.3 MB. Silver `source_file` holds the three Parquet file names (D-045).
+- **Rows affected:** none changed. This entry records a check.
