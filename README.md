@@ -14,9 +14,51 @@
 
 ## Setup
 
+I use uv for the Python environment. Python 3.12 and every package version are pinned in `uv.lock`.
+
+```
+uv run python tasks.py setup
+```
+
+This checks that the environment matches the lock file and that `.env` exists. The pipeline target reads the Databricks connection from `.env`. To create it, copy `.env.example` to `.env` and fill in the three values. Git ignores the file.
+
 ## Running the Pipeline
 
+Every task runs through one runner, `tasks.py`. It is plain Python, so the same command works on Windows and Linux.
+
+```
+uv run python tasks.py <target> [<target> ...]
+```
+
+| Target | What it does |
+|---|---|
+| `setup` | Checks the locked environment and that `.env` exists |
+| `download` | Downloads EAGLE-I, NOAA Storm Events, the NWS zone files, EIA-861 and OE-417 into `data/raw/`. Files already there are skipped. |
+| `profile` | Refreshes the tables in `docs/data_profile.md` and `docs/data_profile_sources.md` |
+| `test` | Runs the synthetic tests for every SQL layer and a one-month silver sample. With `--real` it also rebuilds the DuckDB test database from all three years and checks it. |
+| `quality` | Runs the quality gates on the DuckDB test database |
+| `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB |
+| `export` | Writes the Power BI exports (not built yet) |
+| `dbt` | Builds and tests the dbt models (not built yet) |
+| `all` | Runs setup, download, test, pipeline, export and dbt in that order |
+| `clean` | Deletes git-ignored build outputs. With `--raw` it also deletes `data/raw/` and every download. With `--dry-run` it only lists them. |
+
+Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
+
+`clean` never deletes the downloads unless I pass `--raw`. It asks git about each path first and keeps anything git does not ignore. It never touches `logs/` or `.venv/`.
+
 ## Data Quality
+
+The pipeline builds one layer at a time. Bronze comes first, then silver, then gold. After each layer, `sql/databricks/90_quality_checks.sql` checks what was just built, and the run stops if any check fails. The checks cover these rules.
+
+- Row counts stay within 1% of the expected counts in `config/pipeline.yml`.
+- Key columns are never empty.
+- Keys are unique in every silver and gold table.
+- Values stay in valid ranges. For example, customer counts are never negative, readings sit on the 15-minute grid and events end after they start.
+- Every county, state and source row in a fact table exists in its lookup table.
+- Every reading that qualifies for an event sits in exactly one outage event, and each event's customer-hours equal the sum of its readings.
+
+Every result goes to `gold_quality_results` with the time of the run, so the table keeps a history of every run. The same table holds the counts behind the footnotes in my findings, like the NOAA events filed in marine zones. `uv run python tasks.py quality` runs the same checks on the local DuckDB copy. The cleaning decisions behind each rule are in `docs/decisions.md`.
 
 ## Key Findings
 
