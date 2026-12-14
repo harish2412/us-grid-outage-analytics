@@ -23,16 +23,9 @@ from pathlib import Path
 
 import duckdb
 from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
-from test_silver_duckdb import SCHEMA, connect, print_table
+from test_silver_duckdb import SCHEMA, SEQUENCE_SHIMS, connect, print_table
 
 GOLD_SQL = PROJECT_ROOT / "sql" / "databricks" / "03_gold_events.sql"
-DUCKDB_SHIMS = [
-    (
-        "CREATE OR REPLACE TEMP MACRO sequence(start_value, stop_value, step) "
-        "AS generate_series(start_value, stop_value, step)"
-    ),
-    "CREATE OR REPLACE TEMP MACRO explode(items) AS unnest(items)",
-]
 EVENT_FIELDS = [
     "start",
     "end",
@@ -51,7 +44,7 @@ def silver_database(cfg: dict) -> Path:
 
 
 def run_gold(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool = False) -> None:
-    for shim in DUCKDB_SHIMS:
+    for shim in SEQUENCE_SHIMS:
         con.execute(shim)
     for stmt in split_statements(render_sql(GOLD_SQL, cfg)):
         started = time.perf_counter()

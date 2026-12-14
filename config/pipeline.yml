@@ -93,6 +93,25 @@ eaglei:
       max_fall_share: 0.10          # first low reading below 10% of the pre-drop value (>90% fall)
       max_low_span_minutes: 60      # first low reading to last low reading
       min_recovery_share: 0.50      # readings below this share stay low, the next slot after the last low must reach it
+      # D-078: a drop from at least this many customers may stay low up to the longer span,
+      # when every low reading stays below max_fall_share of the pre-drop value.
+      long_min_pre_drop_customers: 10000
+      long_max_low_span_minutes: 480
+      # Rules scripts/sensitivity_dropout_window.py compares, as [max_low_span_minutes,
+      # long_max_low_span_minutes]. Equal values give one window for every drop. The first rule
+      # is D-026 and the base for every change. The configured rule must be in the list.
+      sensitivity_rules:
+        - [60, 60]
+        - [120, 120]
+        - [240, 240]
+        - [360, 360]
+        - [480, 480]
+        - [720, 720]
+        - [1440, 1440]
+        - [60, 360]
+        - [60, 480]
+        - [60, 720]
+        - [60, 1440]
     # D-027: one-reading spike.
     spike:
       min_jump_factor: 10           # at least 10x both neighbouring readings

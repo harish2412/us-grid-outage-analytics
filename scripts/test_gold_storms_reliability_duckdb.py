@@ -832,9 +832,10 @@ def report_order(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
     )
 
 
-# Three-year county averages from D-058, rounded to whole customer-hours per 1,000.
+# Three-year county averages from D-058, rounded to whole customer-hours per 1,000. Yancey was
+# 168,700 before D-078 flagged its stuck feed on 2024-09-30.
 D058_COUNTY_TOP = [
-    ("Yancey", "NC", 168700),
+    ("Yancey", "NC", 168600),
     ("Mitchell", "NC", 136431),
     ("Atkinson", "GA", 131822),
     ("Jeff Davis", "GA", 104832),

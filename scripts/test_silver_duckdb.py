@@ -8,7 +8,8 @@ Three runs, in order:
 
 DuckDB stands in for Databricks: the Bronze tables are built here the way 01_bronze.sql builds
 them (all columns as text, plus source_file and loaded_at), then the silver SQL runs unchanged
-except for CLUSTER BY and OPTIMIZE, which DuckDB does not support.
+except for CLUSTER BY and OPTIMIZE, which DuckDB does not support. Two DuckDB macros give
+generate_series and unnest their Databricks names, SEQUENCE and EXPLODE.
 
 Usage:
     uv run python scripts/test_silver_duckdb.py
@@ -22,6 +23,7 @@ import argparse
 import re
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import duckdb
@@ -43,6 +45,13 @@ YEAR_COLUMNS = {
     ],
 }
 FLAGS = ["is_dropout", "is_spike", "is_implausible", "is_overcount"]
+SEQUENCE_SHIMS = [
+    (
+        "CREATE OR REPLACE TEMP MACRO sequence(start_value, stop_value, step) "
+        "AS generate_series(start_value, stop_value, step)"
+    ),
+    "CREATE OR REPLACE TEMP MACRO explode(items) AS unnest(items)",
+]
 NOAA_COLUMNS = [
     "begin_yearmonth", "begin_day", "begin_time", "end_yearmonth", "end_day", "end_time",
     "episode_id", "event_id", "state", "state_fips", "year", "month_name", "event_type",
@@ -76,6 +85,8 @@ def connect(cfg: dict, database: Path | None) -> duckdb.DuckDBPyConnection:
 
 
 def run_silver(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool) -> None:
+    for shim in SEQUENCE_SHIMS:
+        con.execute(shim)
     for stmt in split_statements(render_sql(SILVER_SQL, cfg)):
         if stmt.startswith("OPTIMIZE "):
             continue
@@ -264,15 +275,6 @@ READINGS = [
     ("48201", "2024-07-10 01:45:00", 2350, "is_dropout"),
     ("48201", "2024-07-10 02:00:00", 1050184, None),
     ("48201", "2024-07-10 02:15:00", 1040000, None),
-    # Not dropouts: low span of 75 minutes.
-    ("48039", "2024-08-01 03:00:00", 50000, None),
-    ("48039", "2024-08-01 03:15:00", 100, None),
-    ("48039", "2024-08-01 03:30:00", 100, None),
-    ("48039", "2024-08-01 03:45:00", 100, None),
-    ("48039", "2024-08-01 04:00:00", 100, None),
-    ("48039", "2024-08-01 04:15:00", 100, None),
-    ("48039", "2024-08-01 04:30:00", 100, None),
-    ("48039", "2024-08-01 04:45:00", 45000, None),
     # Not a dropout: recovery is not in the slot right after the last low.
     ("48039", "2024-08-02 05:00:00", 50000, None),
     ("48039", "2024-08-02 05:15:00", 300, None),
@@ -328,6 +330,41 @@ READINGS = [
     ("25001", "2024-10-01 12:00:00", 100, None),
 ]
 
+def low_span_readings(cfg: dict) -> list[tuple]:
+    """Brazoria dropouts at the edges of the configured low spans (D-026, D-078).
+
+    Small drops may stay low for the short span. Large drops may stay low for the long span
+    when every low reading stays under the first fall. One low reading at 20% of the pre-drop
+    is fine inside the short span and stops a longer one.
+    """
+    interval = int(cfg["eaglei"]["interval_minutes"])
+    dropout = cfg["eaglei"]["cleaning"]["dropout"]
+    short_span = int(dropout["max_low_span_minutes"])
+    long_span = int(dropout["long_max_low_span_minutes"])
+    small = int(dropout["long_min_pre_drop_customers"]) // 2
+    large = int(dropout["long_min_pre_drop_customers"]) * 5
+    cases = [
+        ("2024-06-01", small, short_span, False, "is_dropout"),
+        ("2024-06-04", small, short_span + interval, False, None),
+        ("2024-06-07", large, long_span, False, "is_dropout"),
+        ("2024-06-10", large, long_span + interval, False, None),
+        ("2024-06-13", large, short_span, True, "is_dropout"),
+        ("2024-06-16", large, short_span + interval, True, None),
+    ]
+    readings = []
+    for day, pre_drop, span, one_high_low, flag in cases:
+        lows = [pre_drop // 50] * (span // interval + 1)
+        if one_high_low:
+            lows[-1] = pre_drop // 5
+        values = [pre_drop, *lows, pre_drop * 9 // 10]
+        start = datetime.fromisoformat(f"{day} 00:00:00")
+        for i, value in enumerate(values):
+            slot = start + timedelta(minutes=interval * i)
+            low = 0 < i <= len(lows)
+            readings.append(("48039", slot.strftime("%Y-%m-%d %H:%M:%S"), value, flag if low else None))
+    return readings
+
+
 EXPECTED_DIM = {
     "01001": (25000, "mcc_fallback"),
     "48201": (1827686, "mcc_evidence"),
@@ -345,13 +382,13 @@ EXPECTED_DIM = {
 }
 
 
-def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
+def load_synthetic_bronze(con: duckdb.DuckDBPyConnection, readings: list[tuple]) -> None:
     for year, columns in YEAR_COLUMNS.items():
         con.execute(
             f"CREATE OR REPLACE TABLE {SCHEMA}.bronze_eaglei_{year} "
             f"({', '.join(f'{c} VARCHAR' for c in columns)}, source_file VARCHAR, loaded_at TIMESTAMP)"
         )
-    for fips, ts, value, _ in READINGS:
+    for fips, ts, value, _ in readings:
         county, state, total = COUNTIES[fips]
         year = int(ts[:4])
         row = [fips, county, state, str(value), ts] + ([total] if year == 2024 else [])
@@ -380,9 +417,10 @@ def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
 
 def run_synthetic(cfg: dict) -> bool:
     print("== Synthetic tests ==")
+    readings = READINGS + low_span_readings(cfg)
     con = connect(cfg, None)
     load_reference_bronze(con, None)
-    load_synthetic_bronze(con)
+    load_synthetic_bronze(con, readings)
     run_silver(con, cfg, verbose=False)
 
     failures = []
@@ -396,7 +434,7 @@ def run_synthetic(cfg: dict) -> bool:
     actual = {(r[0], r[1]): r for r in rows}
 
     expected = {}
-    for fips, ts, value, flag in READINGS:
+    for fips, ts, value, flag in readings:
         if flag == "removed":
             continue
         slot = ts[:14] + f"{int(ts[14:16]) // 15 * 15:02d}:00"
@@ -441,11 +479,14 @@ def run_synthetic(cfg: dict) -> bool:
     if set(dim) != set(EXPECTED_DIM):
         failures.append(f"dim rows: {sorted(dim)}")
 
-    stage_left = con.execute(
-        "SELECT COUNT(*) FROM duckdb_tables() WHERE table_name = 'silver_outages_stage'"
-    ).fetchone()[0]
-    if stage_left:
-        failures.append("silver_outages_stage was not dropped")
+    stages_left = [
+        row[0]
+        for row in con.execute(
+            "SELECT table_name FROM duckdb_tables() WHERE table_name LIKE 'silver%stage'"
+        ).fetchall()
+    ]
+    if stages_left:
+        failures.append(f"stage tables not dropped: {stages_left}")
 
     if failures:
         print(f"  FAILED: {len(failures)} problems")

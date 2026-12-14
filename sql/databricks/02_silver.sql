@@ -9,10 +9,9 @@
 
 SET TIME ZONE 'UTC';
 
--- Stage: normalized readings plus the flags that do not depend on a denominator.
--- Dropouts (D-026) and the "10x both adjacent neighbours" half of the spike rule (D-027) are
--- computed once here. The denominator pre-pass (D-021 safeguard) and the final flags reuse them.
-CREATE OR REPLACE TABLE workspace.outages.silver_outages_stage AS
+-- Stage 1: normalized readings, one per county and slot, with the readings before and after
+-- them. Dropouts (D-026) and spikes (D-027) both work from these neighbours.
+CREATE OR REPLACE TABLE workspace.outages.silver_readings_stage AS
 WITH raw_readings AS (
     SELECT fips_code, county, state, customers_out, run_start_time,
            CAST(NULL AS STRING) AS total_customers, source_file
@@ -53,133 +52,130 @@ deduped AS (
         PARTITION BY fips_code, reading_time
         ORDER BY raw_time DESC, customers_out DESC, source_file DESC
     ) = 1
-),
--- Five following rows are enough: a low period of at most 60 minutes holds at most five
--- readings, so the recovery reading is at most the fifth row after the first low.
-neighbours AS (
+)
+SELECT
+    fips_code,
+    county,
+    state,
+    reading_time,
+    customers_out,
+    total_customers,
+    source_file,
+    LAG(customers_out) OVER w AS prev_value,
+    LAG(reading_time) OVER w AS prev_time,
+    LEAD(customers_out) OVER w AS next_value,
+    LEAD(reading_time) OVER w AS next_time
+FROM deduped
+WINDOW w AS (PARTITION BY fips_code ORDER BY reading_time);
+
+-- Stage 2: D-026 dropout readings. They get a table of their own so the three joins in stage 3
+-- see their real size. As a CTE the size is overestimated many times over, and DuckDB then
+-- builds those joins on the readings instead and runs out of memory.
+CREATE OR REPLACE TABLE workspace.outages.silver_dropouts_stage AS
+-- A first low reading falls more than 90% from a reading of 100+ in the slot before. A drop
+-- from a large reading may stay low for the longer span.
+WITH dropout_starts AS (
     SELECT
         fips_code,
-        county,
-        state,
-        reading_time,
-        customers_out,
-        total_customers,
-        source_file,
-        LAG(customers_out) OVER w AS prev_value,
-        LAG(reading_time) OVER w AS prev_time,
-        LEAD(customers_out, 1) OVER w AS next1_value,
-        LEAD(reading_time, 1) OVER w AS next1_time,
-        LEAD(customers_out, 2) OVER w AS next2_value,
-        LEAD(reading_time, 2) OVER w AS next2_time,
-        LEAD(customers_out, 3) OVER w AS next3_value,
-        LEAD(reading_time, 3) OVER w AS next3_time,
-        LEAD(customers_out, 4) OVER w AS next4_value,
-        LEAD(reading_time, 4) OVER w AS next4_time,
-        LEAD(customers_out, 5) OVER w AS next5_value,
-        LEAD(reading_time, 5) OVER w AS next5_time
-    FROM deduped
-    WINDOW w AS (PARTITION BY fips_code ORDER BY reading_time)
-),
--- D-026: a first low reading falls more than 90% from a reading of 100+ in the slot before.
-dropout_starts AS (
-    SELECT *, prev_value AS pre_drop
-    FROM neighbours
+        reading_time AS start_time,
+        prev_value AS pre_drop,
+        CASE
+            WHEN prev_value >= ${dropout_long_min_pre_drop} THEN ${dropout_long_max_low_span_minutes}
+            ELSE ${dropout_max_low_span_minutes}
+        END AS max_span_minutes
+    FROM workspace.outages.silver_readings_stage
     WHERE prev_time = reading_time - INTERVAL '${interval_minutes}' MINUTE
       AND prev_value >= ${dropout_min_pre_drop}
       AND customers_out < ${dropout_max_fall_share} * prev_value
 ),
--- The low period runs until the first row back at 50% of the pre-drop value. Missing slots
--- are allowed inside it. recovery_pos is the row position of that first high reading.
-dropout_recovery AS (
-    SELECT
-        *,
-        CASE
-            WHEN next1_time IS NULL OR next1_value >= ${dropout_min_recovery_share} * pre_drop THEN 1
-            WHEN next2_time IS NULL OR next2_value >= ${dropout_min_recovery_share} * pre_drop THEN 2
-            WHEN next3_time IS NULL OR next3_value >= ${dropout_min_recovery_share} * pre_drop THEN 3
-            WHEN next4_time IS NULL OR next4_value >= ${dropout_min_recovery_share} * pre_drop THEN 4
-            WHEN next5_time IS NULL OR next5_value >= ${dropout_min_recovery_share} * pre_drop THEN 5
-        END AS recovery_pos
-    FROM dropout_starts
-),
-dropout_runs AS (
+-- Every slot from the first low to one slot past the longest low span allowed, so the
+-- recovery reading of a valid dropout always falls in one of them.
+dropout_slots AS (
     SELECT
         fips_code,
-        reading_time AS start_time,
-        recovery_pos,
-        next1_time,
-        next2_time,
-        next3_time,
-        next4_time,
-        CASE recovery_pos
-            WHEN 1 THEN reading_time
-            WHEN 2 THEN next1_time
-            WHEN 3 THEN next2_time
-            WHEN 4 THEN next3_time
-            WHEN 5 THEN next4_time
-        END AS last_low_time,
-        CASE recovery_pos
-            WHEN 1 THEN next1_time
-            WHEN 2 THEN next2_time
-            WHEN 3 THEN next3_time
-            WHEN 4 THEN next4_time
-            WHEN 5 THEN next5_time
-        END AS recovery_time
-    FROM dropout_recovery
+        start_time,
+        pre_drop,
+        EXPLODE(SEQUENCE(
+            start_time,
+            start_time + INTERVAL '1' MINUTE * (max_span_minutes + ${interval_minutes}),
+            INTERVAL '${interval_minutes}' MINUTE
+        )) AS slot_time
+    FROM dropout_starts
 ),
--- Low span at most 60 minutes, and the recovery must come in the slot right after the last low.
+-- The county's readings in those slots. Missing slots are allowed inside the low period.
+dropout_window AS (
+    SELECT w.fips_code, w.start_time, w.pre_drop, r.reading_time, r.customers_out
+    FROM dropout_slots AS w
+    INNER JOIN workspace.outages.silver_readings_stage AS r
+        ON r.fips_code = w.fips_code AND r.reading_time = w.slot_time
+),
+-- The low period runs until the first reading back at 50% of the pre-drop value.
+dropout_recovery AS (
+    SELECT fips_code, start_time, MIN(reading_time) AS recovery_time
+    FROM dropout_window
+    WHERE reading_time > start_time
+      AND customers_out >= ${dropout_min_recovery_share} * pre_drop
+    GROUP BY fips_code, start_time
+),
+dropout_lows AS (
+    SELECT w.fips_code, w.start_time, w.pre_drop, w.reading_time, w.customers_out, r.recovery_time
+    FROM dropout_window AS w
+    INNER JOIN dropout_recovery AS r
+        ON r.fips_code = w.fips_code AND r.start_time = w.start_time
+    WHERE w.reading_time < r.recovery_time
+),
+-- The recovery must come in the slot right after the last low. A low period longer than the
+-- D-026 span only counts when every low reading stays below the first fall (D-078). A feed
+-- that stops reporting leaves a small steady remainder, while real restorations move around.
 valid_dropouts AS (
-    SELECT *
-    FROM dropout_runs
-    WHERE recovery_time IS NOT NULL
-      AND last_low_time <= start_time + INTERVAL '${dropout_max_low_span_minutes}' MINUTE
-      AND recovery_time = last_low_time + INTERVAL '${interval_minutes}' MINUTE
-),
-dropout_low_readings AS (
-    SELECT fips_code, start_time AS reading_time FROM valid_dropouts
-    UNION ALL
-    SELECT fips_code, next1_time FROM valid_dropouts WHERE recovery_pos > 1
-    UNION ALL
-    SELECT fips_code, next2_time FROM valid_dropouts WHERE recovery_pos > 2
-    UNION ALL
-    SELECT fips_code, next3_time FROM valid_dropouts WHERE recovery_pos > 3
-    UNION ALL
-    SELECT fips_code, next4_time FROM valid_dropouts WHERE recovery_pos > 4
-),
-dropout_readings AS (
-    SELECT DISTINCT fips_code, reading_time
-    FROM dropout_low_readings
+    SELECT fips_code, start_time
+    FROM dropout_lows
+    GROUP BY fips_code, start_time, pre_drop, recovery_time
+    HAVING MAX(reading_time) = recovery_time - INTERVAL '${interval_minutes}' MINUTE
+       AND (
+           MAX(reading_time) <= start_time + INTERVAL '${dropout_max_low_span_minutes}' MINUTE
+           OR MAX(customers_out) < ${dropout_max_fall_share} * pre_drop
+       )
 )
+SELECT DISTINCT l.fips_code, l.reading_time
+FROM dropout_lows AS l
+INNER JOIN valid_dropouts AS v
+    ON v.fips_code = l.fips_code AND v.start_time = l.start_time;
+
+-- Stage 3: readings plus the flags that do not depend on a denominator, the dropout flag and
+-- the "10x both adjacent neighbours" half of the spike rule (D-027). The denominator pre-pass
+-- (D-021 safeguard) and the final flags reuse them.
 -- D-027: neighbours are the readings in the adjacent slots only. A missing slot or a dropout
 -- reading there means no neighbour on that side, so the reading cannot be a spike. The first
 -- and last reading of a county have no neighbour at all, and COALESCE makes that FALSE too.
+CREATE OR REPLACE TABLE workspace.outages.silver_outages_stage AS
 SELECT
-    n.fips_code,
-    n.county,
-    n.state,
-    n.reading_time,
-    n.customers_out,
-    n.total_customers,
-    YEAR(n.reading_time) AS year,
-    n.source_file,
+    r.fips_code,
+    r.county,
+    r.state,
+    r.reading_time,
+    r.customers_out,
+    r.total_customers,
+    YEAR(r.reading_time) AS year,
+    r.source_file,
     d.fips_code IS NOT NULL AS is_dropout,
     COALESCE(
         d.fips_code IS NULL
-        AND n.prev_time = n.reading_time - INTERVAL '${interval_minutes}' MINUTE
-        AND n.next1_time = n.reading_time + INTERVAL '${interval_minutes}' MINUTE
+        AND r.prev_time = r.reading_time - INTERVAL '${interval_minutes}' MINUTE
+        AND r.next_time = r.reading_time + INTERVAL '${interval_minutes}' MINUTE
         AND dp.fips_code IS NULL
         AND dn.fips_code IS NULL
-        AND n.customers_out >= ${spike_min_jump_factor} * n.prev_value
-        AND n.customers_out >= ${spike_min_jump_factor} * n.next1_value,
+        AND r.customers_out >= ${spike_min_jump_factor} * r.prev_value
+        AND r.customers_out >= ${spike_min_jump_factor} * r.next_value,
         FALSE
     ) AS is_jump
-FROM neighbours AS n
-LEFT JOIN dropout_readings AS d
-    ON d.fips_code = n.fips_code AND d.reading_time = n.reading_time
-LEFT JOIN dropout_readings AS dp
-    ON dp.fips_code = n.fips_code AND dp.reading_time = n.prev_time
-LEFT JOIN dropout_readings AS dn
-    ON dn.fips_code = n.fips_code AND dn.reading_time = n.next1_time;
+FROM workspace.outages.silver_readings_stage AS r
+LEFT JOIN workspace.outages.silver_dropouts_stage AS d
+    ON d.fips_code = r.fips_code AND d.reading_time = r.reading_time
+LEFT JOIN workspace.outages.silver_dropouts_stage AS dp
+    ON dp.fips_code = r.fips_code AND dp.reading_time = r.prev_time
+LEFT JOIN workspace.outages.silver_dropouts_stage AS dn
+    ON dn.fips_code = r.fips_code AND dn.reading_time = r.next_time;
 
 -- D-021, D-022, D-029: one denominator per county for all years, plus the Puerto Rico island
 -- total under FIPS 72000 (D-033). D-058 adds EIA-861 as a referee between the two sources.
@@ -401,5 +397,9 @@ COMMENT ON COLUMN workspace.outages.silver_outages.reading_time IS
 
 -- A write this small can skip clustering, so cluster the files now.
 OPTIMIZE workspace.outages.silver_outages;
+
+DROP TABLE IF EXISTS workspace.outages.silver_readings_stage;
+
+DROP TABLE IF EXISTS workspace.outages.silver_dropouts_stage;
 
 DROP TABLE IF EXISTS workspace.outages.silver_outages_stage;
