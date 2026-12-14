@@ -869,3 +869,233 @@ The counts below come from `scripts/test_silver_duckdb.py --all-years`, `scripts
 
   Silver readings, flags, slots, the Harris and Puerto Rico denominators and the top 10 events are the same as in D-049, apart from Lee FL. Lee moved to MCC (668,566 to 628,635), so its threshold fell from 1,338 to 1,258. Its Ian event now starts 15 minutes earlier as `12071-202209280630`, with 560.0 hours and 66,587,415 customer-hours.
 - **Rows affected:** 40 reliability rows get their customer count back on Databricks. Nothing else changed.
+
+---
+
+## Gold storm matches and reliability (Prompt 9c)
+
+The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --real`, which builds the new gold tables in DuckDB and prints every check. D-067 also uses `scripts/sensitivity_event_threshold.py`. D-077 records the Databricks run. Times are UTC.
+
+## D-067: The sensitivity script puts gold back at the configured share
+
+- **What:** `scripts/sensitivity_event_threshold.py` now rebuilds the gold event tables at the share in config before it closes the test database.
+- **Why:** The sweep used to leave `gold_outage_events` at the last share it tried, which is 1.00%. Any script that read the test database next saw the wrong events, unless I remembered to run `scripts/test_gold_events_duckdb.py --real` first. Now the order of the scripts does not matter.
+- **Rows affected:** none in the pipeline. The sweep prints the same results as before, with 0.20% recommended and 1.32x as the weakest margin (D-039). Afterwards the test database holds 158,565 / 153,123 / 159,986 events again.
+
+## D-068: A storm matches from its begin time to one hour after its end (**Decided**)
+
+- **What:** A NOAA storm matches an outage event when both are in the same county and the storm window overlaps the event. The window runs from the storm's begin time to one hour after its end. Overlap means the window starts before the event ends and ends after the event starts. The join is on the 5-digit FIPS code. `lead_hours` (0) and `lag_hours` (1) sit in `sources.noaa_storms.match` in config.
+- **Why:** The brief started from a window of 12 hours before the storm begins to its end. I tested five windows with a placebo check. It moves every storm 7 days earlier and later and matches again. A storm a week away cannot cause an outage, so whatever still matches after the move is chance. The chance share is the placebo matches divided by the real matches. The table uses the matched types of D-069.
+
+  | Window | Events matched | Placebo | Chance share | Customer-hours matched | Placebo | Best storm begins after the outage ended |
+  |---|---|---|---|---|---|---|
+  | 12 h before begin to end | 7.87% | 3.33% | 0.42 | 62.49% | 29.56% | 27.76% |
+  | 12 h before begin to end + 1 h | 10.04% | 3.48% | 0.35 | 66.67% | 29.68% | 21.09% |
+  | 3 h before begin to end + 1 h | 8.70% | 2.35% | 0.27 | 66.28% | 28.12% | 7.27% |
+  | Begin to end + 1 h | 8.14% | 1.92% | 0.24 | 66.12% | 27.60% | 0% |
+  | Begin to end | 5.88% | 1.76% | 0.30 | 61.87% | 27.48% | 0% |
+
+  The 12-hour lead mostly adds chance. It has the highest chance share, and in 27.76% of its matches the best storm only begins after the outage is over, so it cannot be the cause. Without the lead the chance share falls to 0.24, and the matched customer-hours stay close to the best window. The one-hour lag earns its place. Without it, matches fall from 8.14% to 5.88% of events and the chance share rises to 0.30. A NOAA end time marks the end of the reported weather, and damage near the end of a storm shows up in the next collection runs. I chose begin to end plus one hour.
+- **Rows affected:** 38,393 of 471,674 events match (8.14%), and they hold 66.12% of the customer-hours. Most events are small and have no storm record, while most of the hours lost have one.
+
+  | Year | Events | Matched | Events % | Customer-hours % |
+  |---|---|---|---|---|
+  | 2022 | 158,565 | 13,172 | 8.31 | 66.73 |
+  | 2023 | 153,123 | 12,353 | 8.07 | 66.68 |
+  | 2024 | 159,986 | 12,868 | 8.04 | 65.45 |
+
+## D-069: Seventeen storm types stay out of matching (**Decided**)
+
+- **What:** Thirteen types are left out because they carry no timing signal. They are Drought, Heat, Excessive Heat, Wildfire, Dense Fog, Frost/Freeze, Rip Current, High Surf, Sleet, Freezing Fog, Dense Smoke, Tsunami and Sneakerwave. Four more are left out because they do not damage the grid. They are Astronomical Low Tide, Funnel Cloud, Seiche and Dust Devil. The other 27 types match. The three lists sit in config, and `scripts/sql_params.py` stops the run if a type appears twice. The test warns when a matched type falls below a lift of 1.25 (`min_lift`), when a left-out type rises above it and when a NOAA type is in no list.
+- **Why:** Lift is the number of events a type overlaps divided by the mean number it overlaps after the two 7-day moves of D-068. A type that overlaps as many outages a week away tells me nothing about when outages happen. Most of these records span days or weeks, so they overlap almost any outage in their county. Drought overlaps 38,878 events and still 38,300.5 after the move, a lift of 1.02. Heat is at 1.09, Excessive Heat at 1.17 and Dense Fog at 1.00. Matching every type would reach 17.55% of events instead of 8.14%, but with a chance share of 0.66. High Surf is the closest call at 1.249, just under the line, and it overlaps only 183 events. Every matched type clears the line. The lowest is Avalanche at 1.30, and the highest are Tornado at 16.92 and Thunderstorm Wind at 12.78. The four types without grid damage show high lifts only because they come with thunderstorms. A funnel cloud never reaches the ground, and the storm that brought it has its own record.
+- **Wildfire shutoffs:** These cannot be matched through NOAA storm records. Wildfire has a lift of 1.04 (2,550 events real, 2,446.5 after the move), because its records span weeks. A public safety power shutoff is also a utility's choice ahead of fire weather, not storm damage, and NOAA does not record it. For analysis question 3 the planned method is to check OE-417 public safety shutoff events instead. None of the 2022-2024 summaries labels an incident as a public safety shutoff or as fire, and the crosswalk in D-065 has no such label. So that step must first find out how utilities filed their shutoffs.
+- **Rows affected:** by NOAA file year, 14,641 / 17,115 / 13,237 covered storm rows have a type without a timing signal, and 262 / 225 / 296 have a type without grid damage (D-076). Every type in the covered rows is in one of the three lists.
+
+## D-070: The most severe storm type wins, then the larger overlap (**Decided**)
+
+- **What:** When several storms match one event, the storm whose type comes first in `severity_order` wins. A tie goes to the larger overlap and then to the lower NOAA event id, so a rerun picks the same storm. The order runs from large systems down to the local hazards they bring.
+
+  | Group | Types, in order |
+  |---|---|
+  | Tropical systems | Hurricane (Typhoon), Tropical Storm, Tropical Depression, Storm Surge/Tide |
+  | Ice and winter storms | Ice Storm, Blizzard, Winter Storm |
+  | Wind | Thunderstorm Wind, High Wind, Tornado |
+  | Snow, cold and lesser wind | Heavy Snow, Lake-Effect Snow, Extreme Cold/Wind Chill, Strong Wind, Dust Storm |
+  | Water | Flash Flood, Flood, Coastal Flood, Lakeshore Flood, Debris Flow, Heavy Rain |
+  | Local and minor | Lightning, Hail, Winter Weather, Cold/Wind Chill, Avalanche, Volcanic Ashfall |
+
+- **Why:** The brief asked for the largest overlap first. But long records with mild effects, like floods, often overlap more of an outage than the short wind report behind it. Under overlap first, Flash Flood would take 12.5% of the matched customer-hours instead of 3.4%, and Thunderstorm Wind would fall from 36.1% to 21.1%. A hurricane record stands for the whole event, while the tornado, flood and wind reports filed during it describe parts of it. So the system comes first. Ice Storm leads the winter group because ice loading brings down lines. Thunderstorm Wind comes before Tornado because wind reports cover the wider storm line, while a tornado track is narrow. Overlap still decides between storms of the same type.
+- **Rows affected:** severity first changes the type of 3,073 of the 38,393 matched events, and those events hold 30.0% of the matched customer-hours. The ten types with the most matched customer-hours follow.
+
+  | Type | Events, severity first | Customer-hours % | Events, overlap first | Customer-hours % |
+  |---|---|---|---|---|
+  | Thunderstorm Wind | 16,202 | 36.1 | 14,044 | 21.1 |
+  | Tropical Storm | 775 | 20.4 | 705 | 11.2 |
+  | Hurricane (Typhoon) | 85 | 12.2 | 76 | 10.9 |
+  | High Wind | 3,111 | 10.1 | 2,926 | 7.9 |
+  | Winter Storm | 3,410 | 5.9 | 3,364 | 5.8 |
+  | Ice Storm | 429 | 4.6 | 413 | 4.6 |
+  | Flash Flood | 2,017 | 3.4 | 2,686 | 12.5 |
+  | Heavy Snow | 2,313 | 2.1 | 2,434 | 2.7 |
+  | Strong Wind | 1,334 | 1.1 | 1,367 | 1.2 |
+  | Tornado | 862 | 1.0 | 1,224 | 3.6 |
+
+## D-071: One storm row per outage event, and the gaps in NOAA
+
+- **What:** `gold_event_storm_match` has one row for every gold event. Storms come from the covered rows of `silver_storm_events` (D-062), joined on `eaglei_fips`. In 2022 the San Juan region rows also join on `eaglei_fips_alt`, which is Carolina (72031). A storm that lists several municipios of one region counts once for that region. Each row keeps the storm type, severity rank, NOAA event and episode ids, the storm's begin and end, the overlap in hours and `candidate_storms`, which counts every storm that matched. `match_approximate` is true when the winning storm came from a flagged Puerto Rico row. An event with no storm gets the type `unmatched`, empty storm columns and 0 candidates.
+- **Why:** One row per event keeps the join to `gold_outage_events` one to one, so a sum by storm type never counts an outage twice. The candidate count shows how crowded the choice was. The Harris County event in the May 2024 derecho had 20 candidates.
+- **Top 10 events:**
+
+  | Event | County | Customer-hours | Storm type | Overlap (hours) | Candidates |
+  |---|---|---|---|---|---|
+  | 48201-202407081415 | Harris TX | 137,447,054 | unmatched | | 0 |
+  | 72097-202209171230 | Mayagüez PR | 69,990,356 | Thunderstorm Wind | 1.0 | 5 |
+  | 12071-202209280630 | Lee FL | 66,587,415 | Hurricane (Typhoon) | 1.0 | 3 |
+  | 72113-202209171915 | Ponce PR | 60,311,708 | Thunderstorm Wind | 1.0 | 12 |
+  | 72025-202209170345 | Caguas PR | 51,625,402 | Flash Flood | 2.0 | 8 |
+  | 72013-202209170945 | Arecibo PR | 39,769,925 | Thunderstorm Wind | 0.13 | 7 |
+  | 12103-202410091145 | Pinellas FL | 39,215,051 | Hurricane (Typhoon) | 22.0 | 3 |
+  | 45045-202409270315 | Greenville SC | 33,813,040 | Tropical Storm | 8.0 | 6 |
+  | 48201-202405162315 | Harris TX | 29,732,815 | Thunderstorm Wind | 1.0 | 20 |
+  | 45083-202409270730 | Spartanburg SC | 25,640,818 | Tropical Storm | 8.0 | 4 |
+
+- **Gaps:** The largest event, Beryl in Harris County, is unmatched. No storm of a matched type overlaps it, so it has no candidate at all. The Houston forecast office filed no events for July 2024 in the NOAA file I use (D-052). Fiona's Puerto Rico events match Thunderstorm Wind and Flash Flood, because the 2022 file has no Hurricane record for Puerto Rico. Arecibo matches on only 0.13 hours of overlap. I keep NOAA as it is, so every table can be rebuilt from the source files. The findings will footnote these events instead.
+- **Rows affected:** 471,674 rows. 35 matches in 2022 are approximate. All of them go to a 2022 San Juan region storm that may have hit Carolina instead.
+
+## D-072: County hours per 1,000 customers come from the events (**Decided**)
+
+- **What:** `gold_county_reliability` has one row per county and year with any reading in `silver_outages`. It adds up the gold events that start in that year. `customer_hours_lost` is their capped customer-hours (D-041). `customer_hours_per_1000` is that times 1,000 divided by the county denominator, rounded to 3 decimals. A county with readings but no event gets 0. `ranking_eligible` follows D-042, so a county needs a denominator of at least 1,000 and cannot be a Puerto Rico region. `rank_in_year` uses RANK over the eligible counties of each year. Rank 1 lost the most hours per 1,000 customers, and ties share a rank.
+- **Why:** I chose the events basis over adding up every valid reading. Events already skip feed gaps, dropouts and readings under the county threshold, so a county's hours mean the same as in the event tables. The county table then adds up exactly to the events, and the state table adds up the counties. The cost is that outages under the county threshold add nothing, which D-041 already accepts inside events. RANK gives tied counties the same rank instead of ordering them by an arbitrary key.
+- **Rows affected:**
+
+  | Year | County rows | Rankable | No event | No denominator | Events | Customer-hours |
+  |---|---|---|---|---|---|---|
+  | 2022 | 3,057 | 3,003 | 116 | 1 | 158,565 | 1,087,340,422 |
+  | 2023 | 3,058 | 3,005 | 134 | 1 | 153,123 | 894,244,267 |
+  | 2024 | 3,061 | 3,007 | 113 | 2 | 159,986 | 1,703,808,093 |
+
+  Events and customer-hours equal the gold event totals exactly. The three-year averages of the top five counties match D-058, from Yancey NC at 168,700 down to St. John VI at 98,059. The top five per year follow.
+
+  | Year | Rank | County | Customers | Events | Customer-hours | Per 1,000 | Denominator |
+  |---|---|---|---|---|---|---|---|
+  | 2022 | 1 | Charlotte FL | 129,889 | 128 | 16,957,182 | 130,551.3 | mcc_referee |
+  | 2022 | 2 | Franklin VA (51620) | 5,533 | 92 | 635,563 | 114,867.6 | eaglei_evidence |
+  | 2022 | 3 | Lee FL | 628,635 | 134 | 68,303,540 | 108,653.7 | mcc_referee |
+  | 2022 | 4 | DeSoto FL | 21,129 | 73 | 2,015,301 | 95,380.8 | mcc_referee |
+  | 2022 | 5 | Alcona MI | 6,071 | 51 | 529,641 | 87,241.1 | eaglei_2024 |
+  | 2023 | 1 | Austin TX | 10,181 | 609 | 1,196,317 | 117,504.8 | eaglei_2024 |
+  | 2023 | 2 | Marion TX | 7,743 | 56 | 897,842 | 115,955.3 | eaglei_2024 |
+  | 2023 | 3 | Mono CA | 5,586 | 68 | 644,830 | 115,436.9 | eaglei_2024 |
+  | 2023 | 4 | Del Norte CA | 16,211 | 50 | 1,738,846 | 107,263.4 | eaglei_2024 |
+  | 2023 | 5 | Madison FL | 13,727 | 68 | 1,386,518 | 101,006.6 | eaglei_evidence |
+  | 2024 | 1 | Yancey NC | 7,907 | 27 | 3,936,914 | 497,902.4 | eaglei_2024 |
+  | 2024 | 2 | Mitchell NC | 8,839 | 60 | 3,426,911 | 387,703.4 | eaglei_2024 |
+  | 2024 | 3 | Atkinson GA | 4,952 | 44 | 1,745,861 | 352,556.8 | eaglei_2024 |
+  | 2024 | 4 | Jeff Davis GA | 8,564 | 45 | 2,612,163 | 305,016.7 | eaglei_2024 |
+  | 2024 | 5 | Appling GA | 12,491 | 49 | 2,827,231 | 226,341.4 | eaglei_2024 |
+
+  Three of the 2022 top five are Florida counties on MCC by referee, all hit by Hurricane Ian. Their rank depends on the D-058 denominators, so the findings must footnote them as D-058 says.
+
+## D-073: State hours per 1,000 customers, with Puerto Rico capped at the island total
+
+- **What:** `gold_state_reliability` has one row per state and year. That makes 53 a year with DC, Puerto Rico and the Virgin Islands. A state adds up its counties that report that year and have a denominator. Customers are the sum of their denominators, and customer-hours the sum of their event customer-hours. Puerto Rico works differently. It uses the island row `72000` with 1,485,249 customers. Its customer-hours add the raw readings of all regions in each 15-minute slot, and each slot counts at most the island total. Only readings that an event counts enter the sum. These are valid readings at or above the region threshold inside a region event, and each takes the year its event started. `rank_in_year` ranks all 53 with RANK, and rank 1 lost the most hours per 1,000 customers.
+- **Why:** A state ratio needs the same counties on both sides. The two counties without a denominator get the floor threshold (D-039), but they have no events in 2022-2024, so leaving them out loses nothing. Puerto Rico follows D-033 and D-042. Its region counts do not add up cleanly, because the 2022 Carolina row overlaps the other regions and some regions read above their own totals. The island total is the trusted count, so the cap belongs there. Taking the event's year keeps an outage that runs past New Year's Eve in one year, the same as in the county table.
+- **Rows affected:** Puerto Rico's hours per 1,000 customers under the two caps follow.
+
+  | Year | Region caps | Island cap (gold) | Rank |
+  |---|---|---|---|
+  | 2022 | 195,447.4 | 195,893.8 | 1 |
+  | 2023 | 31,317.5 | 31,317.5 | 3 |
+  | 2024 | 78,870.5 | 78,976.1 | 2 |
+
+  The state totals differ from the county totals only in Puerto Rico. Customers are 165,608,791 / 165,623,886 / 165,707,192, and customer-hours 1,088,003,523 / 894,244,267 / 1,703,964,928. The top five per year follow.
+
+  | Year | Rank | State | Customers | Customer-hours | Per 1,000 |
+  |---|---|---|---|---|---|
+  | 2022 | 1 | PR | 1,485,249 | 290,951,142 | 195,893.8 |
+  | 2022 | 2 | VI | 56,307 | 2,392,709 | 42,494.0 |
+  | 2022 | 3 | ME | 886,513 | 17,536,833 | 19,781.8 |
+  | 2022 | 4 | FL | 11,627,878 | 221,890,324 | 19,082.6 |
+  | 2022 | 5 | WV | 993,116 | 16,741,771 | 16,857.8 |
+  | 2023 | 1 | VI | 56,307 | 2,246,598 | 39,899.1 |
+  | 2023 | 2 | ME | 886,513 | 31,410,637 | 35,431.7 |
+  | 2023 | 3 | PR | 1,485,249 | 46,514,341 | 31,317.5 |
+  | 2023 | 4 | MI | 5,307,102 | 121,511,901 | 22,896.1 |
+  | 2023 | 5 | KY | 2,445,600 | 32,802,888 | 13,413.0 |
+  | 2024 | 1 | VI | 56,307 | 6,665,766 | 118,382.5 |
+  | 2024 | 2 | PR | 1,485,249 | 117,299,144 | 78,976.1 |
+  | 2024 | 3 | SC | 3,339,926 | 139,922,928 | 41,894.0 |
+  | 2024 | 4 | ME | 886,513 | 30,771,150 | 34,710.3 |
+  | 2024 | 5 | GA | 5,358,681 | 126,683,963 | 23,640.9 |
+
+## D-074: Utility SAIDI and SAIFI ranks within size band and standard
+
+- **What:** `gold_utility_reliability` keeps every row of `silver_utility_reliability`, 2,901 in all, and adds four ranks. They cover SAIDI and SAIFI, each with and without major event days. Each rank runs within one year, reporting standard and size band (D-063), with RANK on the value from high to low. Rank 1 is the highest value, so it marks the least reliable utility in its group. Rows with no size band or no value get no rank.
+- **Why:** SAIDI depends on size and on how a standard defines major event days, so a rank should only compare like with like (D-063). Ranking from the top answers the question of who has the longest outages. The two versions tell different stories. With major event days the big storms count, and without them the rank shows everyday reliability. Ties share a rank.
+- **Rows affected:** every band has utilities to rank in every year.
+
+  | Standard | Band | 2022 | 2023 | 2024 |
+  |---|---|---|---|---|
+  | IEEE | Under 10k | 83 | 88 | 87 |
+  | IEEE | 10k to 100k | 473 | 483 | 496 |
+  | IEEE | 100k to 1M | 125 | 128 | 128 |
+  | IEEE | 1M and over | 36 | 36 | 37 |
+  | Other | Under 10k | 53 | 51 | 51 |
+  | Other | 10k to 100k | 157 | 147 | 144 |
+  | Other | 100k to 1M | 29 | 28 | 24 |
+  | Other | 1M and over | 5 | 5 | 5 |
+
+  Fewer rows rank without major event days, like 78 of 83 in the 2022 IEEE Under 10k band, because some utilities leave those values blank. The two 2023 rows with no customer count have no band and no rank (D-063). The Puerto Rico Electric Power Authority ranks first on SAIDI with major event days in the IEEE 1M and over band every year, at 11,949 / 1,572 / 4,415 minutes. Other first places follow the big storms. Lee County Electric Coop FL leads the 2022 Other 100k to 1M band at 13,290 minutes in the Ian year. Altamaha EMC GA leads the 2024 IEEE 10k to 100k band at 17,313 minutes in the Helene year.
+
+## D-075: OE-417 major incidents against large EAGLE-I days
+
+- **What:** `gold_oe417_check` has one row per state and UTC day where either source marks a large outage.
+  - An OE-417 major incident is one filed under the criterion for losing service to more than 50,000 customers. It counts in each state it names, on the UTC day it starts (D-064).
+  - An EAGLE-I day is large when the peaks of the events that start that day add up to at least 50,000 customers in the state. Each peak is capped at the county denominator, and a county with several events that day counts its largest one. Puerto Rico's day is capped at the island total.
+  - `confirmed_by_eaglei` says whether an OE-417 day has a large EAGLE-I day in the same state within one day. `reported_in_oe417` says the reverse. `agreement` is `both` when either is true, and otherwise `oe417_only` or `eaglei_only`.
+  - The 50,000 customers and the one day sit in `sources.oe417.check` in config.
+- **Why:** OE-417 is the official report, but it depends on utilities filing it. EAGLE-I is measured, but it has its own gaps. Checking each against the other at the grain they share shows how far either can be trusted. 50,000 is the OE-417 criterion itself. One day of tolerance covers the assumed time zones (D-064) and outages that build overnight. Adding county peaks overstates the state peak a little, because counties peak at different times. It keeps the rule simple and runs the same in both engines.
+- **Results:**
+
+  | Year | OE-417 days | Confirmed | Confirmed % | Large EAGLE-I days | Reported | Reported % |
+  |---|---|---|---|---|---|---|
+  | 2022 | 125 | 77 | 61.6 | 412 | 92 | 22.3 |
+  | 2023 | 104 | 68 | 65.4 | 461 | 79 | 17.1 |
+  | 2024 | 170 | 108 | 63.5 | 491 | 128 | 26.1 |
+  | All | 399 | 253 | 63.4 | 1,364 | 299 | 21.9 |
+
+  About two in three OE-417 majors show up in EAGLE-I, but only about one in five large EAGLE-I days was reported in OE-417. On the 95 days with a single-state incident and a customer count, EAGLE-I's total is a median 1.65 times the OE-417 count, with 1.16 at the 25th percentile and 2.48 at the 75th. An OE-417 report counts the customers of the entity that filed it, while EAGLE-I counts every utility in the state.
+  - The largest OE-417 majors that EAGLE-I misses all name several states. The customer count covers all of them, so each state's share can stay under 50,000. The largest is Rhode Island on 2022-12-23, an incident that names six states with 500,000 customers. EAGLE-I saw 19,466 in Rhode Island that day.
+  - The two largest EAGLE-I days missing from OE-417 are both in Puerto Rico. They are 2024-12-31 with 1,447,293 customers and 2022-09-17 in Fiona with 962,576. These are gaps in the summaries. The 2022 summary has no Puerto Rico incident in September, and the 2024 summary ends on December 29, before the island blackout. I can check whether the blackout is in the 2025 summary when I load 2025.
+  - Florida on 2024-10-12 is Milton in Hillsborough County, and it comes from a split event. The feed reads near zero for several hours early that day, which is longer than the one hour the dropout rule in D-026 allows. So the Milton event ends there, and a new one starts when the feed returns.
+- **Rows affected:** 1,542 state days. 331 agree, 146 are OE-417 only and 1,065 are EAGLE-I only. 12 major incidents from 2023 are left out (D-076). One names ISO New England instead of a state, and 11 have no start time.
+
+## D-076: Quality results for the footnotes
+
+- **What:** `gold_quality_results` has one row per check and year with a value and a description. The findings and the Power BI quality page will take their footnotes from it. NOAA counts use the year of the NOAA file. OE-417 counts use the year of the summary, and match counts the year the event started.
+- **Why:** Counting NOAA rows by file year makes the left-out counts add up to the files, so they match D-061. By UTC time a few events fall in another year, like the four 2024 events that begin in 2025 (D-061). One table with a fixed shape is easy to load and easy to extend.
+- **Rows affected:** 33 rows.
+
+  | Check | 2022 | 2023 | 2024 |
+  |---|---|---|---|
+  | NOAA events in marine zones | 2,989 | 2,994 | 2,561 |
+  | NOAA events outside the EAGLE-I area | 47 | 53 | 80 |
+  | NOAA zone events whose zone is in no NWS file | 5 | 12 | 14 |
+  | Storm rows in counties with no EAGLE-I readings | 2,166 | 2,166 | 1,788 |
+  | Covered storm rows of a type without a timing signal | 14,641 | 17,115 | 13,237 |
+  | Covered storm rows of a type without grid damage | 262 | 225 | 296 |
+  | Covered storm rows of a type in no list | 0 | 0 | 0 |
+  | Outage events with an approximate match | 35 | 0 | 0 |
+  | OE-417 major incidents | 77 | 67 | 114 |
+  | OE-417 majors that name no state | 0 | 1 | 0 |
+  | OE-417 majors with no start time | 0 | 11 | 0 |
+
+  The rows not covered differ from D-062 (2,163 / 2,169 / 1,788) only because D-062 counts by UTC year.
+
+## D-077: Databricks matches DuckDB for the storm matches and reliability tables
+
+- **What:** The runner's SQL step now ends with `05_gold_storms_reliability.sql`, and the compare step has ten new checks. Their expected values come from the same compare queries run on the DuckDB test database, so they are the results in D-068 to D-076. I ran `scripts/run_databricks.py --steps sql compare`, which rebuilt every table from bronze up.
+- **Run time:** bronze 62 seconds, silver 92 seconds, gold events 12 seconds, the source silver tables 26 seconds and the new gold tables 22 seconds. That is about 3.6 minutes for the SQL.
+- **Comparison:** all 225 rows of the compare step match DuckDB, with no fix needed. The new checks cover the matches per year and per storm type and the storm picked for each top 10 event. They also cover the county and state totals with their top five per year, the utility ranks per band, the OE-417 agreement per year and the quality results.
+- **Why:** The two engines differ in small ways, so the checks compare sums, ranks and the storm picked for named events, not only row counts. Three choices keep the SQL portable. Databricks has `unix_seconds` built in, and the DuckDB test defines a macro with that name, as in D-043. Every cap is written as `LEAST(x, COALESCE(cap, x))`. Both engines skip NULLs in `LEAST`, but Snowflake returns NULL, so the explicit form keeps the meaning for the dbt layer. Customer-hours are sums of quarter hours, which DOUBLE adds without rounding, so the totals do not depend on the order the rows are added in.
+- **Rows affected:** none changed. Databricks now holds the six new gold tables, with 471,674 / 9,176 / 159 / 2,901 / 1,542 / 33 rows.
