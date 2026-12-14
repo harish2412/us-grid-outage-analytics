@@ -467,6 +467,7 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
 - **What:** The runner sends SQL through `databricks-sql-connector` on one session for the whole run. It renders each file with `render_sql` and runs it statement by statement with `split_statements` from `scripts/sql_params.py`. The session starts with `SET TIME ZONE 'UTC'` and `SET STATEMENT_TIMEOUT = 1800` (from config). Before each statement, the runner reads every object name after `TABLE`, `VOLUME`, `SCHEMA` or `COLUMN` and refuses the statement if the name is outside `workspace.outages`. Connection values come from `.env`, and `.env` wins over variables already set in the shell.
 - **Why:** The SDK statement API runs every call in a fresh session, so `SET TIME ZONE` would not reach the next statement. `YEAR()`, the 15-minute floor and `event_id` all depend on the session time zone (D-017). The timeout stops a runaway statement before it eats the Free Edition compute quota. The guard enforces the rule that the pipeline only touches its own schema. The `.env` override fixed a real failure. Git Bash rewrites inherited variables that start with a slash, so the HTTP path reached Python as `C:/Program Files/Git/sql/1.0/warehouses/...` and the warehouse answered with HTTP 404. A fresh session on my warehouse already uses `Etc/UTC`, so on this workspace the UTC setting is a safeguard. It matters on any workspace set to another zone.
 - **Rows affected:** n/a.
+- **Later changes:** The guard now also reads the name after `OPTIMIZE` and `INTO`, so the quality inserts of D-085 are checked too. The runner builds by layer and runs the quality gates between layers (D-085).
 
 ## D-049: Databricks results match DuckDB exactly
 
@@ -1105,6 +1106,7 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
   | OE-417 majors with no start time | 0 | 11 | 0 |
 
   The rows not covered differ from D-062 (2,163 / 2,169 / 1,788) only because D-062 counts by UTC year.
+- **Later changes:** D-085 moves these counts, unchanged, to the footnotes section of `90_quality_checks.sql`. `gold_quality_results` now keeps every run, and these rows carry the check type `footnote`.
 
 ## D-077: Databricks matches DuckDB for the storm matches and reliability tables
 
@@ -1274,3 +1276,60 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   Ten config keys were read by no code at all. They were `rule_order`, the denominator keys `primary`, `mcc_override_requires_reading_above_primary` and `fallback`, `spike.must_exceed_denominator` and five `territories` keys. I turned them into comments next to the settings they explain.
 - **Why:** A config file should only hold values that change something. A key that looks like a switch but does nothing is worse than no key, because someone will change it and expect a different result. Facts like the Puerto Rico FIPS code never change, and moving them out of the SQL would only make the queries harder to read.
 - **Rows affected:** none. I rendered all six SQL files from config before and after the move, and the text is identical. The four synthetic tests pass.
+
+## D-085: Quality gates after each layer, kept as a history (**Decided**)
+
+- **What:** `sql/databricks/90_quality_checks.sql` checks each layer right after it is built. `scripts/run_databricks.py` now builds in three layers. Bronze is `01_bronze.sql`, silver is `02_silver.sql` and `04_silver_sources.sql`, and gold is `03_gold_events.sql` and `05_gold_storms_reliability.sql`. After each layer it runs that layer's section of the quality file and reads the results back. If any check failed, it prints the failed checks and stops, so no later layer is built on bad data. `scripts/quality.py` runs the same sections in the same order on the DuckDB test database.
+
+  Every check writes one row to `gold_quality_results`. Each row has the UTC start time of the run, the layer, the check type and name, the table, the year if the check has one, the value, a lower and an upper limit, whether it passed and a description. A check passes when its value lies within its limits. A row with no limits is a count for the footnotes and never passes or fails.
+
+  | Check type | What it checks | Bronze | Silver | Gold |
+  |---|---|---|---|---|
+  | `row_count` | Rows within 1% of `quality.expected_rows` in config | 15 | 6 | 8 |
+  | `not_null` | Rows with an empty key column | 15 | 6 | 8 |
+  | `unique_key` | Rows beyond one per key value | 0 | 6 | 8 |
+  | `valid_range` | Values outside their range, like negative readings, readings off the 15-minute grid, years outside the study, thresholds below the floor, events that end before they start or peak below their threshold, and ranks given to counties that may not be ranked | 0 | 9 | 11 |
+  | `integrity` | Fact rows whose county, state, event, storm or incident is missing from the table it comes from | 0 | 2 | 9 |
+  | `event_coverage` | Valid readings at or above the county threshold that sit in no event or in more than one, and events whose customer-hours differ from the capped sum of their readings | 0 | 0 | 2 |
+  | `footnote` | The D-076 counts | 0 | 0 | 33 |
+  | All | | 30 | 29 | 79 |
+
+  Every check has limits except 30 of the 33 footnote counts. The three rows for storm types in no config list must be 0, as before.
+- **Why:**
+  - A gate right after a layer stops a bad load where it starts. A truncated download fails the bronze row count before silver spends a minute and a half on it.
+  - The row count tolerance is 1%. The compare step already expects every count exactly, so the gate only has to catch a broken load, like a missing file or a download cut off early. A source that republishes a file with a few corrected rows still passes the gate and shows up in the compare step.
+  - The coverage check proves the core rule of D-040. Every qualifying reading counts toward exactly one outage event. The customer-hours check catches an event that gained or lost readings even when coverage holds.
+  - The checks write to the table that already held the D-076 counts, so there is one place to look for data quality. The footnote counts moved out of `05_gold_storms_reliability.sql` into the footnotes section unchanged, with the check type `footnote`. `scripts/test_gold_storms_reliability_duckdb.py` now builds them from that section and reads its own run.
+  - The table keeps every run instead of being rebuilt. A count that drifts between runs stays visible. Readers take the latest `run_started_at`, and the compare step does the same.
+  - 03 reads only the silver tables of 02, so building it after 04 changes no result.
+- **Rows affected:** none in the data tables. `gold_quality_results` changed shape. `CREATE TABLE IF NOT EXISTS` would have kept the old shape, so I dropped the old table once in DuckDB and once in Databricks before the first run. The first DuckDB run on the rebuilt test database wrote 138 rows, and all 108 checks with limits passed. The D-076 counts are unchanged.
+
+## D-086: Each run logs its steps to logs/
+
+- **What:** `scripts/run_log.py` writes every run to `logs/<script>_<UTC start time>.log` and shows the same lines on screen. A step logs one line when it starts and one when it ends, with its duration, its rows and whether it passed. The run ends with a table of every step and the total time. `run_databricks.py` logs one step per table it builds, with the table's row count, plus the conversion, the upload, each quality gate and the compare. `quality.py` and `tasks.py` use the same log, and `tasks.py` also copies the output of every script it runs into its own log.
+- **Why:** When a run is slow or fails, the summary shows which step it was and how many rows each table got, without scrolling back. Times in the log are UTC, like every time in the data. `logs/` is git-ignored, so logs stay on my machine.
+- **Rows affected:** none.
+
+## D-087: One task runner for every platform
+
+- **What:** `tasks.py` in the repo root runs the project as `uv run python tasks.py <target>`. The targets are setup, download, profile, test, quality, pipeline, export, dbt, all and clean. The README lists what each one does. Targets run in the order given and stop at the first failure. Flags may sit between targets, like `test --real quality`.
+  - `test` runs the four synthetic tests and the one-month silver sample. With `--real` it converts the raw files to Parquet first, then rebuilds the DuckDB test database from all years and runs each test on it in build order. That database is what `quality` checks.
+  - `clean` deletes only build outputs. They are the tool caches, `scripts/__pycache__`, the DuckDB test databases and the Parquet copies, with paths taken from config. Before it deletes a path it asks `git check-ignore`, and it keeps anything git does not ignore. The downloads in `data/raw/` go only with `--raw`. `--dry-run` lists what would go. `logs/` and `.venv/` are never deleted.
+  - `export` and `dbt` say they are not built yet and do nothing, so `all` already has its final shape.
+  - `all` runs setup, download, test, pipeline, export and dbt. It leaves out `profile`, because profiling rewrites tables in `docs/` that my findings quote.
+- **Why:** The project runs on Windows locally and Linux in CI. A Makefile needs make, which Windows does not have, and its shell lines differ between the two. A Python runner needs nothing beyond uv. Each target calls the same scripts I run by hand, so the runner adds no logic of its own. Asking git before a delete means a wrong path in config can never remove tracked work.
+- **Rows affected:** none.
+
+## D-088: The gates stop a run that breaks a rule
+
+- **What:** I copied the DuckDB test database to a scratch file and inserted one duplicate reading into `silver_outages`. It was Harris County TX at 2024-07-08 15:00 UTC, during Hurricane Beryl, with 1,424,230 customers out. Then I ran `scripts/quality.py --database` on the copy.
+- **Result:** bronze passed all 30 checks. Silver failed 1 of 29, the `duplicate_keys` check on `silver_outages`, with a value of 1 against a limit of 0. The run printed the failed check, said "QUALITY GATE FAILED after the silver layer, so the run stops here", and exited with code 1. Gold never ran. The silver row count still passed, because one extra row is far inside 1%, so only the key check could catch it. I deleted the scratch copy afterwards.
+- **Rows affected:** none. The test database itself was never changed.
+
+## D-089: Databricks matches DuckDB with the quality gates
+
+- **What:** I ran `uv run python tasks.py pipeline`, which runs every step of `scripts/run_databricks.py`. The upload sent only the 13-row `oe417_utility_states.csv` of D-083 and skipped the 28 files already in the volume. The SQL step rebuilt every table from bronze up, one layer at a time, with the quality gates between layers. Before the run I checked every expected value of the compare step against the rebuilt DuckDB test database, and all 28 checks and 29 row counts matched there first.
+- **Run time:** from the first bronze table to the end of the gold gate took about 4.3 minutes, against about 3.6 minutes before the gates (D-082). The three gates took 6, 8 and 23 seconds. The gold gate is the slowest because the coverage check scans all 79.6 million readings and joins the qualifying ones to the events. The whole run, with the conversion check, the upload and the compare, took 287 seconds.
+- **Quality:** all three gates passed. Bronze passed 30 of 30 checks, silver 29 of 29 and gold all 49 checks with limits, with the same 30 footnote counts as DuckDB.
+- **Comparison:** all 229 rows of the compare step match DuckDB, with no fix needed. The row count of `gold_quality_results` left the table list, because the table now grows with every run. Three rows came in, one per layer, with the checks of the latest run. The D-083 changes match too, with 13 incidents with no state and 303 with a start in UTC in 2023.
+- **Rows affected:** none beyond D-083. `gold_quality_results` on Databricks now starts its history with this run.
