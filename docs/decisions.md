@@ -1864,3 +1864,8 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Results:** By customers out, 48,925 events in 38 strata give a ratio of 0.95 (0.88 to 1.00) and a gap of -1.9 points (-4.7 to 0.8). By share, 48,653 events in 41 strata give 1.06 (0.95 to 1.12) and 1.7 points (-0.8 to 4.3). Each quartile holds 698 to 738 counties in the first view. The two views point in opposite directions, so I report no consistent link.
 - **Limits:** The comparison is across counties, so it describes an association and cannot show a cause. A county average can hide neighborhoods that wait much longer. SVI 2022 stands for all four years.
 - **Rows affected:** none.
+
+## D-128: The Prompt 15 runs on Databricks
+
+- **What:** `tasks.py pipeline` loaded `bronze_county_svi` (3,144 rows) and rebuilt every layer in 342.3 seconds. The quality gates ran 42 bronze, 34 silver and 107 gold checks and all passed. The compare step matched DuckDB on every check. `tasks.py dbt-build` built 12 models and ran 116 tests, PASS=128, and the reconciliation matched every mart. The analysis queries return 168 rows in about 4 to 8 seconds, and `check-findings` passes. `tasks.py dbt-docs` refreshed the docs site, `docs/images/dbt_lineage.png` and `docs/data_dictionary.md`.
+- **Rows affected:** none beyond the new bronze table and the new mart.

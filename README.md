@@ -44,8 +44,9 @@ uv run python tasks.py <target> [<target> ...]
 | `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB. With `--incremental` it runs the incremental job and proves the earlier years did not change. |
 | `export` | Writes the Power BI exports (not built yet) |
 | `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
-| `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html` |
-| `all` | Runs setup, download, test, pipeline, export and dbt-build in that order |
+| `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html`. It also writes `docs/data_dictionary.md` from the same docs. |
+| `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md` or the findings below has changed |
+| `all` | Runs setup, download, test, pipeline, export, dbt-build and check-findings in that order |
 | `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
 
 Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
@@ -56,7 +57,7 @@ On Databricks the pipeline also runs as a job, defined as a Databricks Asset Bun
 
 A second job loads a new year without touching the years before it. Bronze and silver write only the new year with `REPLACE WHERE`, and silver starts 12 hours before New Year so an outage that crosses it stays one event. Gold is rebuilt in full. Before and after the load the runner compares a row count and a hash of every earlier year, and it stops if any of them changed. `docs/decisions.md` records the design in D-107.
 
-The dashboards read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has six facts (outage events, their storm, county years, state years, year totals and utility reliability) and five dimensions (county, state, date, storm type and utility). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
+The dashboards read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has seven facts (outage events, their storm, county years, state years, year totals, utility reliability and OE-417 incidents) and five dimensions (county, state, date, storm type and utility). The county dimension also carries the county's CDC/ATSDR Social Vulnerability Index (D-121). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
 
 ![dbt lineage graph](docs/images/dbt_lineage.png)
 
@@ -83,12 +84,36 @@ The tests run the real SQL files in DuckDB, which stands in for Databricks.
 - `tests/test_fixture_pipeline.py` builds every layer from a small cut of the real data in `tests/fixtures/`, with the quality gates in between. It checks each cleaning rule, event, storm match and ranking exactly. `tests/fixtures/README.md` lists the cases and credits the sources.
 - `tests/test_incremental.py` loads three synthetic counties both ways, all years at once and then one new year on top. The tables must come out the same, and an outage across New Year must stay one event.
 - `tests/test_dbt.py` builds the dbt marts with dbt-duckdb on the same fixture, runs every dbt test and reconciles the marts with gold. The models need no change to run on DuckDB.
+- `tests/test_analysis.py` runs every analysis query on the fixture marts. It also tests the findings check and finds a gap planted in made-up data with the Q6 bootstrap.
 - `tests/test_full_data.py` rebuilds the test database from all the downloads and checks every table against `config/pipeline.yml`. It is marked slow and runs only with `tasks.py test --real`.
 
 GitHub Actions runs the ruff checks, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.
 
 ## Key Findings
 
+I answer six questions in `docs/findings.md`, with a table and a few insights each. Every number there and here comes from a query in `sql/analysis/`, and `tasks.py check-findings` fails if one of them changes. `docs/case_study.md` turns the results into a one-page brief for a utility operations manager.
+
+- Hurricane Beryl in Harris County, Texas, is the largest outage event from 2022 to 2025, at 137,447,054 customer-hours. NOAA has no storm record for it.
+- 2024 was the worst year. The fixed cohort of 3,001 counties lost 9,770.1 hours per 1,000 customers, 2.00 times 2022. Every reporting county together gives 1.99 times, so the rise is real outages and not wider coverage.
+- Among large outages, with 10,000 or more customers out, hurricanes last a median 178.00 hours and ice storms 118.75 hours. Thunderstorm wind causes the most of them, 1,397, with a median of 35.50 hours.
+- Each year 25.9% to 27.8% of utilities report SAIDI more than twice the median of their same-size peers. Without major event days it is still 19.2% to 21.3%.
+- I find no consistent link between a county's social vulnerability and how long its outages last after comparable storms. The most vulnerable quartile's median is 0.95 times the least vulnerable one's (0.88 to 1.00) when size is customers out, and 1.06 times (0.95 to 1.12) when size is the share of customers out.
+- The January 2025 Southern California outages show the limits of the data. EAGLE-I cannot tell a planned shutoff from storm damage, and its Los Angeles County peak of 1,717,886 is more than the two utilities there reported together.
+
+![Outage hours per 1,000 customers in the fixed cohort](docs/images/cohort_hours_per_1000.png)
+
+![How long large outages last, by storm type](docs/images/restoration_by_storm.png)
+
 ## Known Limitations
+
+- EAGLE-I misses outages shorter than 15 minutes and is less reliable for small and rural utilities.
+- EAGLE-I is county-level. Utility comparisons come only from EIA-861, which utilities report themselves.
+- EAGLE-I has a row only when customers are out, so a missing reading can mean zero customers out or a collection gap. The cleaning rules in `docs/decisions.md` decide which one I assume.
+- Coverage changes from year to year, so I compare years only on the fixed cohort.
+- Some EAGLE-I readings exceed the county's customers. I keep the raw values, flag them and cap the per-1,000 measures at the county's customers.
+- An event's hours end when the county drops below its threshold, not when the last customer is back.
+- NOAA storm records explain 69.3%, 66.7%, 66.2% and 53.2% of customer-hours in 2022 to 2025. The rest has no record, sometimes because NOAA filed none and sometimes because the cause was not weather.
+- Puerto Rico reports by its six LUMA regions, not by municipio, so it counts in state totals but not in county ranks.
+- The social vulnerability results describe an association across counties. They do not show a cause, and a county average can hide neighborhoods that wait longer.
 
 ## License
