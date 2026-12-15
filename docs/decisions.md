@@ -1378,3 +1378,10 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Linux run:** the first run passed every step in 25 seconds, with no fix needed for Linux. GitHub warned that `actions/checkout@v4` and `astral-sh/setup-uv@v6` still target Node.js 20, which runners are retiring, so I moved them to `actions/checkout@v7` and `astral-sh/setup-uv@v10.4.2`. My first try used `setup-uv@v10` and failed in 6 seconds, because setup-uv publishes only full version tags. A full tag also cannot move under me.
 - **Why:** CI proves the code works on a clean Linux machine, not only on my Windows laptop. It uses no secrets and never calls Databricks, so it costs nothing and cannot leak credentials. `--locked` fails the build if `uv.lock` is out of date.
 - **Rows affected:** none.
+
+## D-095: Every COUNT_IF in the quality checks defaults to 0
+
+- **What:** all 63 `COUNT_IF` calls in `90_quality_checks.sql` are now `COALESCE(COUNT_IF(...), 0)`. A fast test in `tests/test_sql_rules.py` fails if a bare `COUNT_IF` comes back.
+- **Why:** DuckDB returns NULL from `COUNT_IF` when every input is NULL, and also when there are no rows at all. Databricks returns 0 in both cases. D-090 hit the first case on the fixture. The second case can reach any check, because any table can be empty. So I wrapped every call, not only the ones with a nullable test. With the default, a check gives the same value on both engines and a NULL can no longer fail a gate on DuckDB only.
+- **Check:** `scripts/quality.py` on the full DuckDB test database passed 30, 29 and 79 checks. All 138 result rows equal the run before the change, value and pass flag. The fixture gates in the fast tests pass too.
+- **Rows affected:** none.

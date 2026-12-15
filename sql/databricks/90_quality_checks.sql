@@ -44,55 +44,57 @@ WITH row_counts AS (
 ),
 null_keys AS (
     SELECT 'bronze_eaglei_2022' AS table_name, 'fips_code, run_start_time, customers_out' AS key_columns,
-           COUNT_IF(fips_code IS NULL OR run_start_time IS NULL OR customers_out IS NULL) AS value
+           COALESCE(COUNT_IF(fips_code IS NULL OR run_start_time IS NULL OR customers_out IS NULL), 0) AS value
     FROM workspace.outages.bronze_eaglei_2022
     UNION ALL
     SELECT 'bronze_eaglei_2023', 'fips_code, run_start_time, sum',
-           COUNT_IF(fips_code IS NULL OR run_start_time IS NULL OR sum IS NULL)
+           COALESCE(COUNT_IF(fips_code IS NULL OR run_start_time IS NULL OR sum IS NULL), 0)
     FROM workspace.outages.bronze_eaglei_2023
     UNION ALL
     SELECT 'bronze_eaglei_2024', 'fips_code, run_start_time, customers_out',
-           COUNT_IF(fips_code IS NULL OR run_start_time IS NULL OR customers_out IS NULL)
+           COALESCE(COUNT_IF(fips_code IS NULL OR run_start_time IS NULL OR customers_out IS NULL), 0)
     FROM workspace.outages.bronze_eaglei_2024
     UNION ALL
-    SELECT 'bronze_mcc', 'county_fips, customers', COUNT_IF(county_fips IS NULL OR customers IS NULL)
+    SELECT 'bronze_mcc', 'county_fips, customers', COALESCE(COUNT_IF(county_fips IS NULL OR customers IS NULL), 0)
     FROM workspace.outages.bronze_mcc
     UNION ALL
-    SELECT 'bronze_state_regions', 'state_fips, state_abbr', COUNT_IF(state_fips IS NULL OR state_abbr IS NULL)
+    SELECT 'bronze_state_regions', 'state_fips, state_abbr',
+           COALESCE(COUNT_IF(state_fips IS NULL OR state_abbr IS NULL), 0)
     FROM workspace.outages.bronze_state_regions
     UNION ALL
     SELECT 'bronze_noaa_storm_events', 'event_id, begin_yearmonth, cz_fips',
-           COUNT_IF(event_id IS NULL OR begin_yearmonth IS NULL OR cz_fips IS NULL)
+           COALESCE(COUNT_IF(event_id IS NULL OR begin_yearmonth IS NULL OR cz_fips IS NULL), 0)
     FROM workspace.outages.bronze_noaa_storm_events
     UNION ALL
-    SELECT 'bronze_nws_zone_counties', 'state_zone, fips', COUNT_IF(state_zone IS NULL OR fips IS NULL)
+    SELECT 'bronze_nws_zone_counties', 'state_zone, fips', COALESCE(COUNT_IF(state_zone IS NULL OR fips IS NULL), 0)
     FROM workspace.outages.bronze_nws_zone_counties
     UNION ALL
     SELECT 'bronze_eia861_reliability', 'data_year, utility_number, state',
-           COUNT_IF(data_year IS NULL OR utility_number IS NULL OR state IS NULL)
+           COALESCE(COUNT_IF(data_year IS NULL OR utility_number IS NULL OR state IS NULL), 0)
     FROM workspace.outages.bronze_eia861_reliability
     UNION ALL
     SELECT 'bronze_eia861_sales', 'data_year, utility_number, state',
-           COUNT_IF(data_year IS NULL OR utility_number IS NULL OR state IS NULL)
+           COALESCE(COUNT_IF(data_year IS NULL OR utility_number IS NULL OR state IS NULL), 0)
     FROM workspace.outages.bronze_eia861_sales
     UNION ALL
-    SELECT 'bronze_oe417_2022', 'source_row', COUNT_IF(source_row IS NULL)
+    SELECT 'bronze_oe417_2022', 'source_row', COALESCE(COUNT_IF(source_row IS NULL), 0)
     FROM workspace.outages.bronze_oe417_2022
     UNION ALL
-    SELECT 'bronze_oe417_2023', 'source_row', COUNT_IF(source_row IS NULL)
+    SELECT 'bronze_oe417_2023', 'source_row', COALESCE(COUNT_IF(source_row IS NULL), 0)
     FROM workspace.outages.bronze_oe417_2023
     UNION ALL
-    SELECT 'bronze_oe417_2024', 'source_row', COUNT_IF(source_row IS NULL)
+    SELECT 'bronze_oe417_2024', 'source_row', COALESCE(COUNT_IF(source_row IS NULL), 0)
     FROM workspace.outages.bronze_oe417_2024
     UNION ALL
     SELECT 'bronze_pr_municipio_regions', 'municipio_fips, region_fips',
-           COUNT_IF(municipio_fips IS NULL OR region_fips IS NULL)
+           COALESCE(COUNT_IF(municipio_fips IS NULL OR region_fips IS NULL), 0)
     FROM workspace.outages.bronze_pr_municipio_regions
     UNION ALL
-    SELECT 'bronze_oe417_event_types', 'label, category', COUNT_IF(label IS NULL OR category IS NULL)
+    SELECT 'bronze_oe417_event_types', 'label, category', COALESCE(COUNT_IF(label IS NULL OR category IS NULL), 0)
     FROM workspace.outages.bronze_oe417_event_types
     UNION ALL
-    SELECT 'bronze_oe417_utility_states', 'utility, state_abbr', COUNT_IF(utility IS NULL OR state_abbr IS NULL)
+    SELECT 'bronze_oe417_utility_states', 'utility, state_abbr',
+           COALESCE(COUNT_IF(utility IS NULL OR state_abbr IS NULL), 0)
     FROM workspace.outages.bronze_oe417_utility_states
 ),
 checks AS (
@@ -177,45 +179,45 @@ duplicate_keys AS (
 ),
 outage_stats AS (
     SELECT
-        COUNT_IF(fips_code IS NULL OR reading_time IS NULL OR year IS NULL OR state_abbr IS NULL
-                 OR customers_out IS NULL) AS null_keys,
-        COUNT_IF(customers_out < 0) AS negative_readings,
-        COUNT_IF(MINUTE(reading_time) % ${interval_minutes} <> 0 OR SECOND(reading_time) <> 0) AS off_slot,
-        COUNT_IF(year NOT IN (${study_years})) AS outside_years,
+        COALESCE(COUNT_IF(fips_code IS NULL OR reading_time IS NULL OR year IS NULL OR state_abbr IS NULL
+                 OR customers_out IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(customers_out < 0), 0) AS negative_readings,
+        COALESCE(COUNT_IF(MINUTE(reading_time) % ${interval_minutes} <> 0 OR SECOND(reading_time) <> 0), 0) AS off_slot,
+        COALESCE(COUNT_IF(year NOT IN (${study_years})), 0) AS outside_years,
         -- D-035: each reading gets at most one flag.
-        COUNT_IF(CAST(is_dropout AS INT) + CAST(is_spike AS INT) + CAST(is_implausible AS INT)
-                 + CAST(is_overcount AS INT) > 1) AS several_flags
+        COALESCE(COUNT_IF(CAST(is_dropout AS INT) + CAST(is_spike AS INT) + CAST(is_implausible AS INT)
+                 + CAST(is_overcount AS INT) > 1), 0) AS several_flags
     FROM workspace.outages.silver_outages
 ),
 county_stats AS (
     SELECT
-        COUNT_IF(fips_code IS NULL OR denominator_source IS NULL) AS null_keys,
-        COUNT_IF(customers <= 0 OR has_denominator <> (customers IS NOT NULL)) AS bad_denominators
+        COALESCE(COUNT_IF(fips_code IS NULL OR denominator_source IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(customers <= 0 OR has_denominator <> (customers IS NOT NULL)), 0) AS bad_denominators
     FROM workspace.outages.dim_county_customers
 ),
 storm_stats AS (
     SELECT
-        COUNT_IF(event_id IS NULL OR event_type IS NULL OR year IS NULL OR fips_code IS NULL
-                 OR begin_utc IS NULL OR end_utc IS NULL) AS null_keys,
-        COUNT_IF(end_utc < begin_utc) AS end_before_begin
+        COALESCE(COUNT_IF(event_id IS NULL OR event_type IS NULL OR year IS NULL OR fips_code IS NULL
+                 OR begin_utc IS NULL OR end_utc IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(end_utc < begin_utc), 0) AS end_before_begin
     FROM workspace.outages.silver_storm_events
 ),
 excluded_stats AS (
-    SELECT COUNT_IF(event_id IS NULL OR reason IS NULL) AS null_keys
+    SELECT COALESCE(COUNT_IF(event_id IS NULL OR reason IS NULL), 0) AS null_keys
     FROM workspace.outages.silver_storm_events_excluded
 ),
 utility_stats AS (
     SELECT
-        COUNT_IF(year IS NULL OR utility_number IS NULL OR state_abbr IS NULL) AS null_keys,
-        COUNT_IF(saidi_with_med < 0 OR saifi_with_med < 0 OR saidi_without_med < 0
-                 OR saifi_without_med < 0 OR customers < 0) AS negative_values
+        COALESCE(COUNT_IF(year IS NULL OR utility_number IS NULL OR state_abbr IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(saidi_with_med < 0 OR saifi_with_med < 0 OR saidi_without_med < 0
+                 OR saifi_without_med < 0 OR customers < 0), 0) AS negative_values
     FROM workspace.outages.silver_utility_reliability
 ),
 oe417_stats AS (
     SELECT
-        COUNT_IF(incident_id IS NULL OR year IS NULL) AS null_keys,
-        COUNT_IF(restore_utc < start_utc) AS restore_before_start,
-        COUNT_IF(customers_affected < 0 OR demand_loss_mw < 0) AS negative_values
+        COALESCE(COUNT_IF(incident_id IS NULL OR year IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(restore_utc < start_utc), 0) AS restore_before_start,
+        COALESCE(COUNT_IF(customers_affected < 0 OR demand_loss_mw < 0), 0) AS negative_values
     FROM workspace.outages.silver_oe417
 ),
 outage_counties AS (
@@ -230,7 +232,7 @@ missing_counties AS (
     WHERE d.fips_code IS NULL
 ),
 oe417_states AS (
-    SELECT COUNT_IF(o.state_abbr IS NOT NULL AND r.state_abbr IS NULL) AS value
+    SELECT COALESCE(COUNT_IF(o.state_abbr IS NOT NULL AND r.state_abbr IS NULL), 0) AS value
     FROM workspace.outages.silver_oe417 AS o
     LEFT JOIN workspace.outages.bronze_state_regions AS r
         ON o.state_abbr = r.state_abbr
@@ -397,53 +399,55 @@ duplicate_keys AS (
 ),
 slot_stats AS (
     SELECT
-        COUNT_IF(slot_time IS NULL OR year IS NULL) AS null_keys,
-        COUNT_IF(year NOT IN (${study_years})) AS outside_years
+        COALESCE(COUNT_IF(slot_time IS NULL OR year IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(year NOT IN (${study_years})), 0) AS outside_years
     FROM workspace.outages.gold_collection_runs
 ),
 threshold_stats AS (
     SELECT
-        COUNT_IF(fips_code IS NULL OR event_threshold IS NULL) AS null_keys,
-        COUNT_IF(event_threshold < ${event_min_customers}) AS below_floor
+        COALESCE(COUNT_IF(fips_code IS NULL OR event_threshold IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(event_threshold < ${event_min_customers}), 0) AS below_floor
     FROM workspace.outages.gold_event_thresholds
 ),
 event_stats AS (
     SELECT
-        COUNT_IF(event_id IS NULL OR fips_code IS NULL OR state_abbr IS NULL OR year IS NULL
-                 OR event_start IS NULL OR event_end IS NULL) AS null_keys,
-        COUNT_IF(event_end <= event_start OR duration_hours <= 0) AS not_after_start,
-        COUNT_IF(customer_hours_lost < 0 OR customer_hours_lost > customer_hours_lost_raw) AS hours_outside_raw,
-        COUNT_IF(peak_customers_out < event_threshold) AS peak_below_threshold,
-        COUNT_IF(year NOT IN (${study_years})) AS outside_years
+        COALESCE(COUNT_IF(event_id IS NULL OR fips_code IS NULL OR state_abbr IS NULL OR year IS NULL
+                 OR event_start IS NULL OR event_end IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(event_end <= event_start OR duration_hours <= 0), 0) AS not_after_start,
+        COALESCE(COUNT_IF(customer_hours_lost < 0 OR customer_hours_lost > customer_hours_lost_raw), 0)
+            AS hours_outside_raw,
+        COALESCE(COUNT_IF(peak_customers_out < event_threshold), 0) AS peak_below_threshold,
+        COALESCE(COUNT_IF(year NOT IN (${study_years})), 0) AS outside_years
     FROM workspace.outages.gold_outage_events
 ),
 match_stats AS (
     SELECT
-        COUNT_IF(event_id IS NULL OR storm_event_type IS NULL) AS null_keys,
-        COUNT_IF(storm_event_type <> 'unmatched' AND (overlap_hours <= 0 OR candidate_storms < 1)) AS empty_matches
+        COALESCE(COUNT_IF(event_id IS NULL OR storm_event_type IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(storm_event_type <> 'unmatched' AND (overlap_hours <= 0 OR candidate_storms < 1)), 0)
+            AS empty_matches
     FROM workspace.outages.gold_event_storm_match
 ),
 county_stats AS (
     SELECT
-        COUNT_IF(year IS NULL OR fips_code IS NULL) AS null_keys,
-        COUNT_IF(customer_hours_per_1000 < 0) AS negative_rates,
-        COUNT_IF(rank_in_year IS NOT NULL AND NOT ranking_eligible) AS ranked_not_eligible
+        COALESCE(COUNT_IF(year IS NULL OR fips_code IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(customer_hours_per_1000 < 0), 0) AS negative_rates,
+        COALESCE(COUNT_IF(rank_in_year IS NOT NULL AND NOT ranking_eligible), 0) AS ranked_not_eligible
     FROM workspace.outages.gold_county_reliability
 ),
 state_stats AS (
     SELECT
-        COUNT_IF(year IS NULL OR state_abbr IS NULL) AS null_keys,
-        COUNT_IF(customer_hours_per_1000 < 0) AS negative_rates
+        COALESCE(COUNT_IF(year IS NULL OR state_abbr IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(customer_hours_per_1000 < 0), 0) AS negative_rates
     FROM workspace.outages.gold_state_reliability
 ),
 utility_stats AS (
-    SELECT COUNT_IF(year IS NULL OR utility_number IS NULL OR state_abbr IS NULL) AS null_keys
+    SELECT COALESCE(COUNT_IF(year IS NULL OR utility_number IS NULL OR state_abbr IS NULL), 0) AS null_keys
     FROM workspace.outages.gold_utility_reliability
 ),
 check_day_stats AS (
     SELECT
-        COUNT_IF(state_abbr IS NULL OR outage_date IS NULL) AS null_keys,
-        COUNT_IF(NOT is_oe417_major AND NOT is_eaglei_large) AS from_neither_side
+        COALESCE(COUNT_IF(state_abbr IS NULL OR outage_date IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(NOT is_oe417_major AND NOT is_eaglei_large), 0) AS from_neither_side
     FROM workspace.outages.gold_oe417_check
 ),
 storm_ids AS (
@@ -663,14 +667,14 @@ event_readings AS (
     GROUP BY event_id
 ),
 event_totals AS (
-    SELECT COUNT_IF(r.event_id IS NULL OR ABS(e.customer_hours_lost - r.customer_hours) > 0.001) AS value
+    SELECT COALESCE(COUNT_IF(r.event_id IS NULL OR ABS(e.customer_hours_lost - r.customer_hours) > 0.001), 0) AS value
     FROM workspace.outages.gold_outage_events AS e
     LEFT JOIN event_readings AS r
         ON e.event_id = r.event_id
 ),
 checks AS (
     SELECT 'reading_not_in_one_event' AS check_name, 'silver_outages' AS table_name,
-           COUNT_IF(events <> 1) AS value,
+           COALESCE(COUNT_IF(events <> 1), 0) AS value,
            'Qualifying readings that sit in no event or in more than one (D-040)' AS description
     FROM reading_events
     UNION ALL
@@ -713,10 +717,10 @@ storm_rows AS (
 storm_counts AS (
     SELECT
         year,
-        COUNT_IF(NOT eaglei_covered) AS not_covered,
-        COUNT_IF(eaglei_covered AND match_rule = 'no_timing_signal') AS no_timing_signal,
-        COUNT_IF(eaglei_covered AND match_rule = 'no_grid_damage') AS no_grid_damage,
-        COUNT_IF(eaglei_covered AND match_rule IS NULL) AS type_not_listed
+        COALESCE(COUNT_IF(NOT eaglei_covered), 0) AS not_covered,
+        COALESCE(COUNT_IF(eaglei_covered AND match_rule = 'no_timing_signal'), 0) AS no_timing_signal,
+        COALESCE(COUNT_IF(eaglei_covered AND match_rule = 'no_grid_damage'), 0) AS no_grid_damage,
+        COALESCE(COUNT_IF(eaglei_covered AND match_rule IS NULL), 0) AS type_not_listed
     FROM storm_rows
     GROUP BY year
 ),
@@ -727,16 +731,16 @@ excluded_rows AS (
 excluded_counts AS (
     SELECT
         c.year,
-        COUNT_IF(x.reason = 'marine_zone') AS marine_zone,
-        COUNT_IF(x.reason = 'outside_eaglei_area') AS outside_eaglei_area,
-        COUNT_IF(x.reason = 'zone_not_found') AS zone_not_found
+        COALESCE(COUNT_IF(x.reason = 'marine_zone'), 0) AS marine_zone,
+        COALESCE(COUNT_IF(x.reason = 'outside_eaglei_area'), 0) AS outside_eaglei_area,
+        COALESCE(COUNT_IF(x.reason = 'zone_not_found'), 0) AS zone_not_found
     FROM storm_counts AS c
     LEFT JOIN excluded_rows AS x
         ON c.year = x.year
     GROUP BY c.year
 ),
 match_counts AS (
-    SELECT year, COUNT_IF(match_approximate) AS matched_approximate
+    SELECT year, COALESCE(COUNT_IF(match_approximate), 0) AS matched_approximate
     FROM workspace.outages.gold_event_storm_match
     GROUP BY year
 ),
@@ -753,9 +757,9 @@ oe417_incidents AS (
 oe417_counts AS (
     SELECT
         year,
-        COUNT_IF(is_major) AS majors,
-        COUNT_IF(is_major AND no_state) AS majors_no_state,
-        COUNT_IF(is_major AND NOT no_state AND no_start) AS majors_no_start
+        COALESCE(COUNT_IF(is_major), 0) AS majors,
+        COALESCE(COUNT_IF(is_major AND no_state), 0) AS majors_no_state,
+        COALESCE(COUNT_IF(is_major AND NOT no_state AND no_start), 0) AS majors_no_start
     FROM oe417_incidents
     GROUP BY year
 ),
