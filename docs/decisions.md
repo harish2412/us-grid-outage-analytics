@@ -1412,6 +1412,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - A marker cannot sit inside a quoted literal, so `${run_started_at}` in `90_quality_checks.sql` now stands for a whole timestamp expression. `quality.sections()` fills `TIMESTAMP '<time>'` for the local runners, and the build script fills `CAST(:run_started_at AS TIMESTAMP)`. The local rendered SQL is the same as before.
   - A retried or repaired gate writes its checks again. The delete first removes this run's rows for that layer, so each check keeps one row.
 - **Why:** a gate must fail the task itself, or the job would carry on past bad data. One time stamp for the whole run keeps the compare step and `tests/test_full_data.py` working, since both read the latest run as one set of rows.
+- **Later changes:** D-101 found that a repair gets a new start time. Readers now take the latest run of each layer.
 - **Check:** with a run time that has no rows, the check statement failed with `USER_RAISED_EXCEPTION` and the message "No quality results were written for the silver layer". Running the whole silver gate a second time for the first job run left 29 silver rows, not 58. The start time carries milliseconds, like 00:29:21.430. My first try of that test passed the time without them and wrote 29 silver rows under a separate time stamp. I deleted exactly those rows by their time stamp and layer.
 - **Rows affected:** none in the pipeline tables.
 
@@ -1438,3 +1439,14 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Comparison:** the compare step after the run matched all 229 rows. The latest run in `gold_quality_results` has 30 bronze, 29 silver and 79 gold rows under one time stamp, so all three gates shared the job's start time.
 - **Speed:** the job took 233 seconds. In the D-099 run, the SQL step of the local runner took 282 seconds, from the first bronze table to the end of the gold gate. I think most of the gap is the runner's extra work, with one round trip per statement and a row count after every table.
 - **Rows affected:** none beyond the new history rows in `gold_quality_results`.
+
+## D-101: A repaired run gets a new time stamp
+
+- **What:** I tested the repair path on Databricks. I set the expected row count of `silver_oe417` to 17430 in config, deployed and started the job. Run 47975936922856 failed after 311 seconds. Bronze, the bronze gate and silver passed. The silver gate failed on its first attempt and on its retry, and the three gold tasks were skipped. I put the config back to 1743, deployed again and ran `databricks jobs repair-run 47975936922856 --rerun-all-failed-tasks`. The repair finished with SUCCESS in 72 seconds.
+- **Result:**
+  - The retry kept the job's start time. The silver gate deleted its first attempt's rows and wrote 29 again.
+  - The repair got a new start time. `{{job.start_time.iso_datetime}}` held 00:56:54.707, the time the repair started, while the run started at 00:50:45.358. The repaired silver gate wrote 29 rows and the gold gate 79 rows under the new time. Bronze kept its 30 rows under the first time.
+  - The failed silver rows stay under the first time, since the history is append-only.
+- **Change:** the latest time stamp no longer holds all three layers after a repair. The compare step in `scripts/run_databricks.py` and `tests/test_full_data.py` now take the latest run of each layer. A repair never rebuilds the layers before the failed task, so each layer's latest checks still describe the tables as they are. `docs/runbook.md` explains the repair and shows the query.
+- **Check:** the next normal run, 862132583426743, passed every task in 283 seconds, and the compare step matched all 229 rows.
+- **Rows affected:** none in the pipeline tables. `gold_quality_results` keeps the 30 + 29 failed-run rows and the repair's 29 + 79 rows as history.

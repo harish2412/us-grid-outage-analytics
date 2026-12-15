@@ -89,11 +89,17 @@ def test_latest_quality_run_passed(full_db) -> None:
     _, con = full_db
     rows = con.execute(
         """
-        SELECT layer, COUNT(*), COUNT(*) FILTER (WHERE NOT passed)
-        FROM outages.gold_quality_results
-        WHERE run_started_at = (SELECT MAX(run_started_at) FROM outages.gold_quality_results)
-        GROUP BY layer
-        ORDER BY layer
+        WITH latest AS (
+            SELECT layer, MAX(run_started_at) AS run_started_at
+            FROM outages.gold_quality_results
+            GROUP BY layer
+        )
+        SELECT q.layer, COUNT(*), COUNT(*) FILTER (WHERE NOT q.passed)
+        FROM outages.gold_quality_results AS q
+        INNER JOIN latest AS l
+            ON l.layer = q.layer AND l.run_started_at = q.run_started_at
+        GROUP BY q.layer
+        ORDER BY q.layer
         """
     ).fetchall()
     assert rows == [("bronze", 30, 0), ("gold", 79, 0), ("silver", 29, 0)]

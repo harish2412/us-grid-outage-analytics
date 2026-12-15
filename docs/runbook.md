@@ -56,7 +56,7 @@ A failed task has already been retried once. When it still fails, the run stops 
 
 1. Open the run page from the `job-run` output and read the error of the failed task.
 2. Fix the cause. If the fix is in the SQL or config, run `uv run python tasks.py job-deploy` again.
-3. Repair the run. Repair reruns the failed task and every task after it, and keeps the tasks that passed. In the workspace I click Repair run. From the CLI it is
+3. Repair the run. Repair reruns the failed task and the tasks that were skipped after it, and keeps the tasks that passed. It runs the files of the latest deploy, so a fix deployed after the failure is picked up. In the workspace I click Repair run. From the CLI it is
 
 ```
 databricks jobs repair-run <run_id> --rerun-all-failed-tasks --profile DEFAULT
@@ -64,7 +64,24 @@ databricks jobs repair-run <run_id> --rerun-all-failed-tasks --profile DEFAULT
 
 4. Show the result with `uv run python scripts/run_job.py --run-id <run_id>`, then run `uv run python scripts/run_databricks.py --steps compare`.
 
-Every SQL task can safely run twice. The pipeline files use `CREATE OR REPLACE TABLE`, and each gate first deletes its own rows for the run before it writes them again.
+Every SQL task can safely run twice. The pipeline files use `CREATE OR REPLACE TABLE` or replace a fixed range of rows, and each gate first deletes its own rows for the run before it writes them again.
+
+### What a repair does to the quality history
+
+I tested this in D-101. I set a wrong expected row count for `silver_oe417` in config, deployed and ran the job. The silver gate failed, retried once and failed again, and the three gold tasks were skipped. Then I put the config back, deployed again and repaired the run.
+
+| Task | First run | Repair |
+|---|---|---|
+| bronze, bronze_gate, silver | passed | kept |
+| silver_gate | failed twice | passed |
+| gold_events, gold_storms_reliability, gold_gate | skipped | passed |
+
+- An automatic retry keeps the job's start time. The retry deleted the first attempt's silver rows and wrote 29 again, not 58.
+- A repair gets a new start time. `{{job.start_time.iso_datetime}}` is the time the repair started, not the time the run started. The repaired silver gate and the gold gate wrote their rows under the repair's time, and bronze kept the first run's time.
+- The failed silver rows stay in `gold_quality_results` under the first run's time. The history is append-only, so that failure stays visible.
+- So the latest time stamp no longer holds all three layers after a repair. Every reader takes the latest run of each layer instead. A repair never rebuilds the layers before the failed task, so each layer's latest checks describe the tables as they are now. The compare step and `tests/test_full_data.py` do the same.
+
+The repair took 72 seconds. The next normal run passed every task and the compare step.
 
 ## A failed quality gate
 
@@ -73,10 +90,16 @@ A gate task fails with a message like `QUALITY GATE FAILED after the silver laye
 1. Find the failed checks. The message names the run time. In the SQL editor I run
 
 ```sql
-SELECT check_type, check_name, table_name, year, value, min_value, max_value, description
-FROM workspace.outages.gold_quality_results
-WHERE run_started_at = (SELECT MAX(run_started_at) FROM workspace.outages.gold_quality_results)
-  AND passed = FALSE;
+WITH latest AS (
+    SELECT layer, MAX(run_started_at) AS run_started_at
+    FROM workspace.outages.gold_quality_results
+    GROUP BY layer
+)
+SELECT q.layer, q.check_type, q.check_name, q.table_name, q.year, q.value, q.min_value, q.max_value, q.description
+FROM workspace.outages.gold_quality_results AS q
+INNER JOIN latest AS l
+    ON l.layer = q.layer AND l.run_started_at = q.run_started_at
+WHERE q.passed = FALSE;
 ```
 
 2. Decide what kind of failure it is.

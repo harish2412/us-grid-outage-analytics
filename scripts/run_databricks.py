@@ -689,17 +689,18 @@ CHECKS = [
         OE417_CHECK_YEARS,
     ),
     (
-        "Quality checks of the latest run (D-085)",
+        "Quality checks of the latest run of each layer (D-085, D-101)",
         ["layer", "checks", "with limits", "failed"],
         """
         WITH latest AS (
-            SELECT MAX(run_started_at) AS run_started_at
+            SELECT layer, MAX(run_started_at) AS run_started_at
             FROM {schema}.gold_quality_results
+            GROUP BY layer
         )
         SELECT q.layer, COUNT(*), COUNT(q.passed), COUNT_IF(NOT q.passed)
         FROM {schema}.gold_quality_results AS q
         INNER JOIN latest AS l
-            ON l.run_started_at = q.run_started_at
+            ON l.layer = q.layer AND l.run_started_at = q.run_started_at
         GROUP BY q.layer
         ORDER BY q.layer
         """,
