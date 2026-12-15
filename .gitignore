@@ -14,6 +14,8 @@ __pycache__/
 .ruff_cache/
 dbt/target/
 dbt/dbt_packages/
+# The dbt profile is local, only profiles.yml.example is committed (D-112)
+dbt/profiles.yml
 # Rendered job SQL and the bundle's local state (D-097)
 build/
 .databricks/

@@ -1,0 +1,28 @@
+version: 2
+
+sources:
+  - name: outages
+    description: >
+      The pipeline tables that sql/databricks/ builds in workspace.outages. dbt only reads them.
+      Gold is already cleaned and typed, so the marts select from it directly (D-114).
+    database: workspace
+    schema: outages
+    tables:
+      - name: gold_outage_events
+        description: One row per county outage event, from 03_gold_events.sql (D-038 to D-044, D-104).
+      - name: gold_event_storm_match
+        description: The storm that best explains each outage event, or unmatched (D-068 to D-071).
+      - name: gold_county_reliability
+        description: Customer-hours per 1,000 customers per county and year, with ranks and the fixed cohort flag (D-072, D-105, D-108).
+      - name: gold_state_reliability
+        description: Customer-hours per 1,000 customers per state and year, with Puerto Rico capped at the island total (D-073).
+      - name: gold_year_totals
+        description: Yearly totals over every county and over the fixed cohort (D-108).
+      - name: gold_utility_reliability
+        description: EIA-861 SAIDI and SAIFI per utility, state and year, ranked within size band and standard (D-074).
+      - name: dim_county_customers
+        description: The one denominator per county from silver (D-021, D-033, D-058, D-105, D-106).
+      - name: bronze_state_regions
+        description: State lookup with census and FEMA regions, loaded from data/reference/state_regions.csv (D-029, D-034).
+      - name: bronze_ct_planning_regions
+        description: Connecticut's old counties and the planning regions they overlap, from data/reference/ct_planning_regions.csv (D-105).

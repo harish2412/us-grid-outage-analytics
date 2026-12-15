@@ -1,0 +1,23 @@
+# Copy this file to dbt/profiles.yml. scripts/run_dbt.py copies it for you the first time.
+# Git ignores dbt/profiles.yml. Keep credentials out of both files.
+#
+# databricks reads the same three values as scripts/run_databricks.py. run_dbt.py loads them
+# from .env, so they never appear here.
+# duckdb builds the marts inside a DuckDB file named workspace.duckdb, so the catalog is
+# called workspace, as on Databricks. CI uses it on the test fixture.
+us_grid_outage_analytics:
+  target: databricks
+  outputs:
+    databricks:
+      type: databricks
+      catalog: workspace
+      schema: outages_marts
+      host: "{{ env_var('DATABRICKS_SERVER_HOSTNAME') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
+      token: "{{ env_var('DATABRICKS_TOKEN') }}"
+      threads: 4
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH') }}"
+      schema: outages_marts
+      threads: 4

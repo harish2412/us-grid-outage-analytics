@@ -1,0 +1,196 @@
+version: 2
+
+models:
+  - name: dim_county
+    description: >
+      One row per county code that reports outages in any year. That covers counties, the
+      Puerto Rico LUMA regions and Connecticut's planning regions. The Puerto Rico island total
+      under 72000 is a state denominator, not a county, so it stays out (D-033).
+    columns:
+      - name: fips_code
+        description: Five-digit county FIPS code as text. Every join in the project uses it.
+        data_tests:
+          - unique
+          - not_null
+      - name: county
+        description: County name as EAGLE-I spells it in the latest year the county reports.
+        data_tests:
+          - not_null
+      - name: state_abbr
+        description: Two-letter state code.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: state_abbr
+      - name: state
+        description: State name.
+      - name: census_region
+        description: Census region, or Territory for Puerto Rico and the US Virgin Islands (D-029).
+      - name: census_division
+        description: Census division, or Territory for Puerto Rico and the US Virgin Islands.
+      - name: fema_region
+        description: FEMA region number from 1 to 10. Puerto Rico and the US Virgin Islands are in Region 2.
+      - name: pr_region
+        description: LUMA region for Puerto Rico rows. Empty everywhere else.
+      - name: geography_type
+        description: >
+          county for a county or county equivalent, pr_region for a Puerto Rico LUMA region and
+          ct_planning_region for one of Connecticut's nine planning regions (D-105).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [county, pr_region, ct_planning_region]
+      - name: ct_linked_fips
+        description: >
+          For an old Connecticut county, the planning regions it overlaps. For a planning region,
+          the old counties it overlaps. Codes are sorted and separated by commas. Empty outside
+          Connecticut.
+      - name: customers
+        description: >
+          The county's one denominator for every year, in customers (D-021). Empty when the
+          county has none (D-022).
+      - name: denominator_source
+        description: Which rule chose the denominator (D-021, D-058, D-105, D-106).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [eaglei_2024, eaglei_evidence, mcc_evidence, mcc_fallback, mcc_referee, ct_crosswalk, none]
+      - name: has_denominator
+        description: True when the county has a denominator. Per-1,000 figures need one.
+        data_tests:
+          - not_null
+      - name: ranking_eligible
+        description: >
+          True when the county has at least 1,000 customers and is not a Puerto Rico region
+          (D-023, D-042). The county year fact also leaves out Connecticut's rows of 2025.
+        data_tests:
+          - not_null
+      - name: in_fixed_cohort
+        description: True when the county reports in every study year and is comparable across them (D-108).
+        data_tests:
+          - not_null
+      - name: first_year
+        description: First year the county reports.
+        data_tests:
+          - not_null
+      - name: last_year
+        description: Last year the county reports.
+        data_tests:
+          - not_null
+
+  - name: dim_state
+    description: The 50 states, DC, Puerto Rico and the US Virgin Islands, with their census and FEMA regions.
+    columns:
+      - name: state_abbr
+        description: Two-letter state code.
+        data_tests:
+          - unique
+          - not_null
+      - name: state_fips
+        description: Two-digit state FIPS code as text, the first two digits of each county code.
+        data_tests:
+          - unique
+          - not_null
+      - name: state
+        description: State name.
+        data_tests:
+          - not_null
+      - name: census_region
+        description: Census region, or Territory for Puerto Rico and the US Virgin Islands (D-029).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Northeast, Midwest, South, West, Territory]
+      - name: census_division
+        description: Census division, or Territory for Puerto Rico and the US Virgin Islands.
+        data_tests:
+          - not_null
+      - name: fema_region
+        description: FEMA region number from 1 to 10.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+                quote: false
+
+  - name: dim_date
+    description: >
+      One row per UTC day, in whole calendar years from the first event start to the last event
+      end. Event dates in the facts are UTC days too.
+    columns:
+      - name: date_day
+        description: The day.
+        data_tests:
+          - unique
+          - not_null
+      - name: year
+        description: Calendar year.
+      - name: quarter
+        description: Quarter from 1 to 4.
+      - name: month
+        description: Month from 1 to 12.
+      - name: month_name
+        description: Month name, like January.
+      - name: day_of_month
+        description: Day of the month from 1 to 31.
+      - name: iso_day_of_week
+        description: Day of the week from 1 for Monday to 7 for Sunday.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+                quote: false
+      - name: day_name
+        description: Day name, like Monday.
+      - name: is_weekend
+        description: True on Saturday and Sunday.
+
+  - name: dim_event_type
+    description: >
+      The NOAA storm types that explain at least one outage event, in their severity order, plus
+      unmatched for events no storm explains (D-068 to D-070).
+    columns:
+      - name: storm_event_type
+        description: NOAA event type, like Thunderstorm Wind, or unmatched.
+        data_tests:
+          - unique
+          - not_null
+      - name: severity_rank
+        description: >
+          Place in the severity order in config. 1 is the most severe and wins when several
+          storms match one event. Empty for unmatched.
+        data_tests:
+          - unique
+      - name: is_storm
+        description: False only for unmatched.
+        data_tests:
+          - not_null
+
+  - name: dim_utility
+    description: One row per EIA utility number that reports reliability in any year (D-063).
+    columns:
+      - name: utility_number
+        description: EIA utility number.
+        data_tests:
+          - unique
+          - not_null
+      - name: utility_name
+        description: Utility name in the latest year it reports.
+        data_tests:
+          - not_null
+      - name: ownership
+        description: EIA ownership type, like Cooperative or Investor Owned.
+      - name: states_reported
+        description: How many states the utility reports reliability for, over all years.
+        data_tests:
+          - not_null
+      - name: first_year
+        description: First year the utility reports.
+      - name: last_year
+        description: Last year the utility reports.

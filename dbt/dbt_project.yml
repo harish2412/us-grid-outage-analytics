@@ -1,0 +1,27 @@
+name: us_grid_outage_analytics
+version: "1.0.0"
+config-version: 2
+profile: us_grid_outage_analytics
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: [target, dbt_packages]
+
+flags:
+  send_anonymous_usage_stats: false
+
+# Copies of two values in config/pipeline.yml, so dbt runs on its own.
+# tests/test_dbt_project.py fails if they differ from config (D-115).
+vars:
+  ranking_min_customers: 1000   # eaglei.cleaning.ranking_min_customers (D-023)
+  flat_reading_flag_hours: 24   # eaglei.events.flat_reading_flag_hours (D-044)
+
+models:
+  us_grid_outage_analytics:
+    marts:
+      +materialized: table
+      +persist_docs:
+        relation: true
+        columns: true

@@ -1,0 +1,11 @@
+[project]
+name = "us-grid-outage-dbt"
+version = "0.1.0"
+description = "dbt star schema over the gold tables, in its own environment (D-112)"
+authors = [{ name = "Harish Padmanabhan" }]
+requires-python = ">=3.12"
+dependencies = [
+    "dbt-databricks>=1.13.1",
+    "dbt-duckdb>=1.12.0",
+    "duckdb==2.0.1",
+]

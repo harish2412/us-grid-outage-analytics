@@ -1,0 +1,408 @@
+version: 2
+
+models:
+  - name: fct_outage_events
+    description: >
+      One row per county outage event from gold_outage_events. An event runs from its first
+      qualifying reading to its last, and short gaps inside it do not split it (D-039 to D-041).
+      The flags stay on every row, so a dashboard can footnote or filter them.
+    data_tests:
+      - expression_is_true:
+          name: fct_outage_events_not_after_start
+          arguments:
+            expression: event_end > event_start AND duration_hours > 0
+      - expression_is_true:
+          name: fct_outage_events_hours_outside_raw
+          arguments:
+            expression: customer_hours_lost >= 0 AND customer_hours_lost <= customer_hours_lost_raw
+      - expression_is_true:
+          name: fct_outage_events_peak_below_threshold
+          arguments:
+            expression: peak_customers_out >= event_threshold
+      - expression_is_true:
+          name: fct_outage_events_empty_hours_outside_event
+          arguments:
+            expression: empty_hours >= 0 AND empty_hours < duration_hours
+    columns:
+      - name: event_id
+        description: County FIPS code, a dash and the start time in UTC as year, month, day, hour and minute (D-042).
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_event_storm')
+                field: event_id
+      - name: fips_code
+        description: County of the event.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_county')
+                field: fips_code
+      - name: state_abbr
+        description: State of the event.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: state_abbr
+      - name: year
+        description: UTC year of the event start. An event that crosses New Year counts in the year it started (D-107).
+        data_tests:
+          - not_null
+      - name: event_start_date
+        description: UTC day of the event start.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: event_end_date
+        description: UTC day of the event end.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: event_start
+        description: Slot of the first qualifying reading, in UTC.
+        data_tests:
+          - not_null
+      - name: event_end
+        description: Slot of the last qualifying reading plus 15 minutes, in UTC. The end is exclusive (D-041).
+        data_tests:
+          - not_null
+      - name: duration_hours
+        description: Hours from event_start to event_end. Bridged gaps inside the event add time.
+      - name: peak_customers_out
+        description: Highest qualifying reading in the event, before the cap.
+      - name: customer_hours_lost
+        description: >
+          Customer-hours lost. Each qualifying reading counts 15 minutes, capped at the county's
+          customer count (D-024, D-041). Gaps, dropouts and empty slots inside the event add none.
+      - name: customer_hours_lost_raw
+        description: Customer-hours lost before the cap.
+      - name: county_customers
+        description: The county's denominator (D-021). Empty when it has none.
+      - name: peak_out_per_1000
+        description: Peak customers out per 1,000 customers. Empty without a denominator.
+      - name: customer_hours_per_1000
+        description: Customer-hours lost per 1,000 customers. Empty without a denominator.
+      - name: event_threshold
+        description: Customers out a reading needs to qualify, the larger of 100 and 0.20% of the county's customers rounded up (D-039).
+      - name: ranking_eligible
+        description: True when the county has at least 1,000 customers and is not a Puerto Rico region (D-042).
+        data_tests:
+          - not_null
+      - name: spans_feed_gap
+        description: True when a nationwide feed gap or a short county gap sits inside the event (D-025, D-038).
+        data_tests:
+          - not_null
+      - name: spans_dropout
+        description: True when a feed dropout sits inside the event and was skipped (D-026, D-078).
+        data_tests:
+          - not_null
+      - name: implausible_readings
+        description: True when the event holds a reading above twice the customer count, left out of its figures (D-028).
+        data_tests:
+          - not_null
+      - name: flat_reading_hours
+        description: Longest run of identical readings in the event, in hours (D-044).
+      - name: possible_frozen_feed
+        description: >
+          True when flat_reading_hours is above 24, the frozen feed limit in config (D-044). These
+          events stay in the data. Duration analyses leave them out or footnote them.
+        data_tests:
+          - not_null
+      - name: empty_hours
+        description: Hours of empty 2025 slots inside the event, which add no customer-hours (D-103, D-104).
+
+  - name: fct_event_storm
+    description: >
+      One row per outage event with the NOAA storm that best explains it, from
+      gold_event_storm_match. A storm matches from its begin time to one hour after its end in
+      the same county, and the most severe type wins (D-068 to D-071).
+    data_tests:
+      - expression_is_true:
+          name: fct_event_storm_empty_matches
+          arguments:
+            expression: NOT is_matched OR (overlap_hours > 0 AND candidate_storms >= 1)
+    columns:
+      - name: event_id
+        description: The outage event. One row per event.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_outage_events')
+                field: event_id
+      - name: fips_code
+        description: County of the event.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_county')
+                field: fips_code
+      - name: state_abbr
+        description: State of the event.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: state_abbr
+      - name: year
+        description: UTC year of the event start.
+        data_tests:
+          - not_null
+      - name: event_start_date
+        description: UTC day of the event start.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: storm_event_type
+        description: NOAA type of the winning storm, or unmatched.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_event_type')
+                field: storm_event_type
+      - name: is_matched
+        description: True when a storm explains the event.
+        data_tests:
+          - not_null
+      - name: storm_event_id
+        description: NOAA event id of the winning storm. Empty when unmatched.
+      - name: storm_episode_id
+        description: NOAA episode id of the winning storm. Empty when unmatched.
+      - name: storm_begin_utc
+        description: Storm begin time in UTC, converted from NOAA's local time (D-061).
+      - name: storm_end_utc
+        description: Storm end time in UTC.
+      - name: overlap_hours
+        description: Hours the storm window overlaps the event.
+      - name: candidate_storms
+        description: How many storms matched the event before the severity order picked one.
+      - name: match_approximate
+        description: >
+          True when the storm's county had to be estimated, like a 2025 storm on an old
+          Connecticut county that reaches the planning regions it overlaps (D-062, D-105).
+
+  - name: fct_county_year
+    description: >
+      One row per county and year it reports, from gold_county_reliability. Customer-hours per
+      1,000 customers come from the outage events (D-072).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year, fips_code]
+      - expression_is_true:
+          name: fct_county_year_negative_rates
+          arguments:
+            expression: customer_hours_per_1000 >= 0
+      - expression_is_true:
+          name: fct_county_year_ranked_not_eligible
+          arguments:
+            expression: rank_in_year IS NULL OR ranking_eligible
+    columns:
+      - name: year
+        description: Year.
+        data_tests:
+          - not_null
+      - name: fips_code
+        description: County.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_county')
+                field: fips_code
+      - name: state_abbr
+        description: State of the county.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: state_abbr
+      - name: customers
+        description: The county's denominator, the same every year (D-021). Empty when it has none.
+      - name: events
+        description: Outage events that started in the county that year.
+        data_tests:
+          - not_null
+      - name: customer_hours_lost
+        description: Customer-hours lost in those events, capped (D-024).
+        data_tests:
+          - not_null
+      - name: customer_hours_per_1000
+        description: Customer-hours lost per 1,000 customers. Empty without a denominator.
+      - name: ranking_eligible
+        description: >
+          True when the county can be ranked that year. It needs at least 1,000 customers, must
+          not be a Puerto Rico region and must not be a Connecticut row of 2025 (D-023, D-105).
+        data_tests:
+          - not_null
+      - name: rank_in_year
+        description: Rank among eligible counties that year by customer-hours per 1,000. Rank 1 lost the most.
+      - name: geography_change
+        description: superseded for Connecticut's old counties in 2025 and replacement for its planning regions. Empty otherwise (D-105).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [superseded, replacement]
+      - name: in_fixed_cohort
+        description: True when the county is in the fixed cohort of comparable counties (D-108).
+        data_tests:
+          - not_null
+
+  - name: fct_state_year
+    description: >
+      One row per state and year, from gold_state_reliability. Use it for state figures instead
+      of adding up counties. Puerto Rico is capped at the island total (D-073) and Connecticut's
+      2025 customers count once (D-105).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year, state_abbr]
+      - expression_is_true:
+          name: fct_state_year_negative_rates
+          arguments:
+            expression: customer_hours_per_1000 >= 0
+    columns:
+      - name: year
+        description: Year.
+        data_tests:
+          - not_null
+      - name: state_abbr
+        description: State.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: state_abbr
+      - name: counties_reporting
+        description: Counties of the state that report that year.
+      - name: counties_with_denominator
+        description: Of those, the counties with a denominator. Only they count in the state figures.
+      - name: customers
+        description: Customers of the counties with a denominator, or the island total for Puerto Rico.
+      - name: events
+        description: Outage events in those counties that year.
+      - name: customer_hours_lost
+        description: Customer-hours lost in those events, capped.
+      - name: customer_hours_per_1000
+        description: Customer-hours lost per 1,000 customers.
+      - name: rank_in_year
+        description: Rank among states that year by customer-hours per 1,000. Rank 1 lost the most.
+
+  - name: fct_year_totals
+    description: >
+      Two rows per year from gold_year_totals. all_counties covers every county outside Puerto
+      Rico that reports. fixed_cohort covers only the counties that report in every year, so a
+      change in its total is a change in outages and not in coverage (D-108).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year, county_set]
+    columns:
+      - name: year
+        description: Year.
+        data_tests:
+          - not_null
+      - name: county_set
+        description: all_counties or fixed_cohort.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [all_counties, fixed_cohort]
+      - name: counties_reporting
+        description: Counties in the set that report that year.
+        data_tests:
+          - not_null
+      - name: counties_with_denominator
+        description: Of those, the counties with a denominator.
+      - name: customers
+        description: Customers of the counties with a denominator.
+      - name: events
+        description: Outage events in the set that year.
+      - name: customer_hours_lost
+        description: Customer-hours lost in the counties with a denominator, capped.
+      - name: customer_hours_per_1000
+        description: Customer-hours lost per 1,000 customers.
+
+  - name: fct_utility_reliability
+    description: >
+      One row per utility, state and year from EIA-861, from gold_utility_reliability. SAIDI and
+      SAIFI are ranked within the same size band and reporting standard (D-063, D-074).
+      EAGLE-I is county-level, so utility comparisons come only from here.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year, utility_number, state_abbr]
+    columns:
+      - name: year
+        description: Year of the EIA-861 file.
+        data_tests:
+          - not_null
+      - name: utility_number
+        description: EIA utility number.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_utility')
+                field: utility_number
+      - name: state_abbr
+        description: State the row reports for.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: state_abbr
+      - name: reporting_standard
+        description: IEEE or Other. Ranks compare only rows with the same standard.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [IEEE, Other]
+      - name: customers
+        description: Customers the utility reports for the state.
+      - name: size_band
+        description: Size band by customers, from config (D-063). Empty when the utility reports no customers.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Under 10k, 10k to 100k, 100k to 1M, 1M and over]
+      - name: size_band_rank
+        description: Order of the size band, 1 for the smallest.
+      - name: saidi_with_med
+        description: Minutes without power per customer in the year, major event days included.
+      - name: saifi_with_med
+        description: Interruptions per customer in the year, major event days included.
+      - name: saidi_without_med
+        description: Minutes without power per customer in the year, major event days left out.
+      - name: saifi_without_med
+        description: Interruptions per customer in the year, major event days left out.
+      - name: saidi_with_med_rank
+        description: Rank by saidi_with_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+      - name: saifi_with_med_rank
+        description: Rank by saifi_with_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+      - name: saidi_without_med_rank
+        description: Rank by saidi_without_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+      - name: saifi_without_med_rank
+        description: Rank by saifi_without_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
