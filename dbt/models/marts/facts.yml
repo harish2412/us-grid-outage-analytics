@@ -28,6 +28,10 @@ models:
           arguments:
             expression: peak_at >= event_start AND peak_at < event_end
       - expression_is_true:
+          name: fct_outage_events_unverified_without_reason
+          arguments:
+            expression: is_unverified = (unverified_reason IS NOT NULL)
+      - expression_is_true:
           name: fct_outage_events_not_after_peak
           arguments:
             expression: restored_at IS NULL OR (restored_at > peak_at AND restored_at < t90_search_end)
@@ -150,6 +154,12 @@ models:
         description: The start of the county's next event or the end of the data, where the search for restored_at stops.
         data_tests:
           - not_null
+      - name: is_unverified
+        description: True when the event is listed in the unverified_events seed. Its numbers stay in every total, and dashboards mark it (D-141).
+        data_tests:
+          - not_null
+      - name: unverified_reason
+        description: Why the event is unverified, from the seed. Empty for every other event.
 
   - name: fct_event_storm
     description: >

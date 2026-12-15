@@ -1,0 +1,24 @@
+version: 2
+
+seeds:
+  - name: unverified_events
+    description: >
+      Events whose readings I do not trust but keep in the data, with the reason. A dashboard marks
+      them instead of hiding them (D-141).
+    config:
+      column_types:
+        event_id: string
+        unverified_reason: string
+        decision: string
+    columns:
+      - name: event_id
+        description: The event, as in fct_outage_events.
+        data_tests:
+          - unique
+          - not_null
+      - name: unverified_reason
+        description: Why the event's numbers cannot be trusted, in one or two plain sentences.
+        data_tests:
+          - not_null
+      - name: decision
+        description: The decisions in docs/decisions.md that explain it.

@@ -26,7 +26,11 @@ SELECT
     r.restored_at,
     r.t90_hours,
     r.t90_reached,
-    r.search_end AS t90_search_end
+    r.search_end AS t90_search_end,
+    u.event_id IS NOT NULL AS is_unverified,
+    u.unverified_reason
 FROM {{ source('outages', 'gold_outage_events') }} AS e
 LEFT JOIN {{ source('outages', 'gold_event_restoration') }} AS r
     ON e.event_id = r.event_id
+LEFT JOIN {{ ref('unverified_events') }} AS u
+    ON e.event_id = u.event_id

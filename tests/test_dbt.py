@@ -31,6 +31,7 @@ MART_ROWS = {
     "fct_utility_reliability": 35,
     "fct_oe417_incident": 14,
     "fct_restoration_features": 52,
+    "unverified_events": 1,
 }
 
 
