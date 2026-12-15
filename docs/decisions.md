@@ -1375,5 +1375,6 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 ## D-094: GitHub Actions runs the fast checks
 
 - **What:** `.github/workflows/ci.yml` runs on every push and pull request on `ubuntu-latest`. It installs uv with its cache on, runs `uv sync --locked`, then `ruff check .`, `sqlfluff lint sql/databricks` and `pytest -m "not slow"`. `tasks.py test` runs the same three commands. The README shows the badge.
+- **Linux run:** the first run passed every step in 25 seconds, with no fix needed for Linux. GitHub warned that `actions/checkout@v4` and `astral-sh/setup-uv@v6` still target Node.js 20, which runners are retiring, so I moved them to their current majors, v7 and v10.
 - **Why:** CI proves the code works on a clean Linux machine, not only on my Windows laptop. It uses no secrets and never calls Databricks, so it costs nothing and cannot leak credentials. `--locked` fails the build if `uv.lock` is out of date.
 - **Rows affected:** none.
