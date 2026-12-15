@@ -1,53 +1,124 @@
 -- Silver layer: one typed, deduplicated outage table for all years, with the reading-level
--- cleaning flags from docs/decisions.md (D-017 to D-033), and one denominator per county.
+-- cleaning flags from docs/decisions.md (D-017 to D-033), one denominator per county, and the
+-- county slots whose readings were all empty (D-103).
 --
 -- Placeholders written as a dollar sign and a name in braces are filled from config/pipeline.yml
 -- by scripts/sql_params.py before the file runs. The same rendered SQL runs on Databricks and, for testing, in DuckDB.
 --
 -- Rule order (D-031): normalize, dropouts, spikes, implausible, overcount. Flags never delete
 -- or change a reading, and each reading gets at most one flag.
+--
+-- D-107: a line "-- section <name>" starts each section, and the runners pick sections by load.
+-- A full load runs setup, source_full, stage, dim_full, dim_additions, views, write_full and
+-- finish, and rebuilds silver from every bronze year. An incremental load runs setup,
+-- source_incremental, stage, dim_additions, views, write_incremental and finish. It reads only
+-- the newest bronze year plus the silver rows of the hours before it, and replaces silver from
+-- the start of its rewrite window on. Both loads share every rule below.
+
+-- section setup
 
 SET TIME ZONE 'UTC';
 
--- Stage 1: normalized readings, one per county and slot, with the readings before and after
--- them. Dropouts (D-026) and spikes (D-027) both work from these neighbours.
-CREATE OR REPLACE TABLE workspace.outages.silver_readings_stage AS
+-- Every bronze EAGLE-I year under one set of column names, typed, with each reading floored to
+-- its slot. A new year adds one branch here.
+CREATE OR REPLACE VIEW workspace.outages.silver_bronze_view AS
 WITH raw_readings AS (
-    SELECT fips_code, county, state, customers_out, run_start_time,
+    SELECT 2022 AS file_year, fips_code, county, state, customers_out, run_start_time,
            CAST(NULL AS STRING) AS total_customers, source_file
     FROM workspace.outages.bronze_eaglei_2022
     UNION ALL
-    SELECT fips_code, county, state, sum AS customers_out, run_start_time,
-           CAST(NULL AS STRING) AS total_customers, source_file
+    SELECT 2023, fips_code, county, state, sum, run_start_time,
+           CAST(NULL AS STRING), source_file
     FROM workspace.outages.bronze_eaglei_2023
     UNION ALL
-    SELECT fips_code, county, state, customers_out, run_start_time,
+    SELECT 2024, fips_code, county, state, customers_out, run_start_time,
            total_customers, source_file
     FROM workspace.outages.bronze_eaglei_2024
+    UNION ALL
+    SELECT 2025, fips_code, county, state, customers_out, run_start_time,
+           CAST(NULL AS STRING), source_file
+    FROM workspace.outages.bronze_eaglei_2025
 ),
 typed AS (
     SELECT
-        LPAD(fips_code, 5, '0') AS fips_code,
+        file_year,
         county,
         state,
+        source_file,
         CAST(customers_out AS INT) AS customers_out,
         CAST(total_customers AS INT) AS total_customers,
         CAST(run_start_time AS TIMESTAMP) AS raw_time,
-        source_file
+        LPAD(fips_code, 5, '0') AS fips_code
     FROM raw_readings
-),
-floored AS (
-    SELECT
-        *,
-        DATE_TRUNC('HOUR', raw_time)
-            + INTERVAL '1' MINUTE * CAST(FLOOR(MINUTE(raw_time) / ${interval_minutes}) * ${interval_minutes} AS INT)
-            AS reading_time
-    FROM typed
-),
+)
+SELECT
+    *,
+    DATE_TRUNC('HOUR', raw_time)
+        + INTERVAL '1' MINUTE * CAST(FLOOR(MINUTE(raw_time) / ${interval_minutes}) * ${interval_minutes} AS INT)
+        AS reading_time
+FROM typed;
+
+-- section source_full
+
+CREATE OR REPLACE VIEW workspace.outages.silver_source_view AS
+SELECT
+    fips_code,
+    county,
+    state,
+    customers_out,
+    total_customers,
+    raw_time,
+    reading_time,
+    source_file,
+    FALSE AS is_context
+FROM workspace.outages.silver_bronze_view;
+
+-- section source_incremental
+
+-- The newest bronze year, plus the silver rows of the hours before it. A reading late in the
+-- year before can become a dropout or lose a spike neighbour once the new year's readings
+-- follow it, so silver is rewritten from the start of the rewrite window. Older rows are
+-- context only. They give the rewritten rows their neighbours and are never written.
+CREATE OR REPLACE VIEW workspace.outages.silver_source_view AS
+SELECT
+    fips_code,
+    county,
+    state,
+    customers_out,
+    total_customers,
+    reading_time AS raw_time,
+    reading_time,
+    source_file,
+    reading_time < ${silver_rewrite_from} AS is_context
+FROM workspace.outages.silver_outages
+WHERE year >= YEAR(${silver_context_from})
+  AND reading_time >= ${silver_context_from}
+  AND reading_time < ${load_year_start}
+UNION ALL
+SELECT
+    fips_code,
+    county,
+    state,
+    customers_out,
+    total_customers,
+    raw_time,
+    reading_time,
+    source_file,
+    FALSE
+FROM workspace.outages.silver_bronze_view
+WHERE file_year = ${load_year};
+
+-- section stage
+
+-- Stage 1: normalized readings, one per county and slot, with the readings before and after
+-- them. Dropouts (D-026) and spikes (D-027) both work from these neighbours. D-103: an empty
+-- customers_out value carries no reading, so it is left out here like a missing slot.
 -- D-032: when two rows share a county and slot, the later collection run wins.
-deduped AS (
+CREATE OR REPLACE TABLE workspace.outages.silver_readings_stage AS
+WITH deduped AS (
     SELECT *
-    FROM floored
+    FROM workspace.outages.silver_source_view
+    WHERE customers_out IS NOT NULL
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY fips_code, reading_time
         ORDER BY raw_time DESC, customers_out DESC, source_file DESC
@@ -61,6 +132,7 @@ SELECT
     customers_out,
     total_customers,
     source_file,
+    is_context,
     LAG(customers_out) OVER w AS prev_value,
     LAG(reading_time) OVER w AS prev_time,
     LEAD(customers_out) OVER w AS next_value,
@@ -158,6 +230,7 @@ SELECT
     r.total_customers,
     YEAR(r.reading_time) AS year,
     r.source_file,
+    r.is_context,
     d.fips_code IS NOT NULL AS is_dropout,
     COALESCE(
         d.fips_code IS NULL
@@ -177,8 +250,12 @@ LEFT JOIN workspace.outages.silver_dropouts_stage AS dp
 LEFT JOIN workspace.outages.silver_dropouts_stage AS dn
     ON r.fips_code = dn.fips_code AND r.next_time = dn.reading_time;
 
+-- section dim_full
+
 -- D-021, D-022, D-029: one denominator per county for all years, plus the Puerto Rico island
 -- total under FIPS 72000 (D-033). D-058 adds EIA-861 as a referee between the two sources.
+-- D-106: only the counties and readings of the evidence years count here, so a later year never
+-- moves a denominator. dim_additions adds the counties first seen after them.
 CREATE OR REPLACE TABLE workspace.outages.dim_county_customers AS
 WITH county_2024 AS (
     SELECT fips_code, MAX(total_customers) AS customers_2024
@@ -200,7 +277,8 @@ clean_peak AS (
     FROM workspace.outages.silver_outages_stage AS s
     INNER JOIN county_2024 AS c
         ON s.fips_code = c.fips_code
-    WHERE NOT s.is_dropout
+    WHERE s.year <= ${denominator_evidence_last_year}
+      AND NOT s.is_dropout
       AND NOT s.is_jump
       AND s.customers_out <= ${implausible_factor} * c.customers_2024
     GROUP BY s.fips_code
@@ -243,6 +321,7 @@ referee_states AS (
 outage_counties AS (
     SELECT DISTINCT fips_code
     FROM workspace.outages.silver_outages_stage
+    WHERE year <= ${denominator_evidence_last_year}
 ),
 -- In a referee state the evidence rule runs the other way. A county keeps its 2024 value
 -- when that value is larger and a clean reading is above MCC.
@@ -321,11 +400,69 @@ FROM all_denominators;
 COMMENT ON TABLE workspace.outages.dim_county_customers IS
     'One denominator per county for all years (D-021), with EIA-861 state totals as referee (D-058). FIPS 72000 is the Puerto Rico island total, for state-level metrics only (D-029, D-033).';
 
+-- section dim_additions
+
+-- D-105, D-106: counties first seen after the evidence years. A Connecticut planning region
+-- takes the population shares of the old counties it overlaps, times their denominators. Any
+-- other new county takes MCC, as a county without a 2024 value always has (D-021). In a
+-- referee state that is the referee branch. A state is a referee state when its counties
+-- carry one of the referee branches. Counties already in the dim never change.
+MERGE INTO workspace.outages.dim_county_customers AS d
+USING (
+    WITH mcc AS (
+        SELECT LPAD(county_fips, 5, '0') AS fips_code, CAST(customers AS INT) AS mcc_customers
+        FROM workspace.outages.bronze_mcc
+        WHERE TRY_CAST(county_fips AS INT) IS NOT NULL
+    ),
+    referee_states AS (
+        SELECT DISTINCT SUBSTR(fips_code, 1, 2) AS state_fips
+        FROM workspace.outages.dim_county_customers
+        WHERE denominator_source IN ('mcc_referee', 'eaglei_evidence', 'eaglei_fallback')
+    ),
+    ct_regions AS (
+        SELECT
+            x.region_fips AS fips_code,
+            CAST(ROUND(SUM(c.customers * CAST(x.old_county_share AS DOUBLE))) AS INT) AS customers
+        FROM workspace.outages.bronze_ct_planning_regions AS x
+        INNER JOIN workspace.outages.dim_county_customers AS c
+            ON x.old_county_fips = c.fips_code
+        GROUP BY x.region_fips
+    ),
+    stage_counties AS (
+        SELECT DISTINCT fips_code
+        FROM workspace.outages.silver_outages_stage
+    ),
+    placed AS (
+        SELECT
+            s.fips_code,
+            COALESCE(r.customers, m.mcc_customers) AS customers,
+            CASE
+                WHEN r.fips_code IS NOT NULL THEN 'ct_crosswalk'
+                WHEN m.mcc_customers IS NULL THEN 'none'
+                WHEN rs.state_fips IS NOT NULL THEN 'mcc_referee'
+                ELSE 'mcc_fallback'
+            END AS denominator_source
+        FROM stage_counties AS s
+        LEFT JOIN ct_regions AS r
+            ON s.fips_code = r.fips_code
+        LEFT JOIN mcc AS m
+            ON s.fips_code = m.fips_code
+        LEFT JOIN referee_states AS rs
+            ON rs.state_fips = SUBSTR(s.fips_code, 1, 2)
+    )
+    SELECT fips_code, customers, denominator_source, customers IS NOT NULL AS has_denominator
+    FROM placed
+) AS a
+    ON d.fips_code = a.fips_code
+WHEN NOT MATCHED THEN
+    INSERT (fips_code, customers, denominator_source, has_denominator)
+    VALUES (a.fips_code, a.customers, a.denominator_source, a.has_denominator);
+
+-- section views
+
 -- Final flags against the final denominator, in the D-031 order. Each flag only looks at
--- readings that no earlier rule has flagged. Liquid clustering on year and state (D-050).
-CREATE OR REPLACE TABLE workspace.outages.silver_outages
-CLUSTER BY (year, state_abbr)
-AS
+-- readings that no earlier rule has flagged. Context rows are not written.
+CREATE OR REPLACE VIEW workspace.outages.silver_flagged_view AS
 WITH regions AS (
     SELECT
         state_fips,
@@ -340,6 +477,7 @@ with_denominator AS (
     FROM workspace.outages.silver_outages_stage AS s
     LEFT JOIN workspace.outages.dim_county_customers AS d
         ON s.fips_code = d.fips_code
+    WHERE NOT s.is_context
 ),
 spike_flags AS (
     SELECT
@@ -360,6 +498,7 @@ implausible_flags AS (
 overcount_flags AS (
     SELECT
         *,
+        CASE WHEN SUBSTR(fips_code, 1, 2) = '72' THEN county END AS pr_region,
         COALESCE(
             NOT is_dropout AND NOT is_spike AND NOT is_implausible
             AND customers_out > denominator,
@@ -375,7 +514,7 @@ SELECT
     r.census_region,
     r.census_division,
     r.fema_region,
-    CASE WHEN SUBSTR(f.fips_code, 1, 2) = '72' THEN f.county END AS pr_region,
+    f.pr_region,
     f.reading_time,
     f.customers_out,
     f.total_customers,
@@ -389,14 +528,91 @@ FROM overcount_flags AS f
 LEFT JOIN regions AS r
     ON r.state_fips = SUBSTR(f.fips_code, 1, 2);
 
+-- D-103: county slots whose rows all had an empty customers_out value. Gold skips short runs
+-- of them like feed gaps (D-104).
+CREATE OR REPLACE VIEW workspace.outages.silver_empty_view AS
+WITH empty_rows AS (
+    SELECT fips_code, reading_time, YEAR(reading_time) AS year, MAX(source_file) AS source_file
+    FROM workspace.outages.silver_source_view
+    WHERE customers_out IS NULL
+      AND NOT is_context
+    GROUP BY fips_code, reading_time
+)
+SELECT
+    e.fips_code,
+    r.state_abbr,
+    e.reading_time,
+    e.year,
+    e.source_file
+FROM empty_rows AS e
+LEFT JOIN workspace.outages.silver_readings_stage AS s
+    ON e.fips_code = s.fips_code AND e.reading_time = s.reading_time
+LEFT JOIN workspace.outages.bronze_state_regions AS r
+    ON r.state_fips = SUBSTR(e.fips_code, 1, 2)
+WHERE s.fips_code IS NULL;
+
+-- section write_full
+
+-- Liquid clustering on year and state (D-050). The views hold the column lists, so the
+-- linter cannot count the columns of the writes below.
+-- noqa: disable=AM04
+CREATE OR REPLACE TABLE workspace.outages.silver_outages
+CLUSTER BY (year, state_abbr)
+AS
+SELECT * FROM workspace.outages.silver_flagged_view;
+
+CREATE OR REPLACE TABLE workspace.outages.silver_empty_slots
+CLUSTER BY (year, state_abbr)
+AS
+SELECT * FROM workspace.outages.silver_empty_view;
+
+-- section write_incremental
+
+-- D-107: REPLACE WHERE swaps exactly the rows its predicate covers, so every row before the
+-- rewrite window keeps its place. Empty slots never depend on later readings, so they are
+-- replaced from the start of the new year only. The linter reads REPLACE WHERE as a WHERE
+-- clause out of place.
+-- noqa: disable=LT14
+-- The first incremental load after D-103 finds no empty-slot table yet.
+CREATE TABLE IF NOT EXISTS workspace.outages.silver_empty_slots
+CLUSTER BY (year, state_abbr)
+AS
+SELECT * FROM workspace.outages.silver_empty_view
+WHERE FALSE;
+
+INSERT INTO workspace.outages.silver_outages
+REPLACE WHERE reading_time >= ${silver_rewrite_from}
+SELECT * FROM workspace.outages.silver_flagged_view;
+
+INSERT INTO workspace.outages.silver_empty_slots
+REPLACE WHERE reading_time >= ${load_year_start}
+SELECT * FROM workspace.outages.silver_empty_view;
+
+-- noqa: enable=AM04,LT14
+
+-- section finish
+
 COMMENT ON TABLE workspace.outages.silver_outages IS
     'EAGLE-I county readings, all years, typed and deduplicated, with cleaning flags (D-017 to D-033). Raw values are never changed.';
 
 COMMENT ON COLUMN workspace.outages.silver_outages.reading_time IS
     'UTC start of the 15-minute collection run, floored to the slot (D-017, D-020).';
 
+COMMENT ON TABLE workspace.outages.silver_empty_slots IS
+    'County slots where every row had an empty customers_out value, from 2025 on (D-103). They carry no reading.';
+
 -- A write this small can skip clustering, so cluster the files now.
 OPTIMIZE workspace.outages.silver_outages;
+
+OPTIMIZE workspace.outages.silver_empty_slots;
+
+DROP VIEW IF EXISTS workspace.outages.silver_flagged_view;
+
+DROP VIEW IF EXISTS workspace.outages.silver_empty_view;
+
+DROP VIEW IF EXISTS workspace.outages.silver_source_view;
+
+DROP VIEW IF EXISTS workspace.outages.silver_bronze_view;
 
 DROP TABLE IF EXISTS workspace.outages.silver_readings_stage;
 

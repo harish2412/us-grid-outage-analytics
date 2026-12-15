@@ -18,7 +18,7 @@ eaglei:
   figshare_version: 4
 
   # Years downloaded when --years is not given.
-  years: [2022, 2023, 2024]
+  years: [2022, 2023, 2024, 2025]
 
   # Yearly file name pattern on Figshare.
   outage_file_pattern: "eaglei_outages_{year}.csv"
@@ -79,6 +79,10 @@ eaglei:
       # D-058: a state whose 2024 total is more than this share above the EIA-861 customer
       # count, with MCC closer to EIA, starts from MCC instead. The evidence rule runs both ways.
       eia_referee_max_excess: 0.10
+      # D-106: only readings up to this year count as evidence, so a new year never moves a
+      # denominator. Counties first seen later take MCC, and Connecticut's planning regions
+      # take shares of the old counties (D-105).
+      evidence_last_year: 2024
     # D-023: counties below this denominator are left out of per-1,000 rankings.
     ranking_min_customers: 1000
     # D-024 / D-028: readings above the denominator are capped. Above this multiple
@@ -131,6 +135,18 @@ eaglei:
     # D-044: events whose flat_reading_hours exceed this are possible frozen feeds. They stay in
     # gold, and duration analyses leave them out or footnote them.
     flat_reading_flag_hours: 24
+    # D-104: a county's run of empty readings up to this long is skipped like a feed gap, so an
+    # outage on both sides stays one event. Longer runs count as missing slots.
+    max_bridged_empty_hours: 24
+
+  # D-107: an incremental load builds bronze and silver for the newest year in years only.
+  # Silver is rewritten from lookback_hours before that year starts, because a late reading's
+  # flags can depend on the readings after it. context_hours of older silver rows give the
+  # rewritten rows their neighbours and are not written. Both must cover the longest dropout
+  # low span plus two intervals.
+  incremental:
+    lookback_hours: 12
+    context_hours: 12
 
 # Storm, zone, reliability and disturbance sources (D-051 to D-057).
 sources:
@@ -151,6 +167,7 @@ sources:
       2022: "20261119"
       2023: "20261119"
       2024: "20261119"
+      2025: "20261119"
     raw_dir: data/raw/noaa_storms
     # Matching outage events to storms in gold (D-068 to D-071).
     match:
@@ -231,6 +248,7 @@ sources:
       bp19se23: 2023-09-19
       bp05mr24: 2024-03-05
       bp10se24: 2024-09-10
+      bp18mr25: 2025-03-18
     columns: [state, zone, cwa, name, state_zone, county, fips, time_zone, fe_area, lat, lon]
     raw_dir: data/raw/nws_zones
 
@@ -242,7 +260,7 @@ sources:
       - https://www.eia.gov/electricity/data/eia861/zip/f861{year}.zip
     # Workbooks extracted next to each zip. Service_Territory is the only county link in EIA-861.
     members: ["Reliability_{year}.xlsx", "Sales_Ult_Cust_{year}.xlsx", "Service_Territory_{year}.xlsx"]
-    years: [2022, 2023, 2024]
+    years: [2022, 2023, 2024, 2025]
     raw_dir: data/raw/eia861
     # D-063: utilities are compared within size bands by customer count. A band holds
     # utilities below its max_customers and at or above the band before it.
@@ -259,7 +277,7 @@ sources:
     file_url: https://doe417.pnnl.gov/summaries/{year}_Annual_Summary.{ext}
     # Years before this one are published only as old binary .xls files.
     xlsx_from_year: 2024
-    years: [2022, 2023, 2024]
+    years: [2022, 2023, 2024, 2025]
     raw_dir: data/raw/oe417
     # D-075: OE-417 major incidents are compared with large EAGLE-I state days.
     check:
@@ -269,6 +287,16 @@ sources:
       min_eaglei_customers: 50000
       # Days a matching record on the other side may be away from the state day.
       tolerance_days: 1
+
+  census_ct:
+    # Census crosswalk from Connecticut's eight old counties to its nine planning regions, which
+    # EAGLE-I uses from 2025-05-29, and town population estimates to split the old counties'
+    # denominators (D-105). scripts/ct_regions.py writes data/reference/ct_planning_regions.csv.
+    page_url: https://www.census.gov/programs-surveys/geography/technical-documentation/county-changes.html
+    crosswalk_url: https://www2.census.gov/geo/docs/reference/ct_change/ct_cou_to_cousub_crosswalk.txt
+    population_url: https://www2.census.gov/programs-surveys/popest/datasets/2020-2024/cities/totals/sub-est2024_9.csv
+    population_column: POPESTIMATE2024
+    raw_dir: data/raw/census_ct
 
   profile:
     output_doc: docs/data_profile_sources.md
@@ -317,31 +345,36 @@ quality:
       bronze_eaglei_2022: 25796465      # D-011
       bronze_eaglei_2023: 26101051
       bronze_eaglei_2024: 27701334
+      bronze_eaglei_2025: 30482141      # D-103
       bronze_mcc: 3234                  # D-019, 3,233 counties and the Grand Total row
       bronze_state_regions: 53          # D-034
-      bronze_noaa_storm_events: 215282  # D-052
-      bronze_nws_zone_counties: 33222   # D-053, seven versions
-      bronze_eia861_reliability: 2908   # D-054
-      bronze_eia861_sales: 8502
+      bronze_ct_planning_regions: 19    # D-105, one row per old county and region piece
+      bronze_noaa_storm_events: 288787  # D-052, D-102
+      bronze_nws_zone_counties: 38058   # D-053, D-102, eight versions
+      bronze_eia861_reliability: 3887   # D-054, D-102
+      bronze_eia861_sales: 11382
       bronze_oe417_2022: 390            # D-055
       bronze_oe417_2023: 348
       bronze_oe417_2024: 622
+      bronze_oe417_2025: 426            # D-102
       bronze_pr_municipio_regions: 78   # D-062
       bronze_oe417_event_types: 28      # D-065
       bronze_oe417_utility_states: 13   # D-080, D-083
     silver:
-      silver_outages: 79598850          # D-017
-      dim_county_customers: 3064        # D-033
-      silver_storm_events: 232415       # D-061
-      silver_storm_events_excluded: 8755
-      silver_utility_reliability: 2901  # D-063
-      silver_oe417: 1743                # D-064
+      silver_outages: 108108220         # D-017, D-103
+      silver_empty_slots: 1972650       # D-103
+      dim_county_customers: 3079        # D-033, D-106
+      silver_storm_events: 310527       # D-061, D-105
+      silver_storm_events_excluded: 11314
+      silver_utility_reliability: 3878  # D-063
+      silver_oe417: 2207                # D-064
     gold:
-      gold_collection_runs: 105216      # D-038
-      gold_event_thresholds: 3064       # one row per dim_county_customers row
-      gold_outage_events: 471622        # D-078
-      gold_event_storm_match: 471622    # D-071, one row per event
-      gold_county_reliability: 9176     # D-072, one row per county and year it reports
-      gold_state_reliability: 159       # D-073, 53 states and territories a year
-      gold_utility_reliability: 2901    # D-074, one row per silver row
-      gold_oe417_check: 1537            # D-075, D-078
+      gold_collection_runs: 140256      # D-038
+      gold_event_thresholds: 3079       # one row per dim_county_customers row
+      gold_outage_events: 635418        # D-078, D-104
+      gold_event_storm_match: 635418    # D-071, one row per event
+      gold_county_reliability: 12211    # D-072, one row per county and year it reports
+      gold_state_reliability: 212       # D-073, 53 states and territories a year
+      gold_year_totals: 8               # D-108, two rows a year
+      gold_utility_reliability: 3878    # D-074, one row per silver row
+      gold_oe417_check: 2009            # D-075, D-078

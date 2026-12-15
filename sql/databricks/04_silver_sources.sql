@@ -183,6 +183,25 @@ eaglei_counties AS (
     SELECT fips_code
     FROM workspace.outages.dim_county_customers
     WHERE fips_code <> '72000'
+),
+-- D-105: NOAA and the NWS zone files keep Connecticut's old counties after EAGLE-I moves to the
+-- planning regions. From the first region reading on, a storm in an old county reaches every
+-- region the county overlaps, flagged approximate. The filter on state_abbr keeps the scan on
+-- the Connecticut files of silver.
+ct_pieces AS (
+    SELECT DISTINCT old_county_fips, region_fips
+    FROM workspace.outages.bronze_ct_planning_regions
+),
+ct_regions AS (
+    SELECT DISTINCT region_fips
+    FROM ct_pieces
+),
+ct_switch AS (
+    SELECT MIN(s.reading_time) AS switch_time
+    FROM workspace.outages.silver_outages AS s
+    INNER JOIN ct_regions AS r
+        ON s.fips_code = r.region_fips
+    WHERE s.state_abbr = 'CT'
 )
 -- D-062: NOAA codes Puerto Rico by municipio and EAGLE-I by LUMA region. In 2022 EAGLE-I also
 -- reports Carolina (72031) apart from the San Juan region (72127), so San Juan region storms
@@ -203,9 +222,9 @@ SELECT
     c.location_source,
     c.zone_code,
     c.zone_version,
-    COALESCE(p.region_fips, c.fips_code) AS eaglei_fips,
+    COALESCE(x.region_fips, p.region_fips, c.fips_code) AS eaglei_fips,
     CASE WHEN p.region_fips = '72127' AND s.year = 2022 THEN '72031' END AS eaglei_fips_alt,
-    COALESCE(p.region_fips = '72127' AND s.year = 2022, FALSE) AS eaglei_match_approximate,
+    COALESCE(p.region_fips = '72127' AND s.year = 2022, FALSE) OR x.region_fips IS NOT NULL AS eaglei_match_approximate,
     k.fips_code IS NOT NULL AS eaglei_covered,
     COUNT(*) OVER (PARTITION BY s.event_id) AS event_county_count,
     s.damage_property_usd,
@@ -218,13 +237,17 @@ SELECT
 FROM event_counties AS c
 INNER JOIN workspace.outages.silver_storm_events_stage AS s
     ON c.event_id = s.event_id
+CROSS JOIN ct_switch AS w
+LEFT JOIN ct_pieces AS x
+    ON c.fips_code = x.old_county_fips
+   AND s.begin_utc >= w.switch_time
 LEFT JOIN workspace.outages.bronze_pr_municipio_regions AS p
     ON c.fips_code = p.municipio_fips
 LEFT JOIN eaglei_counties AS k
-    ON k.fips_code = COALESCE(p.region_fips, c.fips_code);
+    ON k.fips_code = COALESCE(x.region_fips, p.region_fips, c.fips_code);
 
 COMMENT ON TABLE workspace.outages.silver_storm_events IS
-    'NOAA storm events, one row per event per county, times in UTC (D-061). Damage, deaths and injuries are per event and repeat on each county row, so divide by event_county_count before adding across counties. Only rows with eaglei_covered can match an outage (D-062).';
+    'NOAA storm events, one row per event per county, times in UTC (D-061). Damage, deaths and injuries are per event and repeat on each county row, so divide by event_county_count before adding across counties. Only rows with eaglei_covered can match an outage (D-062). A Connecticut county after the switch to planning regions has one row per region it overlaps (D-105).';
 
 -- Every NOAA event that has no county row, with the reason.
 CREATE OR REPLACE TABLE workspace.outages.silver_storm_events_excluded AS
@@ -375,6 +398,11 @@ incidents AS (
            CAST(NULL AS STRING), alert_criteria, event_type, demand_loss_mw, customers_affected,
            source_row, source_file
     FROM workspace.outages.bronze_oe417_2024
+    UNION ALL
+    SELECT 2025, date_began, time_began, date_restored, time_restored, area_affected,
+           CAST(NULL AS STRING), alert_criteria, event_type, demand_loss_mw, customers_affected,
+           source_row, source_file
+    FROM workspace.outages.bronze_oe417_2025
 ),
 keyed AS (
     SELECT CONCAT(CAST(year AS STRING), '-', LPAD(source_row, 4, '0')) AS incident_id, *
@@ -422,6 +450,14 @@ local_times AS (
         ) AS restore_local
     FROM parsed_stamps
     GROUP BY incident_id
+),
+-- D-109: a restore time before the start is a filing error, so the restore is unknown.
+checked_times AS (
+    SELECT
+        incident_id,
+        start_local,
+        CASE WHEN start_local IS NULL OR restore_local >= start_local THEN restore_local END AS restore_local
+    FROM local_times
 ),
 -- States are found by name between separators, so Kansas never matches inside Arkansas and
 -- Virginia never inside West Virginia. 2024 writes names without spaces, like NewMexico.
@@ -568,7 +604,7 @@ SELECT
     TRY_CAST(REPLACE(k.customers_affected, ',', '') AS BIGINT) AS customers_affected,
     k.source_file
 FROM keyed AS k
-LEFT JOIN local_times AS t
+LEFT JOIN checked_times AS t
     ON k.incident_id = t.incident_id
 LEFT JOIN incident_states AS s
     ON k.incident_id = s.incident_id

@@ -12,18 +12,16 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
 from run_log import RunLog, format_table
-from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
+from sql_params import PROJECT_ROOT, load_config, render_sql, split_sections
 from test_silver_duckdb import SCHEMA, connect
 
 QUALITY_SQL = PROJECT_ROOT / "sql" / "databricks" / "90_quality_checks.sql"
 RESULTS = f"{SCHEMA}.gold_quality_results"
-SECTION = re.compile(r"^-- section (\w+)\n", re.MULTILINE)
 # The sections that check each layer, in the order the layers are built.
 LAYER_SECTIONS = {"bronze": ["bronze"], "silver": ["silver"], "gold": ["gold", "footnotes"]}
 FAILED_HEADERS = ["type", "check", "table", "year", "value", "min", "max", "description"]
@@ -31,13 +29,6 @@ FAILED_HEADERS = ["type", "check", "table", "year", "value", "min", "max", "desc
 
 def run_timestamp() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
-
-
-def split_sections(text: str) -> dict[str, list[str]]:
-    parts = SECTION.split(text)
-    return {
-        name: split_statements(body) for name, body in zip(parts[1::2], parts[2::2], strict=True)
-    }
 
 
 def sections(cfg: dict, run_started_at: str) -> dict[str, list[str]]:

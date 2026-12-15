@@ -9,12 +9,17 @@ Three runs, in order:
 DuckDB stands in for Databricks: the Bronze tables are built here the way 01_bronze.sql builds
 them (all columns as text, plus source_file and loaded_at), then the silver SQL runs unchanged
 except for CLUSTER BY and OPTIMIZE, which DuckDB does not support. Two DuckDB macros give
-generate_series and unnest their Databricks names, SEQUENCE and EXPLODE.
+generate_series and unnest their Databricks names, SEQUENCE and EXPLODE. DuckDB has no
+INSERT INTO ... REPLACE WHERE, so it runs as a DELETE of the same rows and an INSERT.
+
+--incremental with --all-years loads the newest year into the database the last full run left,
+as an incremental Databricks load does (D-107).
 
 Usage:
     uv run python scripts/test_silver_duckdb.py
     uv run python scripts/test_silver_duckdb.py --month 2023-03
     uv run python scripts/test_silver_duckdb.py --all-years
+    uv run python scripts/test_silver_duckdb.py --all-years --incremental
 """
 
 from __future__ import annotations
@@ -28,10 +33,11 @@ from pathlib import Path
 
 import duckdb
 from run_log import format_table
-from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
+from sql_params import PROJECT_ROOT, file_statements, load_config, sql_params
 
 SILVER_SQL = PROJECT_ROOT / "sql" / "databricks" / "02_silver.sql"
 REGIONS_CSV = PROJECT_ROOT / "data" / "reference" / "state_regions.csv"
+CT_CSV = PROJECT_ROOT / "data" / "reference" / "ct_planning_regions.csv"
 SCHEMA = "workspace.outages"
 YEAR_COLUMNS = {
     2022: ["fips_code", "county", "state", "customers_out", "run_start_time"],
@@ -44,8 +50,10 @@ YEAR_COLUMNS = {
         "run_start_time",
         "total_customers",
     ],
+    2025: ["fips_code", "county", "state", "customers_out", "run_start_time"],
 }
 FLAGS = ["is_dropout", "is_spike", "is_implausible", "is_overcount"]
+REPLACE_WHERE = re.compile(r"INSERT INTO (\S+)\s+REPLACE WHERE (.+?)\n(SELECT .*)", re.DOTALL)
 SEQUENCE_SHIMS = [
     (
         "CREATE OR REPLACE TEMP MACRO sequence(start_value, stop_value, step) "
@@ -127,28 +135,44 @@ def connect(cfg: dict, database: Path | None) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def run_silver(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool) -> None:
+def duckdb_statements(stmt: str) -> list[str]:
+    """One Databricks statement as the DuckDB statements that do the same."""
+    if stmt.startswith("OPTIMIZE "):
+        return []
+    stmt = re.sub(r"\s*CLUSTER BY \([^)]*\)", "", stmt)
+    replace = REPLACE_WHERE.fullmatch(stmt)
+    if replace:
+        table, predicate, query = replace.groups()
+        return [f"DELETE FROM {table} WHERE {predicate}", f"INSERT INTO {table}\n{query}"]
+    return [stmt]
+
+
+def run_silver(
+    con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool, load: str = "full"
+) -> None:
     for shim in SEQUENCE_SHIMS:
         con.execute(shim)
-    for stmt in split_statements(render_sql(SILVER_SQL, cfg)):
-        if stmt.startswith("OPTIMIZE "):
-            continue
-        stmt = re.sub(r"\s*CLUSTER BY \([^)]*\)", "", stmt)
-        started = time.perf_counter()
-        con.execute(stmt)
-        if verbose:
-            first_line = " ".join(stmt.split())[:80]
-            print(f"  {time.perf_counter() - started:6.1f}s  {first_line}")
+    for stmt in file_statements(SILVER_SQL, cfg, load):
+        for part in duckdb_statements(stmt):
+            started = time.perf_counter()
+            con.execute(part)
+            if verbose:
+                first_line = " ".join(part.split())[:80]
+                print(f"  {time.perf_counter() - started:6.1f}s  {first_line}")
 
 
 def load_reference_bronze(con: duckdb.DuckDBPyConnection, mcc_path: Path | None) -> None:
-    con.execute(
-        f"""
-        CREATE OR REPLACE TABLE {SCHEMA}.bronze_state_regions AS
-        SELECT *, 'state_regions.csv' AS source_file, current_timestamp AS loaded_at
-        FROM read_csv({sql_path(REGIONS_CSV)}, header = true, all_varchar = true)
-        """
-    )
+    for table, path in [
+        ("bronze_state_regions", REGIONS_CSV),
+        ("bronze_ct_planning_regions", CT_CSV),
+    ]:
+        con.execute(
+            f"""
+            CREATE OR REPLACE TABLE {SCHEMA}.{table} AS
+            SELECT *, '{path.name}' AS source_file, current_timestamp AS loaded_at
+            FROM read_csv({sql_path(path)}, header = true, all_varchar = true)
+            """
+        )
     if mcc_path is not None:
         # Read by position after the header line, as 01_bronze.sql does, so the BOM is skipped.
         con.execute(
@@ -512,11 +536,12 @@ def run_synthetic(cfg: dict) -> bool:
     stages_left = [
         row[0]
         for row in con.execute(
-            "SELECT table_name FROM duckdb_tables() WHERE table_name LIKE 'silver%stage'"
+            "SELECT table_name FROM duckdb_tables() WHERE table_name LIKE 'silver%stage' "
+            "UNION ALL SELECT view_name FROM duckdb_views() WHERE view_name LIKE 'silver%view'"
         ).fetchall()
     ]
     if stages_left:
-        failures.append(f"stage tables not dropped: {stages_left}")
+        failures.append(f"stage tables or views not dropped: {stages_left}")
 
     if failures:
         print(f"  FAILED: {len(failures)} problems")
@@ -535,19 +560,35 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
     print("Normalize (D-018 to D-020, D-032): rows in bronze and silver")
     rows = []
     for year in years:
-        bronze, off_grid = con.execute(
+        value = YEAR_COLUMNS[year][3]
+        bronze, off_grid, empty = con.execute(
             f"""
-            WITH t AS (SELECT CAST(run_start_time AS TIMESTAMP) AS ts
+            WITH t AS (SELECT CAST(run_start_time AS TIMESTAMP) AS ts, {value} AS value
                        FROM {SCHEMA}.bronze_eaglei_{year})
-            SELECT COUNT(*), COUNT(*) FILTER (WHERE MINUTE(ts) % 15 <> 0 OR SECOND(ts) <> 0)
+            SELECT COUNT(*), COUNT(*) FILTER (WHERE MINUTE(ts) % 15 <> 0 OR SECOND(ts) <> 0),
+                   COUNT(*) FILTER (WHERE value IS NULL)
             FROM t
             """
         ).fetchone()
-        silver = con.execute(
-            f"SELECT COUNT(*) FROM {SCHEMA}.silver_outages WHERE year = {year}"
-        ).fetchone()[0]
-        rows.append((year, bronze, off_grid, bronze - silver, silver))
-    print_table(["year", "bronze rows", "floored", "duplicates removed", "silver rows"], rows)
+        silver, empty_slots = con.execute(
+            f"""
+            SELECT (SELECT COUNT(*) FROM {SCHEMA}.silver_outages WHERE year = {year}),
+                   (SELECT COUNT(*) FROM {SCHEMA}.silver_empty_slots WHERE year = {year})
+            """
+        ).fetchone()
+        rows.append((year, bronze, off_grid, empty, bronze - empty - silver, silver, empty_slots))
+    print_table(
+        [
+            "year",
+            "bronze rows",
+            "floored",
+            "empty values (D-103)",
+            "duplicates removed",
+            "silver rows",
+            "empty slots",
+        ],
+        rows,
+    )
 
     print("Rules in D-031 order: readings flagged, and valid readings left after each step")
     rows = con.execute(
@@ -722,42 +763,106 @@ def run_month(cfg: dict, month: str) -> None:
     con.close()
 
 
-def run_all_years(cfg: dict) -> None:
-    print("== All study years ==")
+def earlier_years(con: duckdb.DuckDBPyConnection, cfg: dict, load_year: int) -> list[tuple]:
+    """Rows and a hash of every column per year before the load year, split at the rewrite window."""
+    rewrite_from = sql_params(cfg)["silver_rewrite_from"]
+    return con.execute(
+        f"""
+        SELECT year, reading_time < {rewrite_from} AS before_window, COUNT(*), SUM(hash(s))
+        FROM {SCHEMA}.silver_outages AS s
+        WHERE year < {load_year}
+        GROUP BY ALL
+        ORDER BY ALL
+        """
+    ).fetchall()
+
+
+def compare_earlier_years(
+    con: duckdb.DuckDBPyConnection, cfg: dict, load_year: int, before: list[tuple]
+) -> bool:
+    """D-107: rows before the rewrite window and earlier denominators must come through unchanged."""
+    after = {
+        (year, side): (rows, checksum)
+        for year, side, rows, checksum in earlier_years(con, cfg, load_year)
+    }
+    table = []
+    unchanged = True
+    for year, side, rows, checksum in before:
+        rows_after, checksum_after = after.get((year, side), (0, None))
+        same = rows == rows_after and checksum == checksum_after
+        unchanged = unchanged and (same or not side)
+        table.append(
+            (year, "before" if side else "rewrite", rows, rows_after, "yes" if same else "no")
+        )
+    print("== Earlier years before and after the load ==")
+    print_table(["year", "window", "rows before", "rows after", "same checksum"], table)
+    changed = con.execute(
+        f"SELECT COUNT(*) FROM (FROM dim_before EXCEPT FROM {SCHEMA}.dim_county_customers)"
+    ).fetchone()[0]
+    added = con.execute(
+        f"SELECT COUNT(*) FROM (SELECT fips_code FROM {SCHEMA}.dim_county_customers "
+        "EXCEPT SELECT fips_code FROM dim_before)"
+    ).fetchone()[0]
+    print(f"Denominators: {changed} earlier rows changed, {added} counties added.\n")
+    return unchanged and changed == 0
+
+
+def run_all_years(cfg: dict, incremental: bool) -> bool:
     raw = PROJECT_ROOT / cfg["eaglei"]["raw_dir"]
     database = PROJECT_ROOT / cfg["duckdb"]["temp_directory"] / "silver_test.duckdb"
-    for leftover in (database, database.with_name(database.name + ".wal")):
-        leftover.unlink(missing_ok=True)
+    years = sorted(int(year) for year in cfg["eaglei"]["years"])
+    if incremental:
+        print(f"== Incremental load of {years[-1]} ==")
+        if not database.exists():
+            sys.exit(f"{database} is missing. Run a full --all-years first.")
+        load_years = years[-1:]
+    else:
+        print("== All study years ==")
+        for leftover in (database, database.with_name(database.name + ".wal")):
+            leftover.unlink(missing_ok=True)
+        load_years = years
     con = connect(cfg, database)
+    if incremental:
+        before = earlier_years(con, cfg, years[-1])
+        con.execute(f"CREATE TEMP TABLE dim_before AS FROM {SCHEMA}.dim_county_customers")
     load_reference_bronze(con, raw / "metadata" / "MCC.csv")
     load_source_bronze(con, cfg)
-    years = sorted(YEAR_COLUMNS)
-    for year in years:
+    for year in load_years:
         started = time.perf_counter()
         name = cfg["eaglei"]["outage_file_pattern"].format(year=year)
         load_year_bronze(con, year, raw / str(year) / name, "")
         print(f"  {time.perf_counter() - started:6.1f}s  bronze_eaglei_{year} loaded")
-    run_silver(con, cfg, verbose=True)
-    print()
+    started = time.perf_counter()
+    run_silver(con, cfg, verbose=True, load="incremental" if incremental else "full")
+    print(f"  {time.perf_counter() - started:6.1f}s  silver in total\n")
+    unchanged = compare_earlier_years(con, cfg, years[-1], before) if incremental else True
     report(con, years)
     con.close()
     print(f"Kept {database.relative_to(PROJECT_ROOT).as_posix()} for follow-up queries.")
+    return unchanged
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--month", default="2024-07", help="month for the sample run, YYYY-MM")
     parser.add_argument("--all-years", action="store_true", help="also run on all study years")
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="with --all-years, load only the newest year into the existing test database",
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"\d{4}-\d{2}", args.month) or int(args.month[:4]) not in YEAR_COLUMNS:
         parser.error(f"--month must be YYYY-MM within {sorted(YEAR_COLUMNS)}")
+    if args.incremental and not args.all_years:
+        parser.error("--incremental needs --all-years")
 
     cfg = load_config()
     if not run_synthetic(cfg):
         return 1
     run_month(cfg, args.month)
-    if args.all_years:
-        run_all_years(cfg)
+    if args.all_years and not run_all_years(cfg, args.incremental):
+        return 1
     return 0
 
 

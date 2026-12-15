@@ -116,6 +116,27 @@ county_events AS (
     FROM workspace.outages.gold_outage_events
     GROUP BY year, fips_code
 ),
+-- D-105: in the year Connecticut moved to planning regions, each old county reports part of the
+-- year and its regions the rest. Neither row covers a whole year, so both stay out of the ranks.
+ct_pieces AS (
+    SELECT DISTINCT old_county_fips, region_fips
+    FROM workspace.outages.bronze_ct_planning_regions
+),
+geography_changes AS (
+    SELECT o.year, o.fips_code, 'superseded' AS geography_change
+    FROM county_years AS o
+    INNER JOIN ct_pieces AS x
+        ON o.fips_code = x.old_county_fips
+    INNER JOIN county_years AS r
+        ON x.region_fips = r.fips_code AND o.year = r.year
+    UNION DISTINCT
+    SELECT r.year, r.fips_code, 'replacement'
+    FROM county_years AS r
+    INNER JOIN ct_pieces AS x
+        ON r.fips_code = x.region_fips
+    INNER JOIN county_years AS o
+        ON x.old_county_fips = o.fips_code AND r.year = o.year
+),
 measured AS (
     SELECT
         c.year,
@@ -128,31 +149,58 @@ measured AS (
         c.pr_region,
         d.customers,
         d.denominator_source,
+        g.geography_change,
         COALESCE(e.events, 0) AS events,
         COALESCE(e.customer_hours_lost, 0) AS customer_hours_lost,
         ROUND(COALESCE(e.customer_hours_lost, 0) * 1000 / d.customers, 3) AS customer_hours_per_1000,
-        COALESCE(d.customers >= ${ranking_min_customers}, FALSE) AND c.pr_region IS NULL AS ranking_eligible
+        COALESCE(d.customers >= ${ranking_min_customers}, FALSE)
+        AND c.pr_region IS NULL
+        AND g.geography_change IS NULL AS ranking_eligible
     FROM county_years AS c
     LEFT JOIN workspace.outages.dim_county_customers AS d
         ON c.fips_code = d.fips_code
     LEFT JOIN county_events AS e
         ON c.year = e.year AND c.fips_code = e.fips_code
+    LEFT JOIN geography_changes AS g
+        ON c.year = g.year AND c.fips_code = g.fips_code
+),
+-- D-108: the fixed cohort holds the counties that report in every study year with a
+-- denominator and keep their code. Comparing years on it keeps coverage growth out of the
+-- trend. Puerto Rico regions are compared through the state table instead (D-033).
+study_years AS (
+    SELECT COUNT(DISTINCT year) AS year_count
+    FROM county_years
+),
+cohort AS (
+    SELECT m.fips_code
+    FROM measured AS m
+    CROSS JOIN study_years AS y
+    GROUP BY m.fips_code, y.year_count
+    HAVING COUNT(*) = y.year_count
+       AND COUNT(m.customers) = y.year_count
+       AND COUNT(m.pr_region) = 0
+       AND COUNT(m.geography_change) = 0
 )
 SELECT
-    *,
+    m.*,
+    k.fips_code IS NOT NULL AS in_fixed_cohort,
     CASE
-        WHEN ranking_eligible
-        THEN RANK() OVER (PARTITION BY year, ranking_eligible ORDER BY customer_hours_per_1000 DESC)
+        WHEN m.ranking_eligible
+        THEN RANK() OVER (PARTITION BY m.year, m.ranking_eligible ORDER BY m.customer_hours_per_1000 DESC)
     END AS rank_in_year
-FROM measured;
+FROM measured AS m
+LEFT JOIN cohort AS k
+    ON m.fips_code = k.fips_code;
 
 COMMENT ON TABLE workspace.outages.gold_county_reliability IS
-    'Customer-hours lost per 1,000 customers per county and year, from the outage events (D-072). rank_in_year covers ranking_eligible counties only, and rank 1 lost the most.';
+    'Customer-hours lost per 1,000 customers per county and year, from the outage events (D-072). rank_in_year covers ranking_eligible counties only, and rank 1 lost the most. geography_change marks the Connecticut rows of the switch year (D-105). in_fixed_cohort marks the counties that report in every year (D-108).';
 
 -- D-073: a state adds up its counties with a denominator that report that year. Puerto Rico
 -- rows are LUMA regions, and region caps do not add up to an island cap. So Puerto Rico adds its
 -- raw qualifying region readings in each slot and caps the sum at the island total (D-033,
 -- D-042). Each reading counts in the year its event started, as everywhere else in gold.
+-- D-105: in Connecticut's switch year the old counties and the regions both report, so the
+-- customers of the old counties are left out and the state's customers count once.
 CREATE OR REPLACE TABLE workspace.outages.gold_state_reliability AS
 WITH pr_island AS (
     SELECT customers
@@ -194,7 +242,7 @@ states AS (
         COUNT(*) AS counties_reporting,
         COUNT(customers) AS counties_with_denominator,
         SUM(events) AS events,
-        SUM(customers) AS customers,
+        SUM(CASE WHEN COALESCE(geography_change, '') <> 'superseded' THEN customers END) AS customers,
         SUM(CASE WHEN customers IS NOT NULL THEN customer_hours_lost END) AS customer_hours_lost
     FROM workspace.outages.gold_county_reliability
     GROUP BY year, state_abbr
@@ -231,6 +279,38 @@ FROM per_1000;
 
 COMMENT ON TABLE workspace.outages.gold_state_reliability IS
     'Customer-hours lost per 1,000 customers per state and year (D-073). Puerto Rico is capped at the island total, not per region. Rank 1 lost the most.';
+
+-- D-108: yearly totals over every county that reports that year and over the fixed cohort.
+-- The cohort row of a year shows how outages changed with coverage held still. Puerto Rico
+-- regions stay out of both, as in the county ranks. Counties without a denominator add their
+-- events but no customer-hours, as in the state table.
+CREATE OR REPLACE TABLE workspace.outages.gold_year_totals AS
+WITH scoped AS (
+    SELECT 'all_counties' AS county_set, *
+    FROM workspace.outages.gold_county_reliability
+    WHERE pr_region IS NULL
+    UNION ALL
+    SELECT 'fixed_cohort', *
+    FROM workspace.outages.gold_county_reliability
+    WHERE in_fixed_cohort
+),
+totals AS (
+    SELECT
+        year,
+        county_set,
+        COUNT(*) AS counties_reporting,
+        COUNT(customers) AS counties_with_denominator,
+        SUM(CASE WHEN COALESCE(geography_change, '') <> 'superseded' THEN customers END) AS customers,
+        SUM(events) AS events,
+        SUM(CASE WHEN customers IS NOT NULL THEN customer_hours_lost END) AS customer_hours_lost
+    FROM scoped
+    GROUP BY year, county_set
+)
+SELECT *, ROUND(customer_hours_lost * 1000 / customers, 3) AS customer_hours_per_1000
+FROM totals;
+
+COMMENT ON TABLE workspace.outages.gold_year_totals IS
+    'Outage totals per year over every reporting county and over the fixed cohort of counties that report in every year (D-108). Compare years on the county_set fixed_cohort rows, so coverage growth is not read as outage growth.';
 
 -- D-074: utilities ranked within their size band and reporting standard, with and without major
 -- event days. Rank 1 is the highest value, the least reliable utility.

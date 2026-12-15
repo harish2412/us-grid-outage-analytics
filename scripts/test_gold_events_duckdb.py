@@ -60,6 +60,8 @@ DAY = "2024-03-01"
 FEED_GAP = ("12:00", "13:45")
 TEST_SHARE = 0.0025
 TEST_FLOOR = 100
+# Empty runs up to one hour are bridged here, so both sides of the limit fit in one day (D-104).
+TEST_EMPTY_HOURS = 1
 
 # fips: county, state, state_abbr, census_region, fema_region, customers
 COUNTIES = {
@@ -82,6 +84,9 @@ COUNTIES = {
     "48031": ("Cap at the denominator", "Texas", "TX", "South", 6, 1000),
     "48033": ("Under the ranking floor", "Texas", "TX", "South", 6, 800),
     "48035": ("Frozen feed", "Texas", "TX", "South", 6, 100000),
+    "48037": ("Empty run bridged", "Texas", "TX", "South", 6, 200000),
+    "48039": ("Empty run too long", "Texas", "TX", "South", 6, 200000),
+    "48041": ("Empty slots plus 4 missing slots", "Texas", "TX", "South", 6, 200000),
     "02063": ("No denominator", "Alaska", "AK", "West", 10, None),
     "72127": ("San Juan", "Puerto Rico", "PR", "Territory", 2, 800000),
 }
@@ -149,8 +154,22 @@ READINGS = [
     ("48035", "16:15", 400, None),
     *[("48035", f"{16 + m // 60:02d}:{m % 60:02d}", 450, None) for m in range(30, 391, 15)],
     ("48035", "22:45", 420, None),
+    ("48037", "17:00", 1000, None),
+    ("48037", "18:15", 1000, None),
+    ("48039", "17:00", 1000, None),
+    ("48039", "18:30", 1000, None),
+    ("48041", "19:00", 1000, None),
+    ("48041", "20:45", 1000, None),
     ("02063", "10:00", 300, None),
     ("72127", "10:00", 5000, None),
+]
+
+# Slots where a county reported only empty values (silver_empty_slots).
+EMPTY_SLOTS = [
+    *[("48037", t) for t in ("17:15", "17:30", "17:45", "18:00")],
+    *[("48039", t) for t in ("17:15", "17:30", "17:45", "18:00", "18:15")],
+    ("48041", "19:15"),
+    ("48041", "19:30"),
 ]
 
 # Expected events per county, in EVENT_FIELDS order.
@@ -182,9 +201,18 @@ EXPECTED_EVENTS = {
     "48031": [("10:00", "10:30", 0.5, 1500, 450.0, 575.0, False, False, False)],
     "48033": [("10:00", "10:15", 0.25, 500, 125.0, 125.0, False, False, False)],
     "48035": [("16:00", "23:00", 7.0, 450, 3092.5, 3092.5, False, False, False)],
+    "48037": [("17:00", "18:30", 1.5, 1000, 500.0, 500.0, False, False, False)],
+    "48039": [
+        ("17:00", "17:15", 0.25, 1000, 250.0, 250.0, False, False, False),
+        ("18:30", "18:45", 0.25, 1000, 250.0, 250.0, False, False, False),
+    ],
+    "48041": [("19:00", "21:00", 2.0, 1000, 500.0, 500.0, False, False, False)],
     "02063": [("10:00", "10:15", 0.25, 300, 75.0, 75.0, False, False, False)],
     "72127": [("10:00", "10:15", 0.25, 5000, 1250.0, 1250.0, False, False, False)],
 }
+
+# Bridged empty hours per event. Every other event has none.
+EXPECTED_EMPTY_HOURS = {"48037": [1.0], "48039": [0.0, 0.0], "48041": [0.5]}
 
 EXPECTED_THRESHOLDS = {
     "01001": 100,
@@ -262,6 +290,18 @@ def load_synthetic_silver(con: duckdb.DuckDBPyConnection) -> None:
     con.executemany(f"INSERT INTO {SCHEMA}.silver_outages VALUES ({placeholders})", rows)
     con.execute(
         f"""
+        CREATE OR REPLACE TABLE {SCHEMA}.silver_empty_slots (
+            fips_code VARCHAR, state_abbr VARCHAR, reading_time TIMESTAMP, year INTEGER,
+            source_file VARCHAR
+        )
+        """
+    )
+    con.executemany(
+        f"INSERT INTO {SCHEMA}.silver_empty_slots VALUES (?, ?, ?, 2024, 'synthetic.csv')",
+        [(fips, COUNTIES[fips][2], f"{DAY} {t}:00") for fips, t in EMPTY_SLOTS],
+    )
+    con.execute(
+        f"""
         CREATE OR REPLACE TABLE {SCHEMA}.dim_county_customers (
             fips_code VARCHAR, customers INTEGER, denominator_source VARCHAR, has_denominator BOOLEAN
         )
@@ -304,6 +344,7 @@ def run_synthetic(cfg: dict) -> bool:
     test_cfg = copy.deepcopy(cfg)
     test_cfg["eaglei"]["events"]["threshold_share"] = TEST_SHARE
     test_cfg["eaglei"]["events"]["min_customers"] = TEST_FLOOR
+    test_cfg["eaglei"]["events"]["max_bridged_empty_hours"] = TEST_EMPTY_HOURS
     con = connect(test_cfg, None)
     load_synthetic_silver(con)
     run_gold(con, test_cfg)
@@ -361,6 +402,16 @@ def run_synthetic(cfg: dict) -> bool:
             failures.append(
                 f"flat hours {fips} {COUNTIES[fips][0]}: {flat.get(fips)}, expected {want}"
             )
+
+    empty_hours: dict[str, list[float]] = {}
+    for fips, hours in con.execute(
+        f"SELECT fips_code, empty_hours FROM {SCHEMA}.gold_outage_events ORDER BY fips_code, event_start"
+    ).fetchall():
+        empty_hours.setdefault(fips, []).append(hours)
+    for fips, hours in empty_hours.items():
+        want = EXPECTED_EMPTY_HOURS.get(fips, [0.0] * len(hours))
+        if hours != want:
+            failures.append(f"empty hours {fips} {COUNTIES[fips][0]}: {hours}, expected {want}")
 
     event_id = con.execute(
         f"SELECT event_id FROM {SCHEMA}.gold_outage_events WHERE fips_code = '48005'"

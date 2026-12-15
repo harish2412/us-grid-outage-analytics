@@ -56,6 +56,11 @@ null_keys AS (
            COALESCE(COUNT_IF(fips_code IS NULL OR run_start_time IS NULL OR customers_out IS NULL), 0)
     FROM workspace.outages.bronze_eaglei_2024
     UNION ALL
+    -- D-103: from 2025 on, customers_out may be empty as published.
+    SELECT 'bronze_eaglei_2025', 'fips_code, run_start_time',
+           COALESCE(COUNT_IF(fips_code IS NULL OR run_start_time IS NULL), 0)
+    FROM workspace.outages.bronze_eaglei_2025
+    UNION ALL
     SELECT 'bronze_mcc', 'county_fips, customers', COALESCE(COUNT_IF(county_fips IS NULL OR customers IS NULL), 0)
     FROM workspace.outages.bronze_mcc
     UNION ALL
@@ -87,6 +92,9 @@ null_keys AS (
     SELECT 'bronze_oe417_2024', 'source_row', COALESCE(COUNT_IF(source_row IS NULL), 0)
     FROM workspace.outages.bronze_oe417_2024
     UNION ALL
+    SELECT 'bronze_oe417_2025', 'source_row', COALESCE(COUNT_IF(source_row IS NULL), 0)
+    FROM workspace.outages.bronze_oe417_2025
+    UNION ALL
     SELECT 'bronze_pr_municipio_regions', 'municipio_fips, region_fips',
            COALESCE(COUNT_IF(municipio_fips IS NULL OR region_fips IS NULL), 0)
     FROM workspace.outages.bronze_pr_municipio_regions
@@ -97,6 +105,25 @@ null_keys AS (
     SELECT 'bronze_oe417_utility_states', 'utility, state_abbr',
            COALESCE(COUNT_IF(utility IS NULL OR state_abbr IS NULL), 0)
     FROM workspace.outages.bronze_oe417_utility_states
+    UNION ALL
+    SELECT 'bronze_ct_planning_regions', 'old_county_fips, region_fips, old_county_share',
+           COALESCE(COUNT_IF(old_county_fips IS NULL OR region_fips IS NULL OR old_county_share IS NULL), 0)
+    FROM workspace.outages.bronze_ct_planning_regions
+),
+-- D-107: an incremental load reads one year table and rewrites silver from shortly before that
+-- year, so a year table must hold readings of its own year only.
+file_years AS (
+    SELECT 'bronze_eaglei_2022' AS table_name, COALESCE(COUNT_IF(LEFT(run_start_time, 4) <> '2022'), 0) AS value
+    FROM workspace.outages.bronze_eaglei_2022
+    UNION ALL
+    SELECT 'bronze_eaglei_2023', COALESCE(COUNT_IF(LEFT(run_start_time, 4) <> '2023'), 0)
+    FROM workspace.outages.bronze_eaglei_2023
+    UNION ALL
+    SELECT 'bronze_eaglei_2024', COALESCE(COUNT_IF(LEFT(run_start_time, 4) <> '2024'), 0)
+    FROM workspace.outages.bronze_eaglei_2024
+    UNION ALL
+    SELECT 'bronze_eaglei_2025', COALESCE(COUNT_IF(LEFT(run_start_time, 4) <> '2025'), 0)
+    FROM workspace.outages.bronze_eaglei_2025
 ),
 checks AS (
     SELECT 'row_count' AS check_type, 'rows' AS check_name, table_name, value, min_value, max_value,
@@ -106,6 +133,10 @@ checks AS (
     SELECT 'not_null', 'null_keys', table_name, value, CAST(NULL AS BIGINT), 0,
            CONCAT('Rows with an empty ', key_columns)
     FROM null_keys
+    UNION ALL
+    SELECT 'valid_range', 'outside_file_year', table_name, value, CAST(NULL AS BIGINT), 0,
+           'Readings whose run_start_time is not in the year of their file (D-107)'
+    FROM file_years
 )
 SELECT
     ${run_started_at} AS run_started_at,
@@ -142,10 +173,11 @@ county_keys AS (
     FROM workspace.outages.dim_county_customers
     GROUP BY fips_code
 ),
+-- D-105: an old Connecticut county after the switch has one storm row per region it overlaps.
 storm_keys AS (
-    SELECT event_id, fips_code, COUNT(*) AS n
+    SELECT event_id, fips_code, eaglei_fips, COUNT(*) AS n
     FROM workspace.outages.silver_storm_events
-    GROUP BY event_id, fips_code
+    GROUP BY event_id, fips_code, eaglei_fips
 ),
 excluded_keys AS (
     SELECT event_id, COUNT(*) AS n
@@ -162,6 +194,11 @@ oe417_keys AS (
     FROM workspace.outages.silver_oe417
     GROUP BY incident_id, state_abbr
 ),
+empty_keys AS (
+    SELECT fips_code, reading_time, COUNT(*) AS n
+    FROM workspace.outages.silver_empty_slots
+    GROUP BY fips_code, reading_time
+),
 duplicate_keys AS (
     SELECT 'silver_outages' AS table_name, 'fips_code, reading_time' AS key_columns,
            COALESCE(SUM(n - 1), 0) AS value
@@ -169,7 +206,7 @@ duplicate_keys AS (
     UNION ALL
     SELECT 'dim_county_customers', 'fips_code', COALESCE(SUM(n - 1), 0) FROM county_keys
     UNION ALL
-    SELECT 'silver_storm_events', 'event_id, fips_code', COALESCE(SUM(n - 1), 0) FROM storm_keys
+    SELECT 'silver_storm_events', 'event_id, fips_code, eaglei_fips', COALESCE(SUM(n - 1), 0) FROM storm_keys
     UNION ALL
     SELECT 'silver_storm_events_excluded', 'event_id', COALESCE(SUM(n - 1), 0) FROM excluded_keys
     UNION ALL
@@ -177,6 +214,8 @@ duplicate_keys AS (
     FROM utility_keys
     UNION ALL
     SELECT 'silver_oe417', 'incident_id, state_abbr', COALESCE(SUM(n - 1), 0) FROM oe417_keys
+    UNION ALL
+    SELECT 'silver_empty_slots', 'fips_code, reading_time', COALESCE(SUM(n - 1), 0) FROM empty_keys
 ),
 outage_stats AS (
     SELECT
@@ -237,6 +276,42 @@ oe417_states AS (
     FROM workspace.outages.silver_oe417 AS o
     LEFT JOIN workspace.outages.bronze_state_regions AS r
         ON o.state_abbr = r.state_abbr
+),
+empty_stats AS (
+    SELECT
+        COALESCE(COUNT_IF(e.fips_code IS NULL OR e.reading_time IS NULL OR e.year IS NULL
+                 OR e.state_abbr IS NULL), 0) AS null_keys,
+        -- D-103: a slot is empty only when no row of it had a value.
+        COALESCE(COUNT_IF(s.fips_code IS NOT NULL), 0) AS has_reading
+    FROM workspace.outages.silver_empty_slots AS e
+    LEFT JOIN workspace.outages.silver_outages AS s
+        ON e.fips_code = s.fips_code AND e.reading_time = s.reading_time
+),
+-- D-105: the region denominators split the old county denominators, so both add up to the same
+-- customers, up to one per region from rounding.
+ct_regions AS (
+    SELECT
+        COALESCE(SUM(d.customers), 0) AS region_customers,
+        COUNT(*) AS regions
+    FROM workspace.outages.dim_county_customers AS d
+    WHERE d.denominator_source = 'ct_crosswalk'
+),
+ct_old_fips AS (
+    SELECT DISTINCT old_county_fips
+    FROM workspace.outages.bronze_ct_planning_regions
+),
+ct_old_counties AS (
+    SELECT COALESCE(SUM(d.customers), 0) AS old_customers
+    FROM workspace.outages.dim_county_customers AS d
+    INNER JOIN ct_old_fips AS p
+        ON d.fips_code = p.old_county_fips
+),
+ct_totals AS (
+    SELECT
+        CASE WHEN r.regions = 0 THEN 0 ELSE ABS(r.region_customers - o.old_customers) END AS value,
+        r.regions AS max_value
+    FROM ct_regions AS r
+    CROSS JOIN ct_old_counties AS o
 ),
 checks AS (
     SELECT 'row_count' AS check_type, 'rows' AS check_name, table_name, value, min_value, max_value,
@@ -314,6 +389,18 @@ checks AS (
     SELECT 'integrity', 'state_not_in_regions', 'silver_oe417', value, NULL, 0,
            'Incident rows whose state is not in bronze_state_regions'
     FROM oe417_states
+    UNION ALL
+    SELECT 'not_null', 'null_keys', 'silver_empty_slots', null_keys, NULL, 0,
+           'Empty slots with an empty fips_code, reading_time, year or state_abbr'
+    FROM empty_stats
+    UNION ALL
+    SELECT 'integrity', 'empty_slot_has_reading', 'silver_empty_slots', has_reading, NULL, 0,
+           'Empty slots that also hold a reading in silver_outages (D-103)'
+    FROM empty_stats
+    UNION ALL
+    SELECT 'integrity', 'ct_region_total', 'dim_county_customers', value, NULL, max_value,
+           'Customers between the Connecticut region and old county denominators, at most one per region (D-105)'
+    FROM ct_totals
 )
 SELECT
     ${run_started_at} AS run_started_at,
@@ -378,6 +465,11 @@ check_day_keys AS (
     FROM workspace.outages.gold_oe417_check
     GROUP BY state_abbr, outage_date
 ),
+year_total_keys AS (
+    SELECT year, county_set, COUNT(*) AS n
+    FROM workspace.outages.gold_year_totals
+    GROUP BY year, county_set
+),
 duplicate_keys AS (
     SELECT 'gold_collection_runs' AS table_name, 'slot_time' AS key_columns,
            COALESCE(SUM(n - 1), 0) AS value
@@ -397,6 +489,8 @@ duplicate_keys AS (
     FROM utility_keys
     UNION ALL
     SELECT 'gold_oe417_check', 'state_abbr, outage_date', COALESCE(SUM(n - 1), 0) FROM check_day_keys
+    UNION ALL
+    SELECT 'gold_year_totals', 'year, county_set', COALESCE(SUM(n - 1), 0) FROM year_total_keys
 ),
 slot_stats AS (
     SELECT
@@ -418,7 +512,8 @@ event_stats AS (
         COALESCE(COUNT_IF(customer_hours_lost < 0 OR customer_hours_lost > customer_hours_lost_raw), 0)
             AS hours_outside_raw,
         COALESCE(COUNT_IF(peak_customers_out < event_threshold), 0) AS peak_below_threshold,
-        COALESCE(COUNT_IF(year NOT IN (${study_years})), 0) AS outside_years
+        COALESCE(COUNT_IF(year NOT IN (${study_years})), 0) AS outside_years,
+        COALESCE(COUNT_IF(empty_hours < 0 OR empty_hours >= duration_hours), 0) AS empty_hours_outside
     FROM workspace.outages.gold_outage_events
 ),
 match_stats AS (
@@ -432,8 +527,16 @@ county_stats AS (
     SELECT
         COALESCE(COUNT_IF(year IS NULL OR fips_code IS NULL), 0) AS null_keys,
         COALESCE(COUNT_IF(customer_hours_per_1000 < 0), 0) AS negative_rates,
-        COALESCE(COUNT_IF(rank_in_year IS NOT NULL AND NOT ranking_eligible), 0) AS ranked_not_eligible
+        COALESCE(COUNT_IF(rank_in_year IS NOT NULL AND NOT ranking_eligible), 0) AS ranked_not_eligible,
+        COALESCE(COUNT_IF(in_fixed_cohort AND (customers IS NULL OR pr_region IS NOT NULL
+                 OR geography_change IS NOT NULL)), 0) AS cohort_not_comparable
     FROM workspace.outages.gold_county_reliability
+),
+-- D-108: the fixed cohort is the same counties every year, so it has one size.
+cohort_sizes AS (
+    SELECT COUNT(DISTINCT counties_reporting) AS value
+    FROM workspace.outages.gold_year_totals
+    WHERE county_set = 'fixed_cohort'
 ),
 state_stats AS (
     SELECT
@@ -593,6 +696,10 @@ checks AS (
            'Events that start in a year that is not in eaglei.years in config'
     FROM event_stats
     UNION ALL
+    SELECT 'valid_range', 'empty_hours_outside_event', 'gold_outage_events', empty_hours_outside, NULL, 0,
+           'Events whose empty hours are below 0 or not below their duration (D-104)'
+    FROM event_stats
+    UNION ALL
     SELECT 'valid_range', 'empty_matches', 'gold_event_storm_match', empty_matches, NULL, 0,
            'Matched events with no overlap hours or no candidate storm'
     FROM match_stats
@@ -604,6 +711,14 @@ checks AS (
     SELECT 'valid_range', 'ranked_not_eligible', 'gold_county_reliability', ranked_not_eligible, NULL, 0,
            'County rows with a rank that are not ranking eligible (D-023)'
     FROM county_stats
+    UNION ALL
+    SELECT 'valid_range', 'cohort_not_comparable', 'gold_county_reliability', cohort_not_comparable, NULL, 0,
+           'Fixed cohort rows without a denominator, in Puerto Rico or with a code change (D-108)'
+    FROM county_stats
+    UNION ALL
+    SELECT 'valid_range', 'cohort_sizes', 'gold_year_totals', value, 1, 1,
+           'Distinct fixed cohort sizes across the years, expected 1 (D-108)'
+    FROM cohort_sizes
     UNION ALL
     SELECT 'valid_range', 'negative_rates', 'gold_state_reliability', negative_rates, NULL, 0,
            'State rows with customer-hours per 1,000 below 0'
@@ -745,6 +860,19 @@ match_counts AS (
     FROM workspace.outages.gold_event_storm_match
     GROUP BY year
 ),
+empty_counts AS (
+    SELECT year, COALESCE(COUNT_IF(empty_hours > 0), 0) AS events_with_empty_slots
+    FROM workspace.outages.gold_outage_events
+    GROUP BY year
+),
+county_counts AS (
+    SELECT
+        year,
+        COALESCE(COUNT_IF(geography_change IS NOT NULL), 0) AS geography_change_rows,
+        COALESCE(COUNT_IF(in_fixed_cohort), 0) AS cohort_counties
+    FROM workspace.outages.gold_county_reliability
+    GROUP BY year
+),
 oe417_incidents AS (
     SELECT
         incident_id,
@@ -795,8 +923,20 @@ footnotes AS (
     FROM storm_counts
     UNION ALL
     SELECT 'outage_events_matched_approximate', 'gold_event_storm_match', year, matched_approximate, NULL,
-           'Outage events matched to a 2022 San Juan region storm that may have hit Carolina (D-062)'
+           'Outage events matched to a storm placed by an approximate county map (D-062, D-105)'
     FROM match_counts
+    UNION ALL
+    SELECT 'outage_events_with_empty_slots', 'gold_outage_events', year, events_with_empty_slots, NULL,
+           'Outage events that bridge empty slots, which add no customer-hours (D-104)'
+    FROM empty_counts
+    UNION ALL
+    SELECT 'county_rows_geography_change', 'gold_county_reliability', year, geography_change_rows, NULL,
+           'Connecticut county and region rows of the switch year, left out of the ranks (D-105)'
+    FROM county_counts
+    UNION ALL
+    SELECT 'fixed_cohort_counties', 'gold_county_reliability', year, cohort_counties, NULL,
+           'Counties in the fixed cohort that report in every year (D-108)'
+    FROM county_counts
     UNION ALL
     SELECT 'oe417_major_incidents', 'silver_oe417', year, majors, NULL,
            'OE-417 incidents filed under the loss of service to more than 50,000 customers criterion'

@@ -25,7 +25,7 @@ import duckdb
 import quality
 from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
 from test_gold_events_duckdb import silver_database
-from test_silver_duckdb import SCHEMA, connect, print_table
+from test_silver_duckdb import SCHEMA, connect, load_reference_bronze, print_table
 from test_sources_duckdb import compare
 
 GOLD_SQL = PROJECT_ROOT / "sql" / "databricks" / "05_gold_storms_reliability.sql"
@@ -107,6 +107,9 @@ COUNTIES = {
     "22071": ("Two days after OE-417", "Louisiana", "LA", "South", 6, 200000),
     "22033": ("Peak above denominator", "Louisiana", "LA", "South", 6, 30000),
     "28049": ("Just under the size", "Mississippi", "MS", "South", 4, 100000),
+    "13015": ("Reports every year", "Georgia", "GA", "South", 4, 4000),
+    "09003": ("Old county before the switch", "Connecticut", "CT", "Northeast", 1, 300000),
+    "09110": ("Region after the switch", "Connecticut", "CT", "Northeast", 1, 600000),
 }
 # Smaller than the three regions added up, so the island cap binds.
 PR_ISLAND = 900000
@@ -148,7 +151,12 @@ EVENTS = [
     ("22033", "2024-08-03 07:00", "2024-08-03 09:00", 45000, None),
     ("28049", "2024-07-01 10:00", "2024-07-01 12:00", 49999, None),
     ("48201", "2024-05-16 00:00", "2024-05-16 10:00", 500000, None),
+    # Both Connecticut rows of the switch year stay out of the ranks and the cohort (D-105).
+    ("09003", "2025-03-01 10:00", "2025-03-01 12:00", 1000, None),
+    ("09110", "2025-07-01 10:00", "2025-07-01 12:00", 2000, None),
 ]
+# Events with bridged empty slots (D-104): event id, empty hours.
+EMPTY_HOURS = {"48201-202405160000": 1.5}
 
 
 def every_slot(fips: str, start: str, end: str, value: int) -> list[tuple]:
@@ -177,6 +185,10 @@ PR_READINGS = [
 ZERO_READINGS = [
     ("13007", "2023-03-01 00:00", 0, None),
     ("13013", "2024-03-01 00:00", 0, None),
+    ("13015", "2022-03-01 00:00", 0, None),
+    ("13015", "2023-03-01 00:00", 0, None),
+    ("13015", "2024-03-01 00:00", 0, None),
+    ("13015", "2025-03-01 00:00", 0, None),
 ]
 
 # Storms: event id, type, begin and end (UTC), eaglei_fips, eaglei_fips_alt, approximate,
@@ -260,6 +272,17 @@ STORMS = [
         False,
         2022,
     ),
+    (
+        117,
+        "Thunderstorm Wind",
+        "2025-07-01 09:00",
+        "2025-07-01 11:00",
+        "09110",
+        None,
+        True,
+        True,
+        2025,
+    ),
 ]
 # Excluded NOAA events: event id, reason, file year.
 EXCLUDED = [
@@ -320,8 +343,10 @@ EXPECTED_MATCHES = {
     "72127-202209181000": ("Flash Flood", 5, 114, 1114, 9.0, 1, True),
     "72031-202209181100": ("Flash Flood", 5, 114, 1114, 4.0, 1, True),
     "72127-202409011000": ("Heavy Rain", 6, 115, 1115, 2.0, 1, False),
+    "09003-202503011000": UNMATCHED,
+    "09110-202507011000": ("Thunderstorm Wind", 2, 117, 1117, 2.0, 1, True),
 }
-MATCHED_EVENTS = 7
+MATCHED_EVENTS = 8
 
 # (year, fips): events, customer-hours, customers, per 1,000, rankable, rank.
 EXPECTED_COUNTY = {
@@ -337,6 +362,31 @@ EXPECTED_COUNTY = {
     (2024, "72127"): (1, 8000.0, 600000, 13.333, False, None),
     (2022, "72031"): (1, 12000.0, 150000, 80.0, False, None),
     (2023, "72013"): (1, 87750.0, 400000, 219.375, False, None),
+    (2022, "13015"): (0, 0.0, 4000, 0.0, True, 1),
+    (2023, "13015"): (0, 0.0, 4000, 0.0, True, 4),
+    (2024, "13015"): (0, 0.0, 4000, 0.0, True, 18),
+    (2025, "13015"): (0, 0.0, 4000, 0.0, True, 1),
+    (2025, "09003"): (1, 2000.0, 300000, 6.667, False, None),
+    (2025, "09110"): (1, 4000.0, 600000, 6.667, False, None),
+}
+# (year, fips): geography_change, in_fixed_cohort, for every row with either set. 13015 is the
+# only county that reports in all four years.
+EXPECTED_GEOGRAPHY = {
+    (2022, "13015"): (None, True),
+    (2023, "13015"): (None, True),
+    (2024, "13015"): (None, True),
+    (2025, "13015"): (None, True),
+    (2025, "09003"): ("superseded", False),
+    (2025, "09110"): ("replacement", False),
+}
+# (year, county_set): counties reporting, with a denominator, customers, events, customer-hours,
+# per 1,000. Connecticut adds the old county's events but counts its customers once.
+EXPECTED_YEAR_TOTALS = {
+    (2022, "fixed_cohort"): (1, 1, 4000, 0, 0.0, 0.0),
+    (2023, "fixed_cohort"): (1, 1, 4000, 0, 0.0, 0.0),
+    (2024, "fixed_cohort"): (1, 1, 4000, 0, 0.0, 0.0),
+    (2025, "fixed_cohort"): (1, 1, 4000, 0, 0.0, 0.0),
+    (2025, "all_counties"): (3, 3, 604000, 2, 6000.0, 9.934),
 }
 
 # (year, state): counties reporting, with a denominator, events, customers, customer-hours,
@@ -345,8 +395,9 @@ EXPECTED_COUNTY = {
 # to 1,050,000 and counts 900,000. The 10:30 slot adds 3,000. The below-threshold and dropout
 # readings at 10:15 count nothing.
 EXPECTED_STATE = {
-    (2023, "GA"): (6, 5, 5, 37800, 20000.0, 529.101, 1),
-    (2024, "GA"): (1, 1, 0, 3000, 0.0, 0.0, 8),
+    (2023, "GA"): (7, 6, 5, 41800, 20000.0, 478.469, 1),
+    (2024, "GA"): (2, 2, 0, 7000, 0.0, 0.0, 8),
+    (2025, "CT"): (2, 2, 2, 600000, 6000.0, 10.0, 1),
     (2022, "PR"): (2, 2, 3, 900000, 72000.0, 80.0, 1),
     (2023, "PR"): (2, 2, 2, 900000, 225750.0, 250.833, 2),
     (2024, "PR"): (1, 1, 1, 900000, 8000.0, 8.889, 7),
@@ -512,6 +563,26 @@ EXPECTED_QUALITY = {
     ("outage_events_matched_approximate", 2022): 2,
     ("outage_events_matched_approximate", 2023): 0,
     ("outage_events_matched_approximate", 2024): 0,
+    ("outage_events_matched_approximate", 2025): 1,
+    ("storm_events_marine_zone", 2025): 0,
+    ("storm_events_outside_eaglei_area", 2025): 0,
+    ("storm_events_zone_not_found", 2025): 0,
+    ("storm_rows_not_covered", 2025): 0,
+    ("storm_rows_no_timing_signal", 2025): 0,
+    ("storm_rows_no_grid_damage", 2025): 0,
+    ("storm_rows_type_not_listed", 2025): 0,
+    ("outage_events_with_empty_slots", 2022): 0,
+    ("outage_events_with_empty_slots", 2023): 0,
+    ("outage_events_with_empty_slots", 2024): 1,
+    ("outage_events_with_empty_slots", 2025): 0,
+    ("county_rows_geography_change", 2022): 0,
+    ("county_rows_geography_change", 2023): 0,
+    ("county_rows_geography_change", 2024): 0,
+    ("county_rows_geography_change", 2025): 2,
+    ("fixed_cohort_counties", 2022): 1,
+    ("fixed_cohort_counties", 2023): 1,
+    ("fixed_cohort_counties", 2024): 1,
+    ("fixed_cohort_counties", 2025): 1,
     ("oe417_major_incidents", 2024): 6,
     ("oe417_major_no_state", 2024): 1,
     ("oe417_major_no_start", 2024): 1,
@@ -550,6 +621,7 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
                 peak,
                 hours,
                 customers,
+                EMPTY_HOURS.get(event_id(fips, start), 0.0),
             )
         )
     load_table(
@@ -557,9 +629,10 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
         "gold_outage_events",
         "event_id VARCHAR, fips_code VARCHAR, state_abbr VARCHAR, year INTEGER, "
         "event_start TIMESTAMP, event_end TIMESTAMP, peak_customers_out INTEGER, "
-        "customer_hours_lost DOUBLE, county_customers INTEGER",
+        "customer_hours_lost DOUBLE, county_customers INTEGER, empty_hours DOUBLE",
         events,
     )
+    load_reference_bronze(con, None)
 
     starts = [(fips, start, peak, None) for fips, start, _, peak, _ in EVENTS if fips[:2] != "72"]
     readings = []
@@ -719,6 +792,30 @@ def run_synthetic(cfg: dict) -> bool:
             f"county rows: missing {sorted(reporting - set(counties))}, "
             f"unexpected {sorted(set(counties) - reporting)}"
         )
+
+    rows = con.execute(
+        f"""
+        SELECT year, fips_code, geography_change, in_fixed_cohort
+        FROM {SCHEMA}.gold_county_reliability
+        WHERE geography_change IS NOT NULL OR in_fixed_cohort
+        """
+    ).fetchall()
+    compare("geography", {r[:2]: r[2:] for r in rows}, EXPECTED_GEOGRAPHY, failures)
+
+    rows = con.execute(
+        f"""
+        SELECT year, county_set, counties_reporting, counties_with_denominator, customers, events,
+               customer_hours_lost, customer_hours_per_1000
+        FROM {SCHEMA}.gold_year_totals
+        """
+    ).fetchall()
+    totals = {r[:2]: r[2:] for r in rows}
+    compare(
+        "year totals",
+        {k: totals.get(k) for k in EXPECTED_YEAR_TOTALS},
+        EXPECTED_YEAR_TOTALS,
+        failures,
+    )
 
     rows = con.execute(
         f"""
@@ -1098,8 +1195,9 @@ def report_order(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
     )
 
 
-# Three-year county averages from D-058, rounded to whole customer-hours per 1,000. Yancey was
-# 168,700 before D-078 flagged its stuck feed on 2024-09-30.
+# Three-year county averages from D-058 over 2022 to 2024, rounded to whole customer-hours per
+# 1,000. Yancey was 168,700 before D-078 flagged its stuck feed on 2024-09-30.
+D058_YEARS = (2022, 2024)
 D058_COUNTY_TOP = [
     ("Yancey", "NC", 168600),
     ("Mitchell", "NC", 136431),
@@ -1107,11 +1205,13 @@ D058_COUNTY_TOP = [
     ("Jeff Davis", "GA", 104832),
     ("St. John", "VI", 98059),
 ]
-# NOAA events left out per file year (D-061): marine zone, outside the area, zone not found.
+# NOAA events left out per file year (D-061, 2025 in D-102): marine zone, outside the area,
+# zone not found.
 D061_EXCLUDED = [
     (2022, 2989, 47, 5),
     (2023, 2994, 53, 12),
     (2024, 2561, 80, 14),
+    (2025, 2418, 126, 15),
 ]
 # Source gaps the findings cite (D-071, D-075).
 HOUSTON_OFFICE = "HGX"
@@ -1188,7 +1288,7 @@ def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
             SELECT fips_code, ANY_VALUE(county) AS county, ANY_VALUE(state_abbr) AS state_abbr,
                    SUM(customer_hours_lost) * 1000 / 3 / ANY_VALUE(customers) AS per_1000
             FROM {SCHEMA}.gold_county_reliability
-            WHERE ranking_eligible
+            WHERE ranking_eligible AND year BETWEEN {D058_YEARS[0]} AND {D058_YEARS[1]}
             GROUP BY fips_code
         )
         SELECT county, state_abbr, CAST(ROUND(per_1000) AS BIGINT)

@@ -60,7 +60,23 @@ COMMENT ON TABLE workspace.outages.gold_event_thresholds IS
 -- D-040 to D-042: gaps and islands per county. Flagged readings (dropout, spike, implausible)
 -- and feed gaps are skipped when the gap since the last qualifying reading is measured.
 CREATE OR REPLACE TABLE workspace.outages.gold_outage_events AS
-WITH readings AS (
+-- D-104: a run of empty slots up to the configured length is skipped the same way, so an outage
+-- on both sides of it stays one event. Consecutive slots share the same slot minus row number.
+WITH empty_islands AS (
+    SELECT
+        fips_code,
+        reading_time,
+        reading_time - INTERVAL '1' MINUTE * CAST(
+            ${interval_minutes} * ROW_NUMBER() OVER (PARTITION BY fips_code ORDER BY reading_time) AS INT
+        ) AS island
+    FROM workspace.outages.silver_empty_slots
+),
+bridged_empties AS (
+    SELECT fips_code, reading_time
+    FROM empty_islands
+    QUALIFY COUNT(*) OVER (PARTITION BY fips_code, island) <= ${max_bridged_empty_slots}
+),
+readings AS (
     SELECT
         s.fips_code,
         s.reading_time,
@@ -68,6 +84,7 @@ WITH readings AS (
         s.is_dropout,
         s.is_implausible,
         s.is_dropout OR s.is_spike OR s.is_implausible AS is_flagged,
+        FALSE AS is_empty,
         r.slot_number,
         r.run_index,
         t.customers,
@@ -77,6 +94,26 @@ WITH readings AS (
         ON s.reading_time = r.slot_time
     INNER JOIN workspace.outages.gold_event_thresholds AS t
         ON s.fips_code = t.fips_code
+    UNION ALL
+    -- An empty slot carries no value, so it never qualifies, never splits and adds no hours.
+    SELECT
+        b.fips_code,
+        b.reading_time,
+        CAST(NULL AS INT),
+        FALSE,
+        FALSE,
+        TRUE,
+        TRUE,
+        r.slot_number,
+        r.run_index,
+        t.customers,
+        t.event_threshold
+    FROM bridged_empties AS b
+    INNER JOIN workspace.outages.gold_collection_runs AS r
+        ON b.reading_time = r.slot_time
+    INNER JOIN workspace.outages.gold_event_thresholds AS t
+        ON b.fips_code = t.fips_code
+    WHERE NOT r.is_feed_gap
 ),
 marked AS (
     SELECT
@@ -93,7 +130,8 @@ running AS (
         SUM(CAST(is_flagged AS INT)) OVER w AS flagged_so_far,
         SUM(CAST(is_zero AS INT)) OVER w AS zeros_so_far,
         SUM(CAST(is_dropout AS INT)) OVER w AS dropouts_so_far,
-        SUM(CAST(is_implausible AS INT)) OVER w AS implausible_so_far
+        SUM(CAST(is_implausible AS INT)) OVER w AS implausible_so_far,
+        SUM(CAST(is_empty AS INT)) OVER w AS empties_so_far
     FROM marked
     WHERE is_qualifying OR is_zero OR is_flagged
     WINDOW w AS (PARTITION BY fips_code ORDER BY reading_time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
@@ -181,7 +219,8 @@ events AS (
         ANY_VALUE(event_threshold) AS event_threshold,
         MAX(run_index) - MIN(run_index) < MAX(slot_number) - MIN(slot_number) AS spans_feed_gap,
         MAX(dropouts_so_far) > MIN(dropouts_so_far) AS spans_dropout,
-        MAX(implausible_so_far) > MIN(implausible_so_far) AS implausible_readings
+        MAX(implausible_so_far) > MIN(implausible_so_far) AS implausible_readings,
+        CAST((MAX(empties_so_far) - MIN(empties_so_far)) * ${interval_minutes} / 60.0 AS DOUBLE) AS empty_hours
     FROM numbered
     GROUP BY fips_code, event_number
 ),
@@ -223,6 +262,7 @@ SELECT
     e.spans_dropout,
     e.implausible_readings,
     CAST(f.flat_slots * ${interval_minutes} / 60.0 AS DOUBLE) AS flat_reading_hours,
+    e.empty_hours,
     e.event_threshold
 FROM events AS e
 INNER JOIN counties AS c
@@ -231,4 +271,4 @@ INNER JOIN longest_flat AS f
     ON e.fips_code = f.fips_code AND e.event_number = f.event_number;
 
 COMMENT ON TABLE workspace.outages.gold_outage_events IS
-    'County outage events (D-040 to D-044). Times are UTC, event_end is exclusive. Customer-hours count valid qualifying readings only, capped at the county denominator.';
+    'County outage events (D-040 to D-044, D-104). Times are UTC, event_end is exclusive. Customer-hours count valid qualifying readings only, capped at the county denominator. empty_hours counts the bridged empty slots inside the event, which add no customer-hours.';

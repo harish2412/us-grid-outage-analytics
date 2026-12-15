@@ -76,9 +76,13 @@ STORMS = [
     (14, "13", "GEORGIA", "C", "121", "EST-5", "2022-12-31 21:00", None, None),
     (15, "48", "TEXAS", "C", "201", "CST-6", "2024-03-01 00:05", "10.00K", None),
     (16, "99", "PUERTO RICO", "Z", "1", "AST-4", "2022-10-01 10:00", None, None),
+    # Hartford County before and after EAGLE-I switches Connecticut to planning regions.
+    (17, "09", "CONNECTICUT", "C", "3", "EST-5", "2025-04-01 10:00", None, None),
+    (18, "09", "CONNECTICUT", "C", "3", "EST-5", "2025-07-01 10:00", "30.00K", None),
 ]
 
-# NWS lines: (version, state, zone, county FIPS, time zone).
+# NWS lines: (version, state, zone, county FIPS, time zone). "newest" stands for the newest
+# zone file in config, which sets the OE-417 time zones (D-064).
 ZONE_LINES = [
     ("bp08mr23", "OK", "001", "40001", "C"),
     ("bp19se23", "OK", "001", "40001", "C"),
@@ -87,24 +91,25 @@ ZONE_LINES = [
     ("bp22mr22", "WY", "199", "56033", "M"),
     ("bp13se22", "PR", "001", "72031", "V"),
     ("bp13se22", "PR", "001", "72127", "V"),
-    ("bp10se24", "WA", "501", "53067", "P"),
-    ("bp10se24", "GA", "001", "13063", "E"),
-    ("bp10se24", "MT", "001", "30001", "M"),
-    ("bp10se24", "ID", "001", "16001", "M"),
-    ("bp10se24", "ID", "002", "16003", "M"),
-    ("bp10se24", "ID", "003", "16009", "P"),
-    ("bp10se24", "TX", "001", "48201", "C"),
-    ("bp10se24", "TX", "002", "48039", "C"),
-    ("bp10se24", "TX", "003", "48157", "C"),
-    ("bp10se24", "TX", "004", "48141", "M"),
-    ("bp10se24", "AR", "001", "05051", "C"),
-    ("bp10se24", "MS", "001", "28049", "C"),
-    ("bp10se24", "AL", "001", "01001", "C"),
-    ("bp10se24", "PR", "001", "72127", "V"),
-    ("bp10se24", "AZ", "001", "04013", "m"),
-    ("bp10se24", "AZ", "002", "04019", "m"),
-    ("bp10se24", "AZ", "003", "04001", "M"),
-    ("bp10se24", "NY", "001", "36061", "E"),
+    ("newest", "WA", "501", "53067", "P"),
+    ("newest", "GA", "001", "13063", "E"),
+    ("newest", "MT", "001", "30001", "M"),
+    ("newest", "ID", "001", "16001", "M"),
+    ("newest", "ID", "002", "16003", "M"),
+    ("newest", "ID", "003", "16009", "P"),
+    ("newest", "TX", "001", "48201", "C"),
+    ("newest", "TX", "002", "48039", "C"),
+    ("newest", "TX", "003", "48157", "C"),
+    ("newest", "TX", "004", "48141", "M"),
+    ("newest", "AR", "001", "05051", "C"),
+    ("newest", "MS", "001", "28049", "C"),
+    ("newest", "AL", "001", "01001", "C"),
+    ("newest", "PR", "001", "72127", "V"),
+    ("newest", "AZ", "001", "04013", "m"),
+    ("newest", "AZ", "002", "04019", "m"),
+    ("newest", "AZ", "003", "04001", "M"),
+    ("newest", "NY", "001", "36061", "E"),
+    ("newest", "CT", "001", "09003", "E"),
 ]
 
 EAGLEI_COUNTIES = [
@@ -118,26 +123,39 @@ EAGLEI_COUNTIES = [
     "72031",
     "78010",
     "13121",
+    "09003",
+    "09110",
+    "09140",
+]
+# Connecticut readings in silver: the old county until the switch, then a region (D-105).
+CT_READINGS = [
+    ("09003", "2025-05-29 16:45"),
+    ("09110", "2025-05-29 17:00"),
 ]
 
-# (event_id, fips_code): location source, zone version, eaglei_fips, eaglei_fips_alt,
-# approximate, covered, counties for the event.
+# (event_id, fips_code, eaglei_fips): location source, zone version, eaglei_fips_alt,
+# approximate, covered, rows for the event. Hartford overlaps three regions, and 09160 is left
+# out of the denominators here, so its row is not covered.
 EXPECTED_STORMS = {
-    (1, "48201"): ("county", None, "48201", None, False, True, 1),
-    (2, "06037"): ("county", None, "06037", None, False, True, 1),
-    (3, "40001"): ("zone_dated", "bp08mr23", "40001", None, False, True, 1),
-    (4, "40001"): ("zone_dated", "bp19se23", "40001", None, False, True, 2),
-    (4, "40003"): ("zone_dated", "bp19se23", "40003", None, False, True, 2),
-    (5, "56033"): ("zone_fallback", "bp22mr22", "56033", None, False, True, 1),
-    (9, "72065"): ("county", None, "72013", None, False, True, 1),
-    (10, "72031"): ("county", None, "72127", "72031", True, True, 1),
-    (11, "72031"): ("county", None, "72127", None, False, True, 1),
-    (12, "31087"): ("county", None, "31087", None, False, False, 1),
-    (13, "78010"): ("county", None, "78010", None, False, True, 1),
-    (14, "13121"): ("county", None, "13121", None, False, True, 1),
-    (15, "48201"): ("county", None, "48201", None, False, True, 1),
-    (16, "72031"): ("zone_dated", "bp13se22", "72127", "72031", True, True, 2),
-    (16, "72127"): ("zone_dated", "bp13se22", "72127", "72031", True, True, 2),
+    (1, "48201", "48201"): ("county", None, None, False, True, 1),
+    (2, "06037", "06037"): ("county", None, None, False, True, 1),
+    (3, "40001", "40001"): ("zone_dated", "bp08mr23", None, False, True, 1),
+    (4, "40001", "40001"): ("zone_dated", "bp19se23", None, False, True, 2),
+    (4, "40003", "40003"): ("zone_dated", "bp19se23", None, False, True, 2),
+    (5, "56033", "56033"): ("zone_fallback", "bp22mr22", None, False, True, 1),
+    (9, "72065", "72013"): ("county", None, None, False, True, 1),
+    (10, "72031", "72127"): ("county", None, "72031", True, True, 1),
+    (11, "72031", "72127"): ("county", None, None, False, True, 1),
+    (12, "31087", "31087"): ("county", None, None, False, False, 1),
+    (13, "78010", "78010"): ("county", None, None, False, True, 1),
+    (14, "13121", "13121"): ("county", None, None, False, True, 1),
+    (15, "48201", "48201"): ("county", None, None, False, True, 1),
+    (16, "72031", "72127"): ("zone_dated", "bp13se22", "72031", True, True, 2),
+    (16, "72127", "72127"): ("zone_dated", "bp13se22", "72031", True, True, 2),
+    (17, "09003", "09003"): ("county", None, None, False, True, 1),
+    (18, "09003", "09110"): ("county", None, None, True, True, 3),
+    (18, "09003", "09140"): ("county", None, None, True, True, 3),
+    (18, "09003", "09160"): ("county", None, None, True, False, 3),
 }
 # event_id: begin UTC, year, damage property, damage crops.
 EXPECTED_STORM_EVENTS = {
@@ -343,6 +361,31 @@ OE417 = [
         "Surveillance",
         "Unknown",
         "Unknown",
+    ),
+    (
+        2025,
+        "7",
+        "07/01/2025",
+        "12:00 PM",
+        "07/01/2025",
+        "06:00 PM",
+        "Connecticut: Hartford County;",
+        "System Operations",
+        "0",
+        "0",
+    ),
+    # Restored a minute before it began, a filing error (D-109).
+    (
+        2025,
+        "8",
+        "11/20/2025",
+        "06:42 PM",
+        "11/20/2025",
+        "06:41 PM",
+        "Connecticut: Hartford County;",
+        "System Operations",
+        "0",
+        "0",
     ),
 ]
 # (incident_id, state): start local, restore local, start UTC, restore UTC, assumed zone,
@@ -618,6 +661,34 @@ EXPECTED_OE417 = {
         None,
         None,
     ),
+    ("2025-0007", "CT"): (
+        "2025-07-01 12:00",
+        "2025-07-01 18:00",
+        "2025-07-01 16:00",
+        "2025-07-01 22:00",
+        NY,
+        False,
+        True,
+        1,
+        "Operator action",
+        False,
+        0.0,
+        0,
+    ),
+    ("2025-0008", "CT"): (
+        "2025-11-20 18:42",
+        None,
+        "2025-11-20 23:42",
+        None,
+        NY,
+        False,
+        False,
+        1,
+        "Operator action",
+        False,
+        0.0,
+        0,
+    ),
 }
 
 
@@ -649,7 +720,7 @@ def insert_rows(
     )
 
 
-def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
+def load_synthetic_bronze(con: duckdb.DuckDBPyConnection, newest_zone_file: str) -> None:
     load_reference_bronze(con, None)
     load_reference_csvs(con)
 
@@ -688,7 +759,14 @@ def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
         "bronze_nws_zone_counties",
         ["state", "zone", "state_zone", "fips", "time_zone", "source_file"],
         [
-            (st, zone, st + zone, fips, tz, f"{version}.dbx")
+            (
+                st,
+                zone,
+                st + zone,
+                fips,
+                tz,
+                f"{newest_zone_file if version == 'newest' else version}.dbx",
+            )
             for version, st, zone, fips, tz in ZONE_LINES
         ],
     )
@@ -701,6 +779,11 @@ def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
         f"INSERT INTO {SCHEMA}.dim_county_customers VALUES (?, 1000, 'eaglei_2024', true)",
         [(fips,) for fips in [*EAGLEI_COUNTIES, "72000"]],
     )
+    con.execute(
+        f"CREATE OR REPLACE TABLE {SCHEMA}.silver_outages "
+        "(fips_code VARCHAR, state_abbr VARCHAR, reading_time TIMESTAMP)"
+    )
+    con.executemany(f"INSERT INTO {SCHEMA}.silver_outages VALUES (?, 'CT', ?)", CT_READINGS)
 
     metrics = [
         "saidi_with_med",
@@ -736,7 +819,7 @@ def load_synthetic_bronze(con: duckdb.DuckDBPyConnection) -> None:
         "source_row",
         "source_file",
     ]
-    for year in (2022, 2023, 2024):
+    for year in (2022, 2023, 2024, 2025):
         columns = [c for c in oe_columns if year < 2024 or c != "nerc_region"]
         rows = []
         for y, row, began, t_began, restored, t_restored, area, event, demand, customers in OE417:
@@ -778,7 +861,8 @@ def compare(name: str, actual: dict, expected: dict, failures: list[str]) -> Non
 def run_synthetic(cfg: dict) -> bool:
     print("== Synthetic tests ==")
     con = connect(cfg, None)
-    load_synthetic_bronze(con)
+    versions = cfg["sources"]["nws_zones"]["versions"]
+    load_synthetic_bronze(con, max(versions, key=versions.get))
     run_sources(con, cfg, verbose=False)
     failures: list[str] = []
 
@@ -789,7 +873,8 @@ def run_synthetic(cfg: dict) -> bool:
         FROM {SCHEMA}.silver_storm_events
         """
     ).fetchall()
-    compare("storm", {(r[0], r[1]): r[2:] for r in rows}, EXPECTED_STORMS, failures)
+    storms = {(r[0], r[1], r[4]): (r[2], r[3], *r[5:]) for r in rows}
+    compare("storm", storms, EXPECTED_STORMS, failures)
 
     rows = con.execute(
         f"""

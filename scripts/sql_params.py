@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import datetime, timedelta
 from pathlib import Path
 from string import Template
 
@@ -11,6 +12,30 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = PROJECT_ROOT / "config" / "pipeline.yml"
+SECTION = re.compile(r"^-- section (\w+)\n", re.MULTILINE)
+LOADS = ["full", "incremental"]
+# D-107: the sections of 02_silver.sql each load runs, in order.
+SILVER_SECTIONS = {
+    "full": [
+        "setup",
+        "source_full",
+        "stage",
+        "dim_full",
+        "dim_additions",
+        "views",
+        "write_full",
+        "finish",
+    ],
+    "incremental": [
+        "setup",
+        "source_incremental",
+        "stage",
+        "dim_additions",
+        "views",
+        "write_incremental",
+        "finish",
+    ],
+}
 
 
 def load_config() -> dict:
@@ -85,6 +110,69 @@ def row_count_rows(cfg: dict, layer: str) -> str:
     return union_rows(rows)
 
 
+def timestamp(value: datetime) -> str:
+    return f"TIMESTAMP '{value:%Y-%m-%d %H:%M:%S}'"
+
+
+def load_params(cfg: dict, long_span: int, interval: int) -> dict[str, str]:
+    """The newest year, its rewrite window and its source files, for an incremental load (D-107)."""
+    eaglei = cfg["eaglei"]
+    sources = cfg["sources"]
+    window = eaglei["incremental"]
+    load_year = max(int(year) for year in eaglei["years"])
+    # A reading's flags depend on readings up to the longest dropout low span plus the
+    # recovery slot and a spike neighbour later.
+    needed = long_span + 2 * interval
+    for key in ["lookback_hours", "context_hours"]:
+        if window[key] * 60 < needed:
+            raise ValueError(f"eaglei.incremental.{key} must cover at least {needed} minutes")
+    year_start = datetime(load_year, 1, 1)
+    rewrite_from = year_start - timedelta(hours=window["lookback_hours"])
+    context_from = rewrite_from - timedelta(hours=window["context_hours"])
+    noaa = sources["noaa_storms"]
+    created = noaa["created"].get(load_year)
+    nws_files = [
+        f"'{name}.dbx'"
+        for name, start in sources["nws_zones"]["versions"].items()
+        if start.year == load_year
+    ]
+    return {
+        "load_year": str(load_year),
+        "load_year_start": timestamp(year_start),
+        "silver_rewrite_from": timestamp(rewrite_from),
+        "silver_context_from": timestamp(context_from),
+        "noaa_load_file": noaa["file_pattern"].format(year=load_year, created=created)
+        if created
+        else "",
+        "nws_load_files": ", ".join(nws_files) or "''",
+    }
+
+
+def bronze_sections(cfg: dict, load: str) -> list[str]:
+    """The sections of 01_bronze.sql a load runs (D-107)."""
+    sources = cfg["sources"]
+    years = sorted(int(year) for year in cfg["eaglei"]["years"])
+    oe417_years = sorted(int(year) for year in sources["oe417"]["years"])
+    if load == "full":
+        return [
+            "reference",
+            *[f"eaglei_{year}" for year in years],
+            *[f"oe417_{year}" for year in oe417_years],
+            "sources",
+        ]
+    newest = years[-1]
+    names = ["reference", f"eaglei_{newest}"]
+    if newest in oe417_years:
+        names.append(f"oe417_{newest}")
+    if newest in sources["noaa_storms"]["created"]:
+        names.append("noaa_year")
+    if any(start.year == newest for start in sources["nws_zones"]["versions"].values()):
+        names.append("nws_year")
+    if newest in sources["eia861"]["years"]:
+        names.append("eia861_year")
+    return names
+
+
 def sql_params(cfg: dict) -> dict[str, str]:
     eaglei = cfg["eaglei"]
     cleaning = eaglei["cleaning"]
@@ -100,12 +188,17 @@ def sql_params(cfg: dict) -> dict[str, str]:
         raise ValueError("dropout.long_max_low_span_minutes must not be below max_low_span_minutes")
     if cleaning["max_bridged_gap_minutes"] % interval:
         raise ValueError("max_bridged_gap_minutes must be a whole number of intervals")
+    empty_minutes = events["max_bridged_empty_hours"] * 60
+    if empty_minutes % interval:
+        raise ValueError("max_bridged_empty_hours must be a whole number of intervals")
     criterion = oe417_check["major_criterion"]
     # The text goes inside a LIKE pattern on LOWER(alert_criteria).
     if criterion != criterion.lower() or any(c in criterion for c in "'%_"):
         raise ValueError("oe417 major_criterion must be lower case without quotes, % or _")
     return {
+        **load_params(cfg, long_span, interval),
         "referee_max_excess": str(cleaning["denominator"]["eia_referee_max_excess"]),
+        "denominator_evidence_last_year": str(int(cleaning["denominator"]["evidence_last_year"])),
         "zone_versions": zone_version_rows(cfg),
         "size_bands": size_band_rows(cfg),
         "interval_minutes": str(interval),
@@ -119,6 +212,7 @@ def sql_params(cfg: dict) -> dict[str, str]:
         "implausible_factor": str(cleaning["implausible_factor"]),
         "ranking_min_customers": str(cleaning["ranking_min_customers"]),
         "max_bridged_slots": str(cleaning["max_bridged_gap_minutes"] // interval),
+        "max_bridged_empty_slots": str(int(empty_minutes // interval)),
         "event_min_customers": str(events["min_customers"]),
         "event_threshold_share": str(events["threshold_share"]),
         "storm_event_types": storm_type_rows(cfg),
@@ -137,6 +231,29 @@ def sql_params(cfg: dict) -> dict[str, str]:
 def render_sql(path: Path, cfg: dict, **run_values: str) -> str:
     """run_values fill placeholders known only when a run starts, like run_started_at."""
     return Template(path.read_text(encoding="utf-8")).substitute(sql_params(cfg), **run_values)
+
+
+def split_sections(text: str) -> dict[str, list[str]]:
+    """Statements of each "-- section <name>" part of a rendered file."""
+    parts = SECTION.split(text)
+    return {
+        name: split_statements(body) for name, body in zip(parts[1::2], parts[2::2], strict=True)
+    }
+
+
+def file_statements(path: Path, cfg: dict, load: str = "full") -> list[str]:
+    """The statements of one pipeline file that a load runs. 01 and 02 have load sections."""
+    if path.name == "01_bronze.sql":
+        names = bronze_sections(cfg, load)
+    elif path.name == "02_silver.sql":
+        names = SILVER_SECTIONS[load]
+    else:
+        return split_statements(render_sql(path, cfg))
+    sections = split_sections(render_sql(path, cfg))
+    missing = [name for name in names if name not in sections]
+    if missing:
+        raise ValueError(f"{path.name} has no section {', '.join(missing)}")
+    return [stmt for name in names for stmt in sections[name]]
 
 
 def split_statements(sql: str) -> list[str]:
