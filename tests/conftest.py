@@ -125,9 +125,12 @@ def fixture_config(tmp_path: Path) -> dict:
     return cfg
 
 
-def build_fixture_database(cfg: dict) -> duckdb.DuckDBPyConnection:
-    """Build every layer in the order scripts/run_databricks.py does, with the gates in between."""
-    con = connect(cfg, None)
+def build_fixture_database(cfg: dict, database: Path | None = None) -> duckdb.DuckDBPyConnection:
+    """Build every layer in the order scripts/run_databricks.py does, with the gates in between.
+
+    The database lives in memory unless a file is given, which another process like dbt can open.
+    """
+    con = connect(cfg, database)
     checks = quality.sections(cfg, RUN_STARTED_AT)
     raw = PROJECT_ROOT / cfg["eaglei"]["raw_dir"]
     load_reference_bronze(con, raw / "metadata" / "MCC.csv")

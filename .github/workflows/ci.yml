@@ -20,6 +20,10 @@ jobs:
       - name: Install the locked environment
         run: uv sync --locked
 
+      # dbt has its own environment because dbt-databricks pins an older databricks-sdk.
+      - name: Install the locked dbt environment
+        run: uv sync --locked --directory dbt
+
       - name: Lint Python
         run: uv run ruff check .
 
@@ -29,6 +33,7 @@ jobs:
       - name: Lint SQL
         run: uv run sqlfluff lint sql/databricks
 
-      # The slow tests need the full downloads, which CI does not have.
+      # The slow tests need the full downloads, which CI does not have. The fast tests include
+      # a dbt build of the marts with dbt-duckdb on the test fixture.
       - name: Run the fast tests
         run: uv run pytest -m "not slow"
