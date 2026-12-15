@@ -12,8 +12,9 @@
 -- pass or fail.
 --
 -- Placeholders written as a dollar sign and a name in braces are filled from config/pipeline.yml
--- by scripts/sql_params.py. run_started_at comes from the runner. The runner splits files on
--- semicolons, so none appears in this file.
+-- by scripts/sql_params.py. run_started_at comes from the runner as a timestamp expression. The
+-- Python runners pass a TIMESTAMP literal and the Databricks job passes its start time as a
+-- parameter (D-098). The runner splits files on semicolons, so none appears in this file.
 
 -- section setup
 
@@ -107,7 +108,7 @@ checks AS (
     FROM null_keys
 )
 SELECT
-    TIMESTAMP '${run_started_at}' AS run_started_at,
+    ${run_started_at} AS run_started_at,
     'bronze' AS layer,
     check_type,
     check_name,
@@ -315,7 +316,7 @@ checks AS (
     FROM oe417_states
 )
 SELECT
-    TIMESTAMP '${run_started_at}' AS run_started_at,
+    ${run_started_at} AS run_started_at,
     'silver' AS layer,
     check_type,
     check_name,
@@ -616,7 +617,7 @@ checks AS (
     FROM orphans
 )
 SELECT
-    TIMESTAMP '${run_started_at}' AS run_started_at,
+    ${run_started_at} AS run_started_at,
     'gold' AS layer,
     check_type,
     check_name,
@@ -683,7 +684,7 @@ checks AS (
     FROM event_totals
 )
 SELECT
-    TIMESTAMP '${run_started_at}' AS run_started_at,
+    ${run_started_at} AS run_started_at,
     'gold' AS layer,
     'event_coverage' AS check_type,
     check_name,
@@ -810,7 +811,7 @@ footnotes AS (
     FROM oe417_counts
 )
 SELECT
-    TIMESTAMP '${run_started_at}' AS run_started_at,
+    ${run_started_at} AS run_started_at,
     'gold' AS layer,
     'footnote' AS check_type,
     check_name,
