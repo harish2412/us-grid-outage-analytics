@@ -391,3 +391,12 @@ quality:
       gold_year_totals: 8               # D-108, two rows a year
       gold_utility_reliability: 3878    # D-074, one row per silver row
       gold_oe417_check: 2009            # D-075, D-078
+
+# Analysis queries in sql/analysis/ and the findings check in scripts/run_analysis.py (D-123).
+analysis:
+  # Q6 (D-127). A stratum, one storm type and size band, counts only when every SVI quartile has
+  # at least this many events in it, so each quartile is compared on the same kinds of outages.
+  min_events_per_quartile: 10
+  # County bootstrap for the Q6 intervals. A fixed seed makes every rerun print the same numbers.
+  bootstrap_reps: 2000
+  bootstrap_seed: 2025

@@ -1805,3 +1805,62 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Why:** Q3 checks the regional patterns and the January 2025 fires against OE-417, and the analysis queries read only the marts. `gold_oe417_check` holds days, not incidents, so it cannot name a county.
 - **Rows on Databricks:** 520 / 457 / 766 / 464 rows for 390 / 348 / 622 / 426 incidents in 2022 to 2025. 147 / 124 / 197 / 96 rows are major.
 - **Rows affected:** none in the pipeline.
+
+## D-123: The analysis queries and the findings check
+
+- **What:** `sql/analysis/` holds one query per question, `q1` to `q6`, and `footnotes.sql` for the counts behind the notes. They read only `workspace.outages_marts`. `scripts/run_analysis.py` runs them. With `--write` it puts each result table between its markers in `docs/findings.md` and draws the six charts in `docs/images/` with `scripts/charts.py`. Without it, it is the check behind `tasks.py check-findings`, and it fails in two cases.
+  - A table between markers differs from a fresh run.
+  - A number in the prose of `docs/findings.md`, `docs/case_study.md` or the Key Findings and Known Limitations of `README.md` is not in the results. Inside a question's section the number must come from that question's results. Footnote numbers, a few rules from config like 10,000 and 1,000, and the outside figures in `data/reference/public_reports.csv` count everywhere.
+- **Details:**
+  - The queries cast every published number to a DECIMAL with a fixed scale, so Databricks and DuckDB print the same digits.
+  - Dates, times, decision numbers and footnote marks are not numbers to the check. A number written as a word, like "about five times", is not checked, so I write every figure that should be checked in digits.
+  - Q6 needs a bootstrap that SQL cannot do. Its query returns one row per event and the script builds the tables (D-127).
+  - `tests/test_analysis.py` runs every query on the fixture marts in DuckDB in CI and tests the check itself. sqlfluff now lints `sql/analysis/` too, with `hours`, `name` and `level` added to its ignore words.
+  - `check-findings` is the last step of `tasks.py all`.
+- **public_reports.csv:** It holds the 8 outside figures the findings quote, each with its publisher, date and URL. They are SCE's shutoff counts from its CPUC reports, SCE's and LADWP's customers out on 2025-01-08, LADWP's share of circuits cut on purpose and the PowerOutage.us jump reported by NBC News.
+- **Why:** Findings go stale quietly when the data or a rule changes, because nobody rereads every number. With the check, a stale number fails the run like a failing test.
+- **Rows affected:** none.
+
+## D-124: Q3 regional patterns and the January 2025 fires
+
+- **What:** Four patterns. The first three take matched events only.
+
+| pattern | places | storm types | dates |
+|---|---|---|---|
+| Northeast winter storms | census region Northeast | Ice Storm, Blizzard, Winter Storm, Heavy Snow, Lake-Effect Snow, Winter Weather | all years |
+| Gulf Coast hurricanes | TX, LA, MS, AL, FL | Hurricane (Typhoon), Tropical Storm, Tropical Depression, Storm Surge/Tide | all years |
+| Texas cold snaps | TX | Ice Storm, Blizzard, Winter Storm, Heavy Snow, Winter Weather, Extreme Cold/Wind Chill, Cold/Wind Chill | all years |
+| SoCal wind and fires, January 2025 | 06037, 06059, 06065, 06071, 06073, 06111 | every event, matched or not | starts from 2025-01-07 to 2025-01-31 |
+
+  - Each pattern reports its events, counties, customer-hours and the median, 90th percentile and longest hours. Events with a possible frozen feed or empty slots count as suspect and stay out of the percentiles, as in D-125.
+  - An OE-417 weather incident counts for a pattern when it names the same state and starts within one day of one of its events, the tolerance of D-075. For the Southern California counties it must also name the county in its area.
+- **Why the fires take every event:** NOAA files wildfires as records that span weeks, and D-069 leaves them out of matching. A planned shutoff is a utility's choice, not storm damage, and NOAA does not record it. So the pattern takes every event in the six counties and dates, and I compare it with OE-417 and the utilities' own reports instead.
+- **Los Angeles plateau:** On 2025-01-08 Los Angeles reads 1,713,949 to 1,717,886 customers out for seven readings in a row, from 21:00 to 22:30 UTC. The hour before reads 153,297 to 230,013 and the hour after 147,680 to 244,621. No cleaning rule catches it. The spike rule of D-027 looks at one or two readings, the dropout rule of D-026 looks for falls, and the readings stay under twice the county's customers. The seven readings add 3,002,053 customer-hours, 12.9% of the event's 23,252,040. PowerOutage.us showed a similar two-hour jump in Southern California at 13:45 PST. I keep the readings and footnote them. A rule for a high plateau would change silver, so I leave it as an open question.
+- **What the outside figures show:** At their reported peaks SCE had 413,639 customers out in its whole territory and LADWP 155,092. Together that is far below EAGLE-I's 1,717,886 for Los Angeles County alone. San Bernardino and Ventura read 163.7% and 158.8% of their customers at peak. So I report the EAGLE-I peaks for this event as unusable, and the event counts and hours only with that warning.
+- **Rows affected:** none.
+
+## D-125: Q4 restoration time for large outages
+
+- **What:** A large outage peaks at 10,000 or more customers out, the line the event threshold must always keep (D-039). Its restoration time is the event's `duration_hours`, from the first reading at or above the county threshold to the last. Q4 groups large outages by the storm type of `fct_event_storm` and reports events, median and 90th percentile hours and the median customer-hours per peak customer. Unmatched events keep their own row. Events with a possible frozen feed (D-044) or with empty slots (D-104) are counted but left out of the percentiles. Types with fewer than 10 usable events share one row, Other storm types, and a last row covers all large outages.
+- **Counts:** 6,668 large outages, 13 with a possible frozen feed, 68 with empty slots and 6,587 used. Other storm types holds 28 events.
+- **Why:** Duration to the threshold is the closest measure of restoration that county data gives. It ends when few customers are left, so it understates the wait for the last ones. A frozen feed can stretch an event by days, and empty slots add hours with no reading, so those durations cannot be trusted. A median of fewer than 10 events says little, so small types are pooled.
+- **Rows affected:** none.
+
+## D-126: Q5 utility reliability against same-size peers
+
+- **What:** Peers report in the same year, under the same standard (D-063) and in the same size band (D-074). A peer group needs at least five utilities with SAIDI including major event days. Each utility's SAIDI and SAIFI, with and without major event days, are divided by the peer median, and a peer median of 0 gives no ratio. Q5 reports the share of utilities more than twice their peer median each year, the peer medians of the latest year and the ten utilities with 100,000 or more customers that sit furthest above their peers by SAIDI with major event days.
+- **Why:** A ratio to the peer median reads plainly, like twice its peers, and a median is not pulled by the few extreme utilities. Comparing within standard and size band follows the ranks of D-074. Showing both sides of major event days separates storm exposure from everyday reliability. The worst list keeps to large utilities because one bad feeder can swing a small utility's SAIDI.
+- **Utilities compared:** 953 / 961 / 966 / 965 in 2022 to 2025.
+- **Rows affected:** none.
+
+## D-127: Q6 social vulnerability and restoration time
+
+- **What:** The Q6 query returns one row per matched event in a ranking-eligible county with an SVI rank, leaving out possible frozen feeds and events with empty slots. `run_analysis.py` does the rest.
+  - A stratum is one storm type and one size band. Size has two views. One is the peak in customers out (100 to 999, 1,000 to 9,999, 10,000 or more). The other is the peak as a share of the county's customers (under 5%, 5% to 20%, 20% or more).
+  - A stratum counts only when each SVI quartile has at least 10 events in it (`analysis.min_events_per_quartile`).
+  - Each event's duration is divided by its stratum's median. For each quartile I report the median of that ratio and the share of events longer than their stratum's median. The contrast is quartile 4 against quartile 1, as a ratio of medians and as a gap in that share.
+  - The intervals come from a bootstrap that resamples counties within each quartile, 2,000 times with seed 2025 (`analysis.bootstrap_reps`, `analysis.bootstrap_seed`). Each draw weights an event by how often its county was drawn. The interval runs from the 2.5th to the 97.5th percentile of the draws.
+- **Why:** Durations differ hugely between storm types (Q4), so a raw comparison across quartiles would compare storm mixes. Dividing by the stratum median puts every stratum on one scale, and medians resist the long tail. Outages in one county share a utility, terrain and feed, so they are not independent. Resampling events would give intervals that are too narrow. Customers out favors big counties and the share favors small ones, so a result that holds in only one view is not a finding.
+- **Results:** By customers out, 48,925 events in 38 strata give a ratio of 0.95 (0.88 to 1.00) and a gap of -1.9 points (-4.7 to 0.8). By share, 48,653 events in 41 strata give 1.06 (0.95 to 1.12) and 1.7 points (-0.8 to 4.3). Each quartile holds 698 to 738 counties in the first view. The two views point in opposite directions, so I report no consistent link.
+- **Limits:** The comparison is across counties, so it describes an association and cannot show a cause. A county average can hide neighborhoods that wait much longer. SVI 2022 stands for all four years.
+- **Rows affected:** none.

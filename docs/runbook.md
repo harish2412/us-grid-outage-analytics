@@ -137,7 +137,7 @@ Run it after a pipeline run or a job run, so the marts read the latest gold tabl
 uv run python tasks.py dbt-build
 ```
 
-1. `scripts/run_dbt.py build` runs `dbt build` from the dbt environment. It builds the 11 marts and runs every dbt test. A failed test stops the build and dbt names the test.
+1. `scripts/run_dbt.py build` runs `dbt build` from the dbt environment. It builds the 12 marts and runs every dbt test. A failed test stops the build and dbt names the test.
 2. `scripts/reconcile_marts.py` compares each mart with its gold table, row counts and totals per year. Every line must say `true`. If one does not, the run ends with exit code 1 and lists the totals that differ.
 
 The first run copies `dbt/profiles.yml.example` to `dbt/profiles.yml`. The connection comes from `.env`, the same three values the pipeline uses, so the profile holds no secret. Git ignores `dbt/profiles.yml` anyway.
@@ -148,7 +148,7 @@ The first run copies `dbt/profiles.yml.example` to `dbt/profiles.yml`. The conne
 uv run python tasks.py dbt-docs
 ```
 
-This writes `dbt/target/static_index.html`. It opens straight from disk and shows every model and column with its description, the tests and the lineage graph. To show only the graph, open it with `#!/overview?g_v=1` at the end of the address.
+This writes `dbt/target/static_index.html`. It opens straight from disk and shows every model and column with its description, the tests and the lineage graph. To show only the graph, open it with `#!/overview?g_v=1` at the end of the address. It then writes `docs/data_dictionary.md` from the same docs. That step stops if a built column has no description in the model yml.
 
 ### A failed dbt test
 
@@ -163,6 +163,22 @@ uv run --directory dbt dbt build --target databricks
 ```
 
 This needs the three `DATABRICKS_` variables in the shell. `run_dbt.py` sets them from `.env`, so I use it unless I need a dbt option it does not pass, like `--select`.
+
+## Findings
+
+The numbers in `docs/findings.md`, `docs/case_study.md` and the README findings come from the queries in `sql/analysis/`, which read the marts (D-123). Run the check after every dbt build.
+
+```
+uv run python tasks.py check-findings
+```
+
+It reruns every query and ends with exit code 1 if a table or a number in those files no longer matches. Each problem names the file, the line and the number.
+
+1. If the data or a rule changed on purpose, refresh the tables and charts with `uv run python scripts/run_analysis.py --write`. It never touches the prose.
+2. Fix each number the check still names by hand. Check that the sentence around it still holds, since a changed number can change the insight.
+3. Run `check-findings` again until it passes, then commit the docs and the charts together.
+
+A new outside figure goes in `data/reference/public_reports.csv` with its publisher, date and URL before the prose quotes it.
 
 ## Local runner
 

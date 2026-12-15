@@ -56,7 +56,7 @@ extended_capitalisation_policy = upper
 
 [sqlfluff:rules:references.keywords]
 # Column and CTE names from the data model. Databricks treats them as non-reserved words.
-ignore_words = year, value, table_name, state, position, lines
+ignore_words = year, value, table_name, state, position, lines, hours, name, level
 
 [sqlfluff:rules:layout.long_lines]
 ignore_comment_clauses = True

@@ -21,8 +21,12 @@ Targets run in the order given and the run stops at the first failure.
               step. With --incremental, run the incremental job instead
     export    write the Power BI exports (not built yet)
     dbt-build build and test the dbt marts on Databricks, then reconcile them with gold (D-117)
-    dbt-docs  write the dbt docs site to dbt/target/static_index.html
-    all       setup, download, test, pipeline, export and dbt-build
+    dbt-docs  write the dbt docs site to dbt/target/static_index.html and the data dictionary in
+              docs/data_dictionary.md
+    check-findings
+              rerun the analysis queries on the marts and fail if a table or number in
+              docs/findings.md, docs/case_study.md or the README findings has changed (D-123)
+    all       setup, download, test, pipeline, export, dbt-build and check-findings
     clean     delete git-ignored caches. With --raw, also delete data/raw/, which holds every
               download, the Parquet copies and the DuckDB test database
 """
@@ -55,10 +59,11 @@ TARGETS = [
     "export",
     "dbt-build",
     "dbt-docs",
+    "check-findings",
     "all",
     "clean",
 ]
-ALL = ["setup", "download", "test", "pipeline", "export", "dbt-build"]
+ALL = ["setup", "download", "test", "pipeline", "export", "dbt-build", "check-findings"]
 NOT_BUILT = {
     "export": "The Power BI exports are not built yet, so there is nothing to run.",
 }
@@ -80,7 +85,7 @@ CONVERT = script("run_databricks.py", "--steps", "convert")
 LINT = [
     module("ruff", "check", "."),
     module("ruff", "format", "--check", "."),
-    module("sqlfluff", "lint", "sql/databricks"),
+    module("sqlfluff", "lint", "sql/databricks", "sql/analysis"),
 ]
 
 
@@ -108,7 +113,9 @@ def commands(target: str, real: bool, incremental: bool) -> list[list[str]]:
     if target == "dbt-build":
         return [script("run_dbt.py", "build"), script("reconcile_marts.py")]
     if target == "dbt-docs":
-        return [script("run_dbt.py", "docs")]
+        return [script("run_dbt.py", "docs"), script("data_dictionary.py")]
+    if target == "check-findings":
+        return [script("run_analysis.py")]
     if target == "job-deploy":
         return [script("build_job_sql.py"), bundle("validate"), bundle("deploy")]
     load = ["--incremental"] if incremental else []
