@@ -800,11 +800,18 @@ def run_statement(cursor, stmt: str, log: RunLog) -> None:
     log.info(f"  {time.perf_counter() - started:7.1f}s  {' '.join(stmt.split())[:90]}")
 
 
+def outside_schema(stmt: str, schema: str) -> list[str]:
+    return [
+        name
+        for name in OBJECT_NAME.findall(stmt)
+        if name != schema and not name.startswith(schema + ".")
+    ]
+
+
 def execute(cursor, stmt: str, schema: str, log: RunLog) -> None:
-    for name in OBJECT_NAME.findall(stmt):
-        if name != schema and not name.startswith(schema + "."):
-            log.info(f"Refusing a statement on {name}, which is outside {schema}.\n{stmt}")
-            sys.exit(1)
+    for name in outside_schema(stmt, schema):
+        log.info(f"Refusing a statement on {name}, which is outside {schema}.\n{stmt}")
+        sys.exit(1)
     created = CREATED_TABLE.match(stmt)
     if not created:
         run_statement(cursor, stmt, log)

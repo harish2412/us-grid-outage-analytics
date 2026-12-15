@@ -12,6 +12,10 @@ Targets run in the order given and the run stops at the first failure.
               rebuild the DuckDB test database
     quality   run the quality gates on the DuckDB test database
     pipeline  run the pipeline on Databricks with its quality gates and compare step
+    job-deploy
+              render the job SQL from config, then validate and deploy the Databricks job in
+              databricks.yml (D-097)
+    job-run   trigger one run of the deployed job, show each task, then run the compare step
     export    write the Power BI exports (not built yet)
     dbt       build and test the dbt models (not built yet)
     all       setup, download, test, pipeline, export and dbt
@@ -42,6 +46,8 @@ TARGETS = [
     "test",
     "quality",
     "pipeline",
+    "job-deploy",
+    "job-run",
     "export",
     "dbt",
     "all",
@@ -74,6 +80,14 @@ LINT = [
 ]
 
 
+def bundle(action: str) -> list[str]:
+    job = load_config()["databricks"]["job"]
+    target = ["-t", job["bundle_target"], "--profile", job["cli_profile"]]
+    if action == "validate":
+        return ["databricks", "bundle", "validate", "--strict", *target]
+    return ["databricks", "bundle", action, *target]
+
+
 def commands(target: str, real: bool) -> list[list[str]]:
     if target == "setup":
         return [["uv", "sync", "--locked"]]
@@ -87,6 +101,10 @@ def commands(target: str, real: bool) -> list[list[str]]:
         return [*LINT, module("pytest", "-m", "not slow")]
     if target == "quality":
         return [script("quality.py")]
+    if target == "job-deploy":
+        return [script("build_job_sql.py"), bundle("validate"), bundle("deploy")]
+    if target == "job-run":
+        return [script("run_job.py"), script("run_databricks.py", "--steps", "compare")]
     return [script("run_databricks.py")]
 
 

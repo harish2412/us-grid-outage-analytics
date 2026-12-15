@@ -290,6 +290,21 @@ databricks:
   # A statement running longer than this fails, so one slow statement cannot use up the
   # Free Edition compute quota unnoticed.
   statement_timeout_seconds: 1800
+  # The Databricks job in databricks.yml (D-097). scripts/build_job_sql.py renders its SQL into
+  # job.build_dir and writes these values into the bundle's variable overrides.
+  job:
+    # The Databricks CLI profile that deploys and runs the job. It holds my own login.
+    cli_profile: DEFAULT
+    bundle_target: dev
+    build_dir: build/databricks
+    # Daily at 06:00 UTC. The schedule starts paused, so a run happens only on request.
+    schedule_cron: 0 0 6 * * ?
+    schedule_timezone: UTC
+    schedule_pause_status: PAUSED
+    max_retries: 1
+    min_retry_interval_seconds: 60
+    # A task running longer than this fails. The whole pipeline takes about 5 minutes.
+    task_timeout_seconds: 3600
 
 # Quality gates in sql/databricks/90_quality_checks.sql, run after each layer (D-085).
 quality:

@@ -1,0 +1,141 @@
+# Databricks Asset Bundle for the pipeline job (D-097). docs/runbook.md explains how to use it.
+#
+# The tasks run SQL files rendered from sql/databricks/ by scripts/build_job_sql.py, so run that
+# first. It also writes the variable values below from config/pipeline.yml into
+# .databricks/bundle/<target>/variable-overrides.json. Deploy with: uv run python tasks.py job-deploy
+#
+# The job rebuilds the tables from the files already in the volume. Uploading new files stays a
+# step of scripts/run_databricks.py.
+
+bundle:
+  name: us_grid_outage_analytics
+
+# Only the rendered SQL goes to the workspace. build/ is ignored by git, so it must be included.
+sync:
+  paths:
+    - build/databricks
+  include:
+    - build/databricks/*.sql
+
+variables:
+  warehouse_id:
+    description: The SQL warehouse that runs every task.
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  schedule_cron:
+    description: Quartz cron expression of the daily run.
+  schedule_timezone:
+    description: Time zone of the schedule.
+  schedule_pause_status:
+    description: PAUSED or UNPAUSED.
+  max_retries:
+    description: Retries of a failed task before the run fails.
+  min_retry_interval_millis:
+    description: Wait before a retry.
+  task_timeout_seconds:
+    description: A task running longer than this fails.
+
+resources:
+  jobs:
+    outage_pipeline:
+      name: us-grid-outage-pipeline
+      description: Bronze, silver and gold in workspace.outages, with a quality gate after each layer.
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: ${var.schedule_cron}
+        timezone_id: ${var.schedule_timezone}
+        pause_status: ${var.schedule_pause_status}
+      tasks:
+        - task_key: bronze
+          max_retries: ${var.max_retries}
+          min_retry_interval_millis: ${var.min_retry_interval_millis}
+          timeout_seconds: ${var.task_timeout_seconds}
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ./build/databricks/01_bronze.sql
+              source: WORKSPACE
+
+        - task_key: bronze_gate
+          depends_on:
+            - task_key: bronze
+          max_retries: ${var.max_retries}
+          min_retry_interval_millis: ${var.min_retry_interval_millis}
+          timeout_seconds: ${var.task_timeout_seconds}
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ./build/databricks/gate_bronze.sql
+              source: WORKSPACE
+            parameters:
+              run_started_at: "{{job.start_time.iso_datetime}}"
+
+        - task_key: silver
+          depends_on:
+            - task_key: bronze_gate
+          max_retries: ${var.max_retries}
+          min_retry_interval_millis: ${var.min_retry_interval_millis}
+          timeout_seconds: ${var.task_timeout_seconds}
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ./build/databricks/02_silver.sql
+              source: WORKSPACE
+
+        - task_key: silver_gate
+          depends_on:
+            - task_key: silver
+          max_retries: ${var.max_retries}
+          min_retry_interval_millis: ${var.min_retry_interval_millis}
+          timeout_seconds: ${var.task_timeout_seconds}
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ./build/databricks/gate_silver.sql
+              source: WORKSPACE
+            parameters:
+              run_started_at: "{{job.start_time.iso_datetime}}"
+
+        - task_key: gold_events
+          depends_on:
+            - task_key: silver_gate
+          max_retries: ${var.max_retries}
+          min_retry_interval_millis: ${var.min_retry_interval_millis}
+          timeout_seconds: ${var.task_timeout_seconds}
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ./build/databricks/03_gold_events.sql
+              source: WORKSPACE
+
+        - task_key: gold_storms_reliability
+          depends_on:
+            - task_key: gold_events
+          max_retries: ${var.max_retries}
+          min_retry_interval_millis: ${var.min_retry_interval_millis}
+          timeout_seconds: ${var.task_timeout_seconds}
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ./build/databricks/05_gold_storms_reliability.sql
+              source: WORKSPACE
+
+        - task_key: gold_gate
+          depends_on:
+            - task_key: gold_storms_reliability
+          max_retries: ${var.max_retries}
+          min_retry_interval_millis: ${var.min_retry_interval_millis}
+          timeout_seconds: ${var.task_timeout_seconds}
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ./build/databricks/gate_gold.sql
+              source: WORKSPACE
+            parameters:
+              run_started_at: "{{job.start_time.iso_datetime}}"
+
+targets:
+  # Development mode puts my user name in front of the job name and keeps schedules paused.
+  dev:
+    mode: development
+    default: true
