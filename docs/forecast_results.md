@@ -100,6 +100,7 @@ Clean events only. The baseline column gives the baseline's median error on the 
 - The price is width. Those types had raw p90s that sat too low, so their own shifts push p90 up and their ranges widen to a median 45.67, 36.66 and 32.41 hours.
 - It does not fix every type. Heavy Snow falls from 94.1% to 89.3% and Strong Wind from 94.3% to 89.5% for remaining hours, and Heavy Snow T90 from 94.4% to 86.9%. The 2024 tuning weeks showed the same mix. A storm type's calibration events come from a few storms, since one storm's events fall in one week, so its shift partly learns those storms.
 - The Heavy Snow shortfall for remaining hours is within sampling noise. It has 272 test events, and its 95% interval runs from 85.1% to 92.5%, which includes the 90% target.
+- The Heavy Snow T90 shortfall is also within sampling noise, but only just. It has 251 test events, and its 95% interval runs from 82.1% to 90.5%.
 - Over all events nothing moves. Clean p90 coverage for remaining hours is 92.0% with the shifts per storm type and 92.1% with one shift. Blizzard and the other thin types have fewer than 100 calibration events, so they keep the overall shift and their coverage stays the same.
 
 ## LightGBM by outage size
