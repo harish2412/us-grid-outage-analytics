@@ -24,3 +24,22 @@ dev = [
     "ruff>=0.17.6",
     "sqlfluff>=4.5.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "scripts"]
+addopts = ["--strict-markers"]
+markers = ["slow: needs the full downloads in data/raw, skipped in CI"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+# Most long lines are SQL text and expected data rows, which read better unwrapped.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# tasks.py puts scripts/ on sys.path before it imports from there.
+"tasks.py" = ["E402"]

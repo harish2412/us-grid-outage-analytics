@@ -440,7 +440,7 @@ def run_synthetic(cfg: dict) -> bool:
         row = actual.get(key)
         if row is None:
             continue
-        flags = dict(zip(FLAGS, row[3:7]))
+        flags = dict(zip(FLAGS, row[3:7], strict=True))
         set_flags = [name for name, on in flags.items() if on]
         want = [flag] if flag else []
         if row[2] != value or set_flags != want:

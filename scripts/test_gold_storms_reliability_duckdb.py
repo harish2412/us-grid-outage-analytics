@@ -767,7 +767,11 @@ def report_windows(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
     for lead, lag in match_cfg["window_candidates"]:
         for all_types in (False, True):
             real = matched(lead, lag, 0, all_types)
-            moved = zip(matched(lead, lag, shift, all_types), matched(lead, lag, -shift, all_types))
+            moved = zip(
+                matched(lead, lag, shift, all_types),
+                matched(lead, lag, -shift, all_types),
+                strict=True,
+            )
             placebo = [(a + b) / 2 for a, b in moved]
             after = None
             if not all_types:
@@ -931,7 +935,7 @@ def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
     ).fetchall()
     print_table(
         ["county", "state", "per 1,000", "D-058", "check"],
-        [(*r, d[2], "ok" if r == d else "DIFF") for r, d in zip(rows, D058_COUNTY_TOP)],
+        [(*r, d[2], "ok" if r == d else "DIFF") for r, d in zip(rows, D058_COUNTY_TOP, strict=False)],
     )
     if rows != D058_COUNTY_TOP:
         problems.append("county averages differ from D-058")

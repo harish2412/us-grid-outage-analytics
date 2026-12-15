@@ -1389,7 +1389,7 @@ def profile_oe417(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[
             )
         )
         for i, row in enumerate(data):
-            record = dict(zip(names, row))
+            record = dict(zip(names, row, strict=False))
             pairs, all_known = parse_area(
                 str(record.get("area_affected") or ""), states
             )

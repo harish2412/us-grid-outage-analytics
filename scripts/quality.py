@@ -36,7 +36,7 @@ def run_timestamp() -> str:
 def sections(cfg: dict, run_started_at: str) -> dict[str, list[str]]:
     text = render_sql(QUALITY_SQL, cfg, run_started_at=run_started_at)
     parts = SECTION.split(text)
-    return {name: split_statements(body) for name, body in zip(parts[1::2], parts[2::2])}
+    return {name: split_statements(body) for name, body in zip(parts[1::2], parts[2::2], strict=True)}
 
 
 def gate(cursor, layer: str, run_started_at: str, log: RunLog) -> int:
