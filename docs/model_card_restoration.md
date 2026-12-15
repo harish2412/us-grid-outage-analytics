@@ -74,7 +74,7 @@ The full tables are in [forecast_results.md](forecast_results.md). These are the
 ## Limits
 
 - It is tested on one year, 2025. That year also holds the empty slots of the new EAGLE-I file, which make 948 of its events suspect.
-- Coverage holds over all events, not inside every group. The shifts per storm type help the worst types but not all. Heavy Snow drops to 89.3% for remaining hours and 86.9% for hours to T90. A storm type's calibration events come from a few storms, so its shift is noisy. For blizzards LightGBM misses by more than the baseline, 5.56 hours against 4.25, on 143 events.
+- Coverage holds over all events, not inside every group. The shifts per storm type help the worst types but not all. Heavy Snow drops to 89.3% for remaining hours and 86.9% for hours to T90. A storm type's calibration events come from a few storms, so its shift is noisy. The Heavy Snow shortfall for remaining hours is within sampling noise. Its 272 test events give a 95% interval of 85.1% to 92.5%, which includes the 90% target. For blizzards LightGBM misses by more than the baseline, 5.56 hours against 4.25, on 143 events.
 - The misses grow with the outage. For peaks of 10,000 or more customers the p10 to p90 range has a median width of 21.52 hours.
 - Events that never reach T90 have no actual T90, so they drop out of the T90 scores. That is 2,575 events in 2025, and they are likely the slow ones.
 - The storm features come from NOAA records that are filed after the event. The model assumes a storm is known from its begin time, which a real forecaster would only know from warnings and reports.

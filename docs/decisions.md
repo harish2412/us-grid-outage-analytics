@@ -2060,3 +2060,9 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What:** The report is saved as a Power BI project (PBIP), which stores the model as TMDL text and the report as JSON. `.gitignore` leaves out `.pbi/cache.abf`, the imported data, and `.pbi/localSettings.json`, which is per machine.
 - **Why:** Text files show each model change in a diff and keep data out of git. The model holds no credentials, since it reads local files. The `ExportFolder` parameter holds my local path, so anyone else changes that one value after cloning.
 - **Rows affected:** none.
+
+## D-147: Coverage intervals per storm type
+
+- **What:** `forecast_metrics.sql` gives each storm type's p90 coverage a 95% Wilson score interval, shown as two columns in the storm table of `docs/forecast_results.md`. Heavy Snow covers 89.3% of 272 test events for remaining hours, with an interval of 85.1% to 92.5%. For hours to T90 it covers 86.9% of 251 events, with an interval of 82.1% to 90.5%.
+- **Why:** A type a little under 90% on a few hundred events may just be noise. Both Heavy Snow intervals include 90%, so neither shortfall is a clear miss. The T90 one only just includes it. I chose Wilson because it stays inside 0 to 100% and behaves well for shares near 1. The exact Clopper-Pearson interval for the remaining-hours case is 85.0% to 92.7%, so the choice changes nothing here.
+- **Rows affected:** none. The forecasts and shifts are unchanged.

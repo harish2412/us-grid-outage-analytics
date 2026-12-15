@@ -10,7 +10,8 @@
 -- slots (D-136). The storm and size parts show LightGBM, the main model, on clean events next to
 -- the baseline error, so those tables leave the event set and model out. Storm types with fewer
 -- than 100 clean events share one row, the same floor as forecast.min_type_events in
--- config/pipeline.yml.
+-- config/pipeline.yml. Each storm type's p90 coverage gets a 95% Wilson score interval, so a
+-- type a little under 90% can be told apart from a real miss (D-147).
 WITH scored AS (
     SELECT
         model,
@@ -147,6 +148,28 @@ by_storm AS (
     GROUP BY predicts, storm_type
 ),
 
+storm_shares AS (
+    SELECT
+        *,
+        p90_coverage / 100 AS coverage_share,
+        1.96 * 1.96 / events AS z_squared_over_n
+    FROM by_storm
+),
+
+storm_intervals AS (
+    SELECT
+        *,
+        100 * (
+            coverage_share + z_squared_over_n / 2
+            - 1.96 * SQRT(coverage_share * (1 - coverage_share) / events + z_squared_over_n / (4 * events))
+        ) / (1 + z_squared_over_n) AS p90_coverage_low,
+        100 * (
+            coverage_share + z_squared_over_n / 2
+            + 1.96 * SQRT(coverage_share * (1 - coverage_share) / events + z_squared_over_n / (4 * events))
+        ) / (1 + z_squared_over_n) AS p90_coverage_high
+    FROM storm_shares
+),
+
 by_size AS (
     SELECT
         predicts,
@@ -176,6 +199,8 @@ SELECT
     CAST(median_abs_error AS DECIMAL(10, 2)) AS median_abs_error_hours,
     CAST(mean_abs_log_error AS DECIMAL(10, 3)) AS mean_abs_log_error,
     CAST(p90_coverage AS DECIMAL(10, 1)) AS p90_coverage_pct,
+    CAST(NULL AS DECIMAL(10, 1)) AS p90_coverage_low_pct,
+    CAST(NULL AS DECIMAL(10, 1)) AS p90_coverage_high_pct,
     CAST(single_p90_coverage AS DECIMAL(10, 1)) AS single_shift_p90_coverage_pct,
     CAST(interval_coverage AS DECIMAL(10, 1)) AS p10_p90_coverage_pct,
     CAST(median_width AS DECIMAL(10, 2)) AS median_width_hours,
@@ -196,12 +221,14 @@ SELECT
     CAST(median_abs_error AS DECIMAL(10, 2)) AS median_abs_error_hours,
     CAST(mean_abs_log_error AS DECIMAL(10, 3)) AS mean_abs_log_error,
     CAST(p90_coverage AS DECIMAL(10, 1)) AS p90_coverage_pct,
+    CAST(p90_coverage_low AS DECIMAL(10, 1)) AS p90_coverage_low_pct,
+    CAST(p90_coverage_high AS DECIMAL(10, 1)) AS p90_coverage_high_pct,
     CAST(single_p90_coverage AS DECIMAL(10, 1)) AS single_shift_p90_coverage_pct,
     CAST(interval_coverage AS DECIMAL(10, 1)) AS p10_p90_coverage_pct,
     CAST(median_width AS DECIMAL(10, 2)) AS median_width_hours,
     NULL AS raw_p90_coverage_pct,
     CAST(baseline_median_abs_error AS DECIMAL(10, 2)) AS baseline_median_abs_error_hours
-FROM by_storm
+FROM storm_intervals
 UNION ALL
 SELECT
     'size' AS part,
@@ -215,6 +242,8 @@ SELECT
     CAST(median_abs_error AS DECIMAL(10, 2)) AS median_abs_error_hours,
     CAST(mean_abs_log_error AS DECIMAL(10, 3)) AS mean_abs_log_error,
     CAST(p90_coverage AS DECIMAL(10, 1)) AS p90_coverage_pct,
+    CAST(NULL AS DECIMAL(10, 1)) AS p90_coverage_low_pct,
+    CAST(NULL AS DECIMAL(10, 1)) AS p90_coverage_high_pct,
     CAST(single_p90_coverage AS DECIMAL(10, 1)) AS single_shift_p90_coverage_pct,
     CAST(interval_coverage AS DECIMAL(10, 1)) AS p10_p90_coverage_pct,
     CAST(median_width AS DECIMAL(10, 2)) AS median_width_hours,

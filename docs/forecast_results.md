@@ -59,38 +59,38 @@ Errors compare p50 with the actual hours after the prediction moment. Coverage i
 
 ## LightGBM by storm type
 
-Clean events only. The baseline column gives the baseline's median error on the same events.
+Clean events only. The baseline column gives the baseline's median error on the same events. The low and high columns give a 95% Wilson score interval for p90 coverage, since some types have only a few hundred test events.
 
 <!-- table forecast_metrics.storm -->
 
-| predicts | storm type | events | median abs error hours | mean abs log error | p90 coverage % | single shift p90 coverage % | p10 p90 coverage % | median width hours | baseline median abs error hours |
-|---|---|---|---|---|---|---|---|---|---|
-| remaining | none | 53,657 | 1.20 | 0.862 | 91.7 | 92.1 | 81.2 | 6.39 | 1.25 |
-| remaining | Thunderstorm Wind | 4,165 | 3.30 | 0.716 | 94.0 | 92.8 | 82.0 | 18.94 | 4.75 |
-| remaining | High Wind | 788 | 4.22 | 0.964 | 95.1 | 87.7 | 84.0 | 36.66 | 6.25 |
-| remaining | Winter Storm | 638 | 4.23 | 1.074 | 93.9 | 86.7 | 83.4 | 45.67 | 5.75 |
-| remaining | Flash Flood | 574 | 2.16 | 0.892 | 92.5 | 93.2 | 82.6 | 12.60 | 2.25 |
-| remaining | Strong Wind | 315 | 2.91 | 0.826 | 89.5 | 94.3 | 78.4 | 13.79 | 5.00 |
-| remaining | Winter Weather | 300 | 1.89 | 0.963 | 96.7 | 95.0 | 83.3 | 17.79 | 2.25 |
-| remaining | Flood | 276 | 1.56 | 0.907 | 93.8 | 94.2 | 87.3 | 10.62 | 1.50 |
-| remaining | Heavy Snow | 272 | 2.29 | 0.940 | 89.3 | 94.1 | 79.4 | 10.30 | 3.25 |
-| remaining | Hail | 265 | 1.69 | 0.787 | 90.2 | 95.5 | 78.9 | 8.95 | 2.00 |
-| remaining | Tornado | 227 | 4.32 | 0.842 | 93.8 | 86.8 | 74.4 | 32.41 | 7.00 |
-| remaining | Blizzard | 143 | 5.56 | 1.047 | 90.9 | 90.9 | 86.0 | 34.63 | 4.25 |
-| remaining | Other storm types | 432 | 1.80 | 0.978 | 93.8 | 93.8 | 78.5 | 14.16 | 2.50 |
-| t90 | none | 50,355 | 1.44 | 0.836 | 91.4 | 91.7 | 81.0 | 7.23 | 1.50 |
-| t90 | Thunderstorm Wind | 3,940 | 3.38 | 0.706 | 93.1 | 91.9 | 81.5 | 17.02 | 4.25 |
-| t90 | High Wind | 743 | 4.15 | 0.877 | 93.1 | 88.6 | 80.6 | 29.61 | 6.00 |
-| t90 | Winter Storm | 588 | 4.20 | 0.982 | 94.4 | 87.8 | 78.6 | 41.17 | 5.25 |
-| t90 | Flash Flood | 513 | 2.39 | 0.765 | 91.8 | 92.0 | 82.3 | 13.86 | 2.50 |
-| t90 | Strong Wind | 293 | 3.09 | 0.735 | 90.4 | 93.5 | 80.9 | 13.15 | 4.50 |
-| t90 | Winter Weather | 279 | 2.09 | 0.897 | 97.5 | 95.3 | 83.9 | 16.34 | 2.75 |
-| t90 | Flood | 252 | 2.52 | 0.838 | 92.5 | 89.3 | 86.9 | 15.01 | 2.00 |
-| t90 | Heavy Snow | 251 | 2.73 | 0.866 | 86.9 | 94.4 | 77.7 | 10.85 | 3.75 |
-| t90 | Hail | 246 | 2.08 | 0.706 | 94.7 | 94.7 | 84.1 | 11.41 | 2.25 |
-| t90 | Tornado | 212 | 4.71 | 0.772 | 95.8 | 85.8 | 79.7 | 31.52 | 5.25 |
-| t90 | Blizzard | 140 | 5.62 | 0.932 | 92.1 | 92.1 | 85.7 | 32.00 | 4.63 |
-| t90 | Other storm types | 402 | 2.18 | 0.932 | 93.0 | 93.0 | 78.9 | 13.99 | 2.50 |
+| predicts | storm type | events | median abs error hours | mean abs log error | p90 coverage % | p90 coverage low % | p90 coverage high % | single shift p90 coverage % | p10 p90 coverage % | median width hours | baseline median abs error hours |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| remaining | none | 53,657 | 1.20 | 0.862 | 91.7 | 91.5 | 92.0 | 92.1 | 81.2 | 6.39 | 1.25 |
+| remaining | Thunderstorm Wind | 4,165 | 3.30 | 0.716 | 94.0 | 93.3 | 94.7 | 92.8 | 82.0 | 18.94 | 4.75 |
+| remaining | High Wind | 788 | 4.22 | 0.964 | 95.1 | 93.3 | 96.4 | 87.7 | 84.0 | 36.66 | 6.25 |
+| remaining | Winter Storm | 638 | 4.23 | 1.074 | 93.9 | 91.8 | 95.5 | 86.7 | 83.4 | 45.67 | 5.75 |
+| remaining | Flash Flood | 574 | 2.16 | 0.892 | 92.5 | 90.1 | 94.4 | 93.2 | 82.6 | 12.60 | 2.25 |
+| remaining | Strong Wind | 315 | 2.91 | 0.826 | 89.5 | 85.7 | 92.4 | 94.3 | 78.4 | 13.79 | 5.00 |
+| remaining | Winter Weather | 300 | 1.89 | 0.963 | 96.7 | 94.0 | 98.2 | 95.0 | 83.3 | 17.79 | 2.25 |
+| remaining | Flood | 276 | 1.56 | 0.907 | 93.8 | 90.4 | 96.1 | 94.2 | 87.3 | 10.62 | 1.50 |
+| remaining | Heavy Snow | 272 | 2.29 | 0.940 | 89.3 | 85.1 | 92.5 | 94.1 | 79.4 | 10.30 | 3.25 |
+| remaining | Hail | 265 | 1.69 | 0.787 | 90.2 | 86.0 | 93.2 | 95.5 | 78.9 | 8.95 | 2.00 |
+| remaining | Tornado | 227 | 4.32 | 0.842 | 93.8 | 89.9 | 96.3 | 86.8 | 74.4 | 32.41 | 7.00 |
+| remaining | Blizzard | 143 | 5.56 | 1.047 | 90.9 | 85.1 | 94.6 | 90.9 | 86.0 | 34.63 | 4.25 |
+| remaining | Other storm types | 432 | 1.80 | 0.978 | 93.8 | 91.1 | 95.7 | 93.8 | 78.5 | 14.16 | 2.50 |
+| t90 | none | 50,355 | 1.44 | 0.836 | 91.4 | 91.2 | 91.7 | 91.7 | 81.0 | 7.23 | 1.50 |
+| t90 | Thunderstorm Wind | 3,940 | 3.38 | 0.706 | 93.1 | 92.3 | 93.9 | 91.9 | 81.5 | 17.02 | 4.25 |
+| t90 | High Wind | 743 | 4.15 | 0.877 | 93.1 | 91.1 | 94.7 | 88.6 | 80.6 | 29.61 | 6.00 |
+| t90 | Winter Storm | 588 | 4.20 | 0.982 | 94.4 | 92.2 | 96.0 | 87.8 | 78.6 | 41.17 | 5.25 |
+| t90 | Flash Flood | 513 | 2.39 | 0.765 | 91.8 | 89.1 | 93.9 | 92.0 | 82.3 | 13.86 | 2.50 |
+| t90 | Strong Wind | 293 | 3.09 | 0.735 | 90.4 | 86.5 | 93.3 | 93.5 | 80.9 | 13.15 | 4.50 |
+| t90 | Winter Weather | 279 | 2.09 | 0.897 | 97.5 | 94.9 | 98.8 | 95.3 | 83.9 | 16.34 | 2.75 |
+| t90 | Flood | 252 | 2.52 | 0.838 | 92.5 | 88.5 | 95.1 | 89.3 | 86.9 | 15.01 | 2.00 |
+| t90 | Heavy Snow | 251 | 2.73 | 0.866 | 86.9 | 82.1 | 90.5 | 94.4 | 77.7 | 10.85 | 3.75 |
+| t90 | Hail | 246 | 2.08 | 0.706 | 94.7 | 91.2 | 96.9 | 94.7 | 84.1 | 11.41 | 2.25 |
+| t90 | Tornado | 212 | 4.71 | 0.772 | 95.8 | 92.1 | 97.8 | 85.8 | 79.7 | 31.52 | 5.25 |
+| t90 | Blizzard | 140 | 5.62 | 0.932 | 92.1 | 86.5 | 95.6 | 92.1 | 85.7 | 32.00 | 4.63 |
+| t90 | Other storm types | 402 | 2.18 | 0.932 | 93.0 | 90.1 | 95.1 | 93.0 | 78.9 | 13.99 | 2.50 |
 
 <!-- end table -->
 
@@ -99,6 +99,7 @@ Clean events only. The baseline column gives the baseline's median error on the 
 - One shift for all events left some storm types short. For remaining hours it covered 86.7% of Winter Storm, 87.7% of High Wind and 86.8% of Tornado events. A shift per storm type lifts them to 93.9%, 95.1% and 93.8%.
 - The price is width. Those types had raw p90s that sat too low, so their own shifts push p90 up and their ranges widen to a median 45.67, 36.66 and 32.41 hours.
 - It does not fix every type. Heavy Snow falls from 94.1% to 89.3% and Strong Wind from 94.3% to 89.5% for remaining hours, and Heavy Snow T90 from 94.4% to 86.9%. The 2024 tuning weeks showed the same mix. A storm type's calibration events come from a few storms, since one storm's events fall in one week, so its shift partly learns those storms.
+- The Heavy Snow shortfall for remaining hours is within sampling noise. It has 272 test events, and its 95% interval runs from 85.1% to 92.5%, which includes the 90% target.
 - Over all events nothing moves. Clean p90 coverage for remaining hours is 92.0% with the shifts per storm type and 92.1% with one shift. Blizzard and the other thin types have fewer than 100 calibration events, so they keep the overall shift and their coverage stays the same.
 
 ## LightGBM by outage size
