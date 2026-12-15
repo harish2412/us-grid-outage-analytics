@@ -918,7 +918,7 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
 - **Why:** Lift is the number of events a type overlaps divided by the mean number it overlaps after the two 7-day moves of D-068. A type that overlaps as many outages a week away tells me nothing about when outages happen. Most of these records span days or weeks, so they overlap almost any outage in their county. Drought overlaps 38,878 events and still 38,300.5 after the move, a lift of 1.02. Heat is at 1.09, Excessive Heat at 1.17 and Dense Fog at 1.00. Matching every type would reach 17.55% of events instead of 8.14%, but with a chance share of 0.66. High Surf is the closest call at 1.249, just under the line, and it overlaps only 183 events. Every matched type clears the line. The lowest is Avalanche at 1.30, and the highest are Tornado at 16.92 and Thunderstorm Wind at 12.78. The four types without grid damage show high lifts only because they come with thunderstorms. A funnel cloud never reaches the ground, and the storm that brought it has its own record.
 - **Wildfire shutoffs:** These cannot be matched through NOAA storm records. Wildfire has a lift of 1.04 (2,550 events real, 2,446.5 after the move), because its records span weeks. A public safety power shutoff is also a utility's choice ahead of fire weather, not storm damage, and NOAA does not record it. For analysis question 3 the planned method is to check OE-417 public safety shutoff events instead. None of the 2022-2024 summaries labels an incident as a public safety shutoff or as fire, and the crosswalk in D-065 has no such label. So that step must first find out how utilities filed their shutoffs.
 - **Rows affected:** by NOAA file year, 14,641 / 17,115 / 13,237 covered storm rows have a type without a timing signal, and 262 / 225 / 296 have a type without grid damage (D-076). Every type in the covered rows is in one of the three lists.
-- **Later changes:** After D-078, Drought overlaps 38,877 events and 38,299.0 after the move, and Thunderstorm Wind's lift is 12.77. The lists stay the same and the test raises no warning.
+- **Later changes:** After D-078, Drought overlaps 38,877 events and 38,299.0 after the move, and Thunderstorm Wind's lift is 12.77. The lists stay the same and the test raises no warning. D-120 reruns the test on 2022 to 2025, gives each lift an interval and locks the lists.
 
 ## D-070: The most severe storm type wins, then the larger overlap (**Decided**)
 
@@ -1772,3 +1772,22 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - `tasks.py dbt-docs` wrote the static docs site in 10.3 seconds. `docs/images/dbt_lineage.png` is a screenshot of its lineage graph, from headless Chrome on `static_index.html#!/overview?g_v=1`.
   - Spot checks against earlier records hold. Frozen feeds are 74 / 82 / 95 / 82 events, the cohort is 3,001 counties, and 2024-07-08, Beryl's landfall, is a Monday in `dim_date`.
 - **Rows affected:** none in `workspace.outages`.
+
+## Analysis and findings (Prompt 15)
+
+## D-120: The storm type lists are locked on four years (**Decided**)
+
+- **What:** I reran the placebo test of D-068 and D-069 on 2022 to 2025 and kept the three lists of D-069 as they are. The test now gives each lift a 95% interval and warns only when the whole interval sits on the wrong side of `min_lift` (1.25). A matched type warns when even the top of its interval is below 1.25, and a left-out type warns when even the bottom is above it. `lift_interval_z` (1.96) in config sets the width. The report also prints each type's lift per year.
+  - The interval treats the real count and the moved count as Poisson counts and works on the log scale. Its half-width is `z * sqrt(1 / real + 1 / moved)`, where `moved` adds the matches of both moves. Outages in one storm are not independent, so the interval is if anything too narrow.
+- **Evidence:** Matched types together overlap 51,266 of 635,418 events (8.07%) and 11,949.5 after the move (1.88%), a chance share of 0.23. The types near the line are below.
+
+| type | list | events real | mean after the move | lift | 95% interval |
+|---|---|---|---|---|---|
+| Avalanche | match | 33 | 26.5 | 1.25 | 0.81 to 1.92 |
+| High Surf | no timing signal | 203 | 164.5 | 1.23 | 1.04 to 1.47 |
+| Sleet | no timing signal | 13 | 8.5 | 1.53 | 0.74 to 3.15 |
+| Freezing Fog | no timing signal | 5 | 2.0 | 2.50 | 0.67 to 9.31 |
+
+  - Avalanche's lift is 1.50 / 1.09 / 1.50 / 0.86 by year. One storm more or less moves these types across the line, and every interval above includes 1.25. The data cannot place them, so I keep the lists I chose on physical grounds in D-069.
+- **What a flip would change:** Leaving Avalanche out would cost 18 matched events (0.035%) and 3,948,647 matched customer-hours (0.138%). Matching Sleet and Freezing Fog would add 15 events (0.029%) and 18,504 customer-hours. Both changes together move matched customer-hours by 0.14%, so the choice is not material.
+- **Rows affected:** none. The lists and every match stay the same, and the test raises no warning.

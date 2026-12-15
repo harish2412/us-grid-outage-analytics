@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import math
 import sys
 import time
 from datetime import datetime, timedelta
@@ -989,27 +990,47 @@ def best_matches(lead: int, lag: int, severity_first: bool) -> str:
     """
 
 
-def report_placebo(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[list[str], list[str]]:
-    """Real matches against storms moved placebo_shift_days earlier and later (D-069).
+def lift_interval(real: int, moved: int, z: float) -> tuple[float, float]:
+    """Interval for real / (moved / 2) on the log scale, with both counts treated as Poisson.
 
-    Whatever still matches after the move is chance, so lift = real / placebo per type.
+    moved adds up the matches of both moves. Outages in one storm are not independent, so the
+    interval is if anything too narrow.
+    """
+    if not real or not moved:
+        return math.nan, math.nan
+    lift = 2 * real / moved
+    half = z * math.sqrt(1 / real + 1 / moved)
+    return lift * math.exp(-half), lift * math.exp(half)
+
+
+def report_placebo(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[list[str], list[str]]:
+    """Real matches against storms moved placebo_shift_days earlier and later (D-069, D-120).
+
+    Whatever still matches after the move is chance, so lift = real / placebo per type. The lists
+    are locked, and a type only gets a warning when its whole interval lies across min_lift.
     """
     match_cfg = cfg["sources"]["noaa_storms"]["match"]
     lead, lag = int(match_cfg["lead_hours"]), int(match_cfg["lag_hours"])
     shift = int(match_cfg["placebo_shift_days"])
     min_lift = float(match_cfg["min_lift"])
+    z = float(match_cfg["lift_interval_z"])
+    years = [int(y) for y in cfg["eaglei"]["years"]]
     rules = {
         **{name: "match" for name in match_cfg["severity_order"]},
         **{name: "no_timing_signal" for name in match_cfg["no_timing_signal"]},
         **{name: "no_grid_damage" for name in match_cfg["no_grid_damage"]},
     }
 
-    def events_by_type(shift_days: int) -> dict[str, int]:
+    def by_type_year(shift_days: int) -> dict[tuple[str, int], int]:
         sql = (
-            f"SELECT s.event_type, COUNT(DISTINCT e.event_id) {window_join(lead, lag, shift_days)} "
-            "GROUP BY s.event_type"
+            f"SELECT s.event_type, e.year, COUNT(DISTINCT e.event_id) "
+            f"{window_join(lead, lag, shift_days)} GROUP BY s.event_type, e.year"
         )
-        return dict(con.execute(sql).fetchall())
+        return {(name, year): n for name, year, n in con.execute(sql).fetchall()}
+
+    def year_lift(name: str, year: int) -> str:
+        moved = later.get((name, year), 0) + earlier.get((name, year), 0)
+        return f"{2 * real.get((name, year), 0) / moved:.2f}" if moved else ""
 
     def matched_events(shift_days: int) -> int:
         sql = (
@@ -1018,26 +1039,42 @@ def report_placebo(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[list[str]
         )
         return con.execute(sql).fetchone()[0]
 
-    real, later, earlier = events_by_type(0), events_by_type(shift), events_by_type(-shift)
+    real, later, earlier = by_type_year(0), by_type_year(shift), by_type_year(-shift)
     order = ["match", "no_timing_signal", "no_grid_damage", "not listed"]
     rows, warnings = [], []
-    for name in sorted(set(real) | set(later) | set(earlier)):
+    for name in sorted({key[0] for key in [*real, *later, *earlier]}):
         rule = rules.get(name, "not listed")
-        placebo = (later.get(name, 0) + earlier.get(name, 0)) / 2
-        lift = real.get(name, 0) / placebo if placebo else float("inf")
-        rows.append((name, rule, real.get(name, 0), round(placebo, 1), round(lift, 2)))
-        if rule == "match" and lift < min_lift:
-            warnings.append(f"{name} is matched but its lift is {lift:.2f}")
-        if rule == "no_timing_signal" and lift >= min_lift:
-            warnings.append(f"{name} is left out but its lift is {lift:.2f}")
+        n_real = sum(n for (t, _), n in real.items() if t == name)
+        moved = sum(n for (t, _), n in [*later.items(), *earlier.items()] if t == name)
+        lift = 2 * n_real / moved if moved else math.inf
+        low, high = lift_interval(n_real, moved, z)
+        rows.append(
+            (
+                name,
+                rule,
+                n_real,
+                round(moved / 2, 1),
+                round(lift, 3),
+                round(low, 2),
+                round(high, 2),
+                *[year_lift(name, year) for year in years],
+            )
+        )
+        if rule == "match" and high < min_lift:
+            warnings.append(f"{name} is matched but its lift is {lift:.2f}, at most {high:.2f}")
+        if rule == "no_timing_signal" and low > min_lift:
+            warnings.append(f"{name} is left out but its lift is {lift:.2f}, at least {low:.2f}")
         if rule == "not listed":
             warnings.append(f"{name} is in no list in config")
     rows.sort(key=lambda r: (order.index(r[1]), -r[4]))
     print(
-        f"Placebo check (D-069): events overlapped by each storm type, real and moved "
-        f"{shift} days (mean of earlier and later), window begin - {lead} h to end + {lag} h"
+        f"Placebo check (D-069, D-120): events overlapped by each storm type, real and moved "
+        f"{shift} days (mean of earlier and later), window begin - {lead} h to end + {lag} h. "
+        f"low and high bound the lift at z = {z}"
     )
-    print_table(["storm type", "rule", "real", "placebo", "lift"], rows)
+    print_table(
+        ["storm type", "rule", "real", "placebo", "lift", "low", "high", *map(str, years)], rows
+    )
 
     total = con.execute(f"SELECT COUNT(*) FROM {SCHEMA}.gold_outage_events").fetchone()[0]
     matched = matched_events(0)
