@@ -1,8 +1,10 @@
 """Run the analysis queries in sql/analysis/ on the dbt marts, then check or refresh the findings.
 
 Every number in docs/findings.md, docs/case_study.md and the findings part of README.md comes from
-these queries (D-123). The default run checks two things and exits with 1 if either fails.
-  1. Each result table between a pair of table markers in findings.md matches a fresh run.
+these queries (D-123). The forecast docs also draw on the two CSVs the forecast writes to
+docs/forecast/ (D-138). The default run checks two things and exits with 1 if either fails.
+  1. Each result table between a pair of table markers in findings.md and forecast_results.md
+     matches a fresh run.
   2. Each number in the prose of a question's section is in that question's results, the
      footnote numbers, data/reference/public_reports.csv or a few fixed values from config.
      Outside a question's section, any of those numbers is allowed.
@@ -38,11 +40,19 @@ ANALYSIS_DIR = PROJECT_ROOT / "sql" / "analysis"
 FINDINGS = PROJECT_ROOT / "docs" / "findings.md"
 CASE_STUDY = PROJECT_ROOT / "docs" / "case_study.md"
 README = PROJECT_ROOT / "README.md"
+FORECAST_RESULTS = PROJECT_ROOT / "docs" / "forecast_results.md"
+MODEL_CARD = PROJECT_ROOT / "docs" / "model_card_restoration.md"
+TABLE_DOCS = [FINDINGS, FORECAST_RESULTS]
+# Written by scripts/forecast_restoration.py --final, which runs the models outside SQL.
+FORECAST_FILES = {
+    "importance": PROJECT_ROOT / "docs" / "forecast" / "permutation_importance.csv",
+    "training": PROJECT_ROOT / "docs" / "forecast" / "training_summary.csv",
+}
 PUBLIC_REPORTS = PROJECT_ROOT / "data" / "reference" / "public_reports.csv"
 # Only these README sections report findings. The rest describe how the project runs.
 README_SECTIONS = ["Key Findings", "Known Limitations"]
-# Columns that split a result into tables or only order its rows.
-SPLIT_COLUMNS = ("part", "level")
+# Columns that split a result into tables, the first one present, which then stays out of them.
+SPLIT_COLUMNS = ("part", "level", "predicts")
 HIDDEN_COLUMNS = {"part", "level", "row_order"}
 HEADER_WORDS = {
     "saidi": "SAIDI",
@@ -51,6 +61,7 @@ HEADER_WORDS = {
     "oe417": "OE-417",
     "svi": "SVI",
     "pct": "%",
+    "t90": "T90",
 }
 TABLE_START = re.compile(r"<!-- table (\S+) -->")
 TABLE_END = "<!-- end table -->"
@@ -70,7 +81,9 @@ class Result(NamedTuple):
 
 
 def question(path: Path) -> str:
-    return path.stem.split("_")[0]
+    """q1 for q1_top_events.sql. Files outside the six questions keep their whole name."""
+    match = re.match(r"q\d+", path.stem)
+    return match.group(0) if match else path.stem
 
 
 def run_queries(cursor) -> dict[str, Result]:
@@ -79,6 +92,23 @@ def run_queries(cursor) -> dict[str, Result]:
         cursor.execute(path.read_text(encoding="utf-8"))
         columns = [d[0] for d in cursor.description]
         results[question(path)] = Result(columns, [tuple(row) for row in cursor.fetchall()])
+    return results
+
+
+def csv_value(text: str) -> object:
+    if re.fullmatch(r"-?\d+", text):
+        return int(text)
+    if re.fullmatch(r"-?\d+\.\d+", text):
+        return Decimal(text)
+    return text
+
+
+def read_forecast_files() -> dict[str, Result]:
+    results = {}
+    for name, path in FORECAST_FILES.items():
+        with path.open(encoding="utf-8", newline="") as fh:
+            rows = list(csv.reader(fh))
+        results[name] = Result(rows[0], [tuple(csv_value(v) for v in row) for row in rows[1:]])
     return results
 
 
@@ -291,7 +321,9 @@ def blocks(results: dict[str, Result]) -> dict[str, list[tuple[list[str], list[t
             keep = [
                 i
                 for i, column in enumerate(result.columns)
-                if column not in HIDDEN_COLUMNS and any(row[i] is not None for row in rows)
+                if column not in HIDDEN_COLUMNS
+                and column != split
+                and any(row[i] is not None for row in rows)
             ]
             out[key] = [
                 ([result.columns[i] for i in keep], [tuple(r[i] for i in keep) for r in rows])
@@ -327,10 +359,10 @@ def table_spans(text: str) -> list[tuple[str, int, int]]:
     return spans
 
 
-def write_tables(text: str, tables: dict[str, str]) -> str:
+def write_tables(text: str, tables: dict[str, str], doc: str) -> str:
     for name, start, end in reversed(table_spans(text)):
         if name not in tables:
-            sys.exit(f"findings.md has a table marker for {name}, which no query returns")
+            sys.exit(f"{doc} has a table marker for {name}, which no query returns")
         text = text[:start] + "\n\n" + tables[name] + "\n\n" + text[end:]
     return text
 
@@ -363,6 +395,14 @@ def fixed_numbers(cfg: dict) -> set[Decimal]:
         cfg["sources"]["noaa_storms"]["match"]["placebo_shift_days"],
         cfg["analysis"]["min_events_per_quartile"],
         95,
+        cfg["forecast"]["prediction_hours"],
+        cfg["forecast"]["min_type_events"],
+        cfg["forecast"]["baseline_min_events"],
+        cfg["forecast"]["permutation_repeats"],
+        *cfg["forecast"]["size_bands"],
+        round(100 * cfg["forecast"]["coverage"]),
+        round(100 * (1 - cfg["forecast"]["coverage"])),
+        round(100 * events["t90_restored_share"]),
     ]
     return {Decimal(str(v)) for v in values}
 
@@ -421,15 +461,13 @@ def check_prose(path: Path, allowed: dict[str, set[Decimal]], sections=None) -> 
     return problems
 
 
-def check_tables(text: str, tables: dict[str, str]) -> list[str]:
+def check_tables(text: str, tables: dict[str, str], doc: str) -> list[str]:
     problems = []
-    names = []
     for name, start, end in table_spans(text):
-        names.append(name)
         if name not in tables:
-            problems.append(f"findings.md has a table marker for {name}, which no query returns")
+            problems.append(f"{doc} has a table marker for {name}, which no query returns")
         elif text[start:end].strip() != tables[name]:
-            problems.append(f"findings.md table {name} differs from a fresh run")
+            problems.append(f"{doc} table {name} differs from a fresh run")
     return problems
 
 
@@ -450,6 +488,7 @@ def collect(duckdb_path: Path | None, cfg: dict) -> dict[str, Result]:
     finally:
         connection.close()
     results["q6"] = svi_summary(results["q6"], cfg)
+    results.update(read_forecast_files())
     return results
 
 
@@ -473,18 +512,23 @@ def main() -> int:
             from charts import draw_all
 
             with log.step("write findings tables") as step:
-                text = FINDINGS.read_text(encoding="utf-8")
-                FINDINGS.write_text(write_tables(text, tables), encoding="utf-8", newline="\n")
-                step.rows = len(table_spans(text))
+                step.rows = 0
+                for doc in TABLE_DOCS:
+                    text = doc.read_text(encoding="utf-8")
+                    doc.write_text(
+                        write_tables(text, tables, doc.name), encoding="utf-8", newline="\n"
+                    )
+                    step.rows += len(table_spans(text))
             with log.step("draw charts") as step:
                 step.rows = len(draw_all(results))
             return 0
         with log.step("check findings") as step:
-            text = FINDINGS.read_text(encoding="utf-8")
             allowed = allowed_numbers(results, cfg)
-            problems = check_tables(text, tables)
-            problems += check_prose(FINDINGS, allowed)
-            problems += check_prose(CASE_STUDY, allowed)
+            problems = []
+            for doc in TABLE_DOCS:
+                problems += check_tables(doc.read_text(encoding="utf-8"), tables, doc.name)
+            for doc in (FINDINGS, CASE_STUDY, FORECAST_RESULTS, MODEL_CARD):
+                problems += check_prose(doc, allowed)
             problems += check_prose(README, allowed, README_SECTIONS)
             for problem in problems:
                 log.info(problem)

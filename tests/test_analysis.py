@@ -5,6 +5,7 @@ The queries run here on the fixture marts in DuckDB. The real check runs them on
 
 from __future__ import annotations
 
+import shutil
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,6 +14,8 @@ import pytest
 from run_analysis import (
     ANALYSIS_DIR,
     FINDINGS,
+    FORECAST_FILES,
+    FORECAST_RESULTS,
     TABLE_START,
     Result,
     check_prose,
@@ -25,12 +28,56 @@ from run_analysis import (
 )
 
 SVI_CFG = {"min_events_per_quartile": 10, "bootstrap_reps": 200, "bootstrap_seed": 2025}
+# Planted forecasts for the fixture events. LightGBM gets every actual right and baseline doubles
+# it, with p10 at half and p90 at one and a half times p50.
+PLANTED_PREDICTIONS = """
+CREATE TABLE workspace.outages_marts.fct_restoration_predictions AS
+WITH events AS (
+    SELECT
+        f.event_id,
+        f.storm_type_so_far,
+        f.peak_so_far,
+        CASE
+            WHEN f.peak_so_far < 1000 THEN 'under 1,000'
+            WHEN f.peak_so_far < 10000 THEN '1,000 to 9,999'
+            ELSE '10,000 or more'
+        END AS size_band,
+        o.possible_frozen_feed OR o.empty_hours > 0 AS is_suspect,
+        o.duration_hours - 2 AS actual_remaining_hours,
+        TRUE AS remaining_observed,
+        NOT o.t90_reached OR o.restored_at > f.prediction_at AS t90_in_scope,
+        o.t90_reached AND o.restored_at > f.prediction_at AS t90_observed,
+        CASE WHEN o.t90_reached AND o.restored_at > f.prediction_at
+            THEN (epoch(o.restored_at) - epoch(f.prediction_at)) / 3600 END AS actual_hours_to_t90
+    FROM workspace.outages_marts.fct_restoration_features AS f
+    INNER JOIN workspace.outages_marts.fct_outage_events AS o
+        ON f.event_id = o.event_id
+    WHERE o.duration_hours > 2
+)
+SELECT
+    e.*,
+    m.model,
+    e.actual_remaining_hours * m.factor / 2 AS remaining_p10,
+    e.actual_remaining_hours * m.factor AS remaining_p50,
+    e.actual_remaining_hours * m.factor * 1.5 AS remaining_p90,
+    e.actual_remaining_hours * m.factor * 1.5 AS remaining_p90_raw,
+    e.actual_hours_to_t90 * m.factor / 2 AS t90_p10,
+    e.actual_hours_to_t90 * m.factor AS t90_p50,
+    e.actual_hours_to_t90 * m.factor * 1.5 AS t90_p90,
+    e.actual_hours_to_t90 * m.factor * 1.5 AS t90_p90_raw
+FROM events AS e
+CROSS JOIN (VALUES ('baseline', 2.0), ('lightgbm', 1.0)) AS m (model, factor)
+"""
 
 
 @pytest.fixture(scope="module")
-def results(dbt_marts) -> dict[str, Result]:
+def results(dbt_marts, tmp_path_factory) -> dict[str, Result]:
     database, _, _ = dbt_marts
-    with duckdb.connect(str(database), read_only=True) as con:
+    # The forecast writes its predictions outside dbt, so a copy of the marts gets planted ones.
+    copy = tmp_path_factory.mktemp("analysis") / "workspace.duckdb"
+    shutil.copyfile(database, copy)
+    with duckdb.connect(str(copy)) as con:
+        con.execute(PLANTED_PREDICTIONS)
         return run_queries(con.cursor())
 
 
@@ -69,9 +116,31 @@ def test_fixture_answers(results) -> None:
     }
 
 
-def test_every_findings_table_has_a_query() -> None:
-    names = {question(p) for p in ANALYSIS_DIR.glob("*.sql")}
-    markers = TABLE_START.findall(FINDINGS.read_text(encoding="utf-8"))
+def test_forecast_scores(results) -> None:
+    overall = {
+        (r["predicts"], r["event_set"], r["model"]): r
+        for r in rows_of(results["forecast_metrics"])
+        if r["part"] == "overall"
+    }
+    assert {k[2] for k in overall} == {"baseline", "lightgbm"}
+    best = overall[("remaining", "all", "lightgbm")]
+    assert best["median_abs_error_hours"] == 0
+    assert best["mean_abs_log_error"] == 0
+    assert best["p90_coverage_pct"] == best["p10_p90_coverage_pct"] == 100
+    doubled = overall[("t90", "clean", "baseline")]
+    assert doubled["mean_abs_log_error"] == Decimal("0.693")
+    assert doubled["p10_p90_coverage_pct"] == 100
+    sizes = [r for r in rows_of(results["forecast_metrics"]) if r["part"] == "size"]
+    assert (
+        sum(r["events"] for r in sizes if r["predicts"] == "remaining")
+        == (overall[("remaining", "clean", "lightgbm")]["events"])
+    )
+
+
+@pytest.mark.parametrize("doc", [FINDINGS, FORECAST_RESULTS])
+def test_every_table_marker_has_a_result(doc: Path) -> None:
+    names = {question(p) for p in ANALYSIS_DIR.glob("*.sql")} | set(FORECAST_FILES)
+    markers = TABLE_START.findall(doc.read_text(encoding="utf-8"))
     assert markers
     assert {m.split(".")[0] for m in markers} <= names
 
@@ -122,11 +191,13 @@ def test_tables_are_written_and_checked() -> None:
     result = Result(["year", "customer_hours"], [(2024, Decimal("137447054"))])
     tables = rendered({"q1": result})
     text = "## Q1. Top\n\n<!-- table q1 -->\n<!-- end table -->\n"
-    written = write_tables(text, tables)
+    written = write_tables(text, tables, "findings.md")
     assert "| 2024 | 137,447,054 |" in written
-    assert check_tables(written, tables) == []
+    assert check_tables(written, tables, "findings.md") == []
     changed = written.replace("137,447,054", "137,447,055")
-    assert check_tables(changed, tables) == ["findings.md table q1 differs from a fresh run"]
+    assert check_tables(changed, tables, "findings.md") == [
+        "findings.md table q1 differs from a fresh run"
+    ]
 
 
 def test_prose_check_flags_only_changed_numbers(tmp_path: Path) -> None:

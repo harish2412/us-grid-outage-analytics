@@ -1869,3 +1869,122 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 
 - **What:** `tasks.py pipeline` loaded `bronze_county_svi` (3,144 rows) and rebuilt every layer in 342.3 seconds. The quality gates ran 42 bronze, 34 silver and 107 gold checks and all passed. The compare step matched DuckDB on every check. `tasks.py dbt-build` built 12 models and ran 116 tests, PASS=128, and the reconciliation matched every mart. The analysis queries return 168 rows in about 4 to 8 seconds, and `check-findings` passes. `tasks.py dbt-docs` refreshed the docs site, `docs/images/dbt_lineage.png` and `docs/data_dictionary.md`.
 - **Rows affected:** none beyond the new bronze table and the new mart.
+
+## D-129: Packages for the forecast
+
+- **What:** numpy, scikit-learn, LightGBM and XGBoost go in the main environment. onnx, onnxmltools and onnxruntime go in the dev group. numpy was already installed through pandas and matplotlib, but `run_analysis.py` and the forecast import it, so it is now declared. XGBoost comes as the `xgboost-cpu` package.
+- **Versions:** numpy 2.5.5, scikit-learn 1.10.0, lightgbm 4.7.0, xgboost-cpu 3.4.1, onnx 1.23.2, onnxmltools 1.17.0 and onnxruntime 1.32.0.
+- **Why:** The forecast runs from `tasks.py forecast` on the laptop like every other script, so its model packages sit with them. Only the ONNX export and its test need the ONNX packages, and nothing in the pipeline does. On Linux the full `xgboost` wheel pulls a GPU library of about 207 MB that I never use. `xgboost-cpu` has the same API and is 5.8 MB. No package that was already locked changed version. The normal quantiles for XGBoost AFT come from the standard library `statistics.NormalDist`, so scipy stays a dependency of scikit-learn only.
+- **Rows affected:** none.
+
+## D-130: Q1 shows Los Angeles with and without the seven readings
+
+- **What:** Q1 now returns two parts. `top` is the 20 largest events as before. `la` shows the Los Angeles event `06037-202501071930` twice, once as it is and once without the seven readings of 2025-01-08 from 21:00 to 22:30 UTC (D-124). Without them, its customer-hours lose those readings' capped values times a quarter hour, its peak is the highest of its other readings, and its rank counts against every other event.
+- **Result:** With the readings the event holds 23,252,040 customer-hours and ranks 13th. Without them it holds 20,249,987 and ranks 16th. Its peak falls from 1,717,886 to 1,454,429, still far above what SCE and LADWP reported together. Footnote `[^la]` in `docs/findings.md` says so. Its hours stay 432.00, since the readings sit inside the event.
+- **Why:** No cleaning rule catches the readings (D-124), and a plateau rule would change silver and gold for this one event. Showing both versions lets a reader judge the event without changing the data.
+- **Rows affected:** none.
+
+## D-131: T90, the time to bring back 90% of the peak
+
+- **What:** `gold_event_restoration` in `03_gold_events.sql` holds one row per event. T90 runs from the event's peak to the first slot where 90% of the peak customers have power again (`eaglei.events.t90_restored_share`).
+  - The peak is the first valid reading inside the event at the event's peak value.
+  - A slot counts as restored when a valid reading is at or under 10% of the peak. Once the event has ended, a collected slot with no row counts too, because no row then means nobody is out.
+  - Dropout, spike and implausible readings (D-026 to D-028), empty slots (D-103) and feed gaps never count.
+  - The search runs past the event end up to the county's next event start, or the end of the data. An event that finds no restored slot by then has `t90_reached` false and no T90.
+  - Each county reading belongs to the latest event that started in its county by then, so the search never crosses into the next event.
+- **Why:** Event hours (D-041) run until fewer customers are out than the county threshold. That includes the long tail, the slow last hours while crews reach the final customers. T90 measures the bulk of the restoration, the part most customers live through. The search has to go past the event end, because in most events 10% of the peak is below the county threshold.
+- **Counts:**
+
+| year | events | T90 reached | reached by a missing row | median T90 hours | p90 T90 hours |
+|---|---|---|---|---|---|
+| 2022 | 158,546 | 152,838 | 48,575 | 1.5 | 6.0 |
+| 2023 | 153,106 | 147,384 | 47,028 | 1.5 | 6.25 |
+| 2024 | 159,970 | 153,773 | 48,565 | 1.5 | 6.5 |
+| 2025 | 163,796 | 157,267 | 48,032 | 1.5 | 6.25 |
+
+- **Checks:** New gold gate rows check unique keys, one row per event, a peak inside its event, and a restored time after the peak and before the search end. A footnote counts the events that never reach T90 (5,708 / 5,722 / 6,197 / 6,529). The synthetic gold test has two new counties, one restored only after its event ends and one whose next event stops the search. The fixture test pins four events, among them Beryl and the Puerto Rico blackout. The compare step checks the yearly counts and sums on Databricks.
+- **Rows affected:** a new gold table with 635,418 rows. The gold gate grows from 107 to 118 checks, 62 of them with limits.
+
+## D-132: Q4 says what duration includes and adds T90
+
+- **What:** The Q4 text now says plainly that hours run until fewer customers are out than the county threshold, so they include the long tail. Q4 adds the usable events that reach T90 and their median and 90th percentile T90 (D-131). `fct_outage_events` carries `peak_at`, `restored_at`, `t90_hours`, `t90_reached` and `t90_search_end`, with two new dbt tests.
+- **Result:** 6,517 of the 6,587 usable large outages reach T90. Their median T90 is 4.50 hours against a median duration of 11.50.
+- **Why:** Duration alone made slow storms look slower than the work most customers wait for. The two measures side by side show how much of each event is tail.
+- **Rows affected:** none.
+
+## D-133: The restoration forecast, what it predicts and when
+
+- **What:** Two hours after an outage event starts (`forecast.prediction_hours`), the forecast predicts two things.
+  - Remaining hours, the event's duration minus the two hours already gone.
+  - Hours from that moment until T90 (D-131).
+  - The moment uses only readings stamped before it. Readings mark the start of their 15-minute run (D-017), so the last one it sees starts at 1:45.
+- **Scope:** Events that last more than two hours and have a county customer count. Shorter events have already ended at the moment, so there is nothing to forecast. That leaves 60,814 / 58,755 / 62,092 / 63,010 events in 2022 to 2025, 244,671 of 635,418. One 2025 event has no county customer count.
+  - An event whose T90 came at or before the moment is out of scope for T90 only, since its answer is already known.
+  - An event that never reaches T90 has only a lower bound, the hours to its search end. It is left out of every error measure, and XGBoost AFT takes it as right censored.
+  - An event cut off by the end of the data has only a lower bound for its remaining hours too, and is treated the same way.
+- **Why:** Two hours is long enough to see how an outage is growing and short enough that most of a long event is still ahead. A forecast for events that already ended would only add easy cases and flatter the errors. Every model predicts the same thing, hours after the moment, so their errors compare directly. That is also why XGBoost AFT is fit on hours after the moment, as if every event had already lasted two hours.
+- **Rows affected:** none.
+
+## D-134: Features as of the prediction moment
+
+- **What:** `fct_restoration_features` is a dbt mart with one row per event, all 635,418. The training script applies the scope. Every feature is computed in SQL from what was known at the moment.
+  - From the county's readings so far are the customers out at the start, an hour before the moment and at the last slot, the peak so far and its share of the county's customers, the last reading as a share of the peak, hours since the peak, readings so far, slots above the threshold and customer-hours so far.
+  - From the place come the county customers and threshold, census region, state and geography type.
+  - From the clock come the month and the UTC hour of the moment.
+  - From storms comes the storm type known so far. It is the most severe NOAA storm matched to the county that began before the moment, by the match window of D-068 and the storm list of D-069. The number of such storms comes too.
+  - From the state comes how many other counties in the state are at or above their threshold at the last slot.
+  - From history come the county's earlier events, their share that lasted more than two hours, the mean log remaining hours and mean log T90 of those earlier events, and hours since the last event ended. Earlier events ended before this one started, and their T90 search stops at its start (D-131).
+- **What it leaves out:** Readings use the raw values and the implausible flag, which looks at one reading alone. The dropout and spike flags look ahead up to eight hours (D-026, D-078), so they are not used. NOAA end times, damage and deaths are filed later, so storms count only by their type and begin time. The gold storm match picks a storm by its overlap with the whole event, which is not known yet, so the feature picks by severity, then the earliest begin, then the storm id.
+- **Limits:** The county's past events come from the cleaned pipeline, where a dropout ending a past event could depend on readings up to eight hours later. The county customer count is the fixed denominator of D-021, set from 2024. NOAA storms stand in for the warnings a utility would have in real time.
+- **Checks:** dbt tests keep the shares between 0 and 1 and the slot counts inside the two hours, and tie each row to `fct_outage_events`. The reconcile step matches its rows to gold per year.
+- **Rows affected:** a new mart with 635,418 rows.
+
+## D-135: A test that no feature reads the future
+
+- **What:** `tests/test_forecast_features.py` runs on the fixture marts. For every fixture event it rebuilds each input of `fct_restoration_features` as it stood at that event's moment.
+  - Readings stamped at or after the moment are dropped, and the dropout and spike flags are blanked.
+  - Storms that had not begun are dropped. End times still to come become a far future date, and damage, deaths and injuries are blanked.
+  - Events that had not started are dropped. Every outcome of an event still running is blanked, the event itself included, and so is T90 when it was not yet known.
+  - It then runs dbt's own compiled SQL for the model on these copies. The event's row must match the full build exactly.
+  - Three leaky versions of the query run through the same check and must fail it. One reads the event's own duration, one the reading at the moment and one the dropout flags.
+- **Why:** A forecast that peeks at the future scores well in testing and fails in use. Replaying the real compiled SQL tests the model as built, not a copy of its logic. Blanking instead of dropping keeps the tables' shape, so a query that reads a blanked column gives a different answer and gets caught.
+- **One-off check:** I also changed the compiled SQL three ways in a scratch script. Reading the slot at the moment changed 45 of 52 fixture events. Counting the event itself in its history changed 46. Taking storms that begin an hour later changed 2. The test caught all three.
+- **Rows affected:** none.
+
+## D-136: Time split and suspect events
+
+- **What:** The models train on 2022 and 2023. The odd ISO weeks of 2024 tune them, choosing settings and stopping the boosted models early. The even weeks of 2024 calibrate them. 2025 is the test year, scored once by `forecast_restoration.py --final`. No model is refit after tuning.
+- **Suspect events:** An event with a possible frozen feed (D-044) or any empty slot (D-104) is suspect. Their hours cannot be trusted, so suspect events take no part in training, tuning or calibrating. That leaves out 257 events of 2022 to 2024. In 2025 they stay in, flagged, and every result is given for all events and for clean events.
+- **Why:** A split by time is the honest test for a forecast, because it is used on outages that have not happened yet. Splitting 2024 by alternating weeks gives both halves every season. A storm's events mostly fall in one week, so they rarely sit on both sides. Calibration must use events no model has seen, which is why there is no refit.
+- **Counts:** 119,413 training, 32,158 tuning and 29,833 calibration events.
+- **Rows affected:** none.
+
+## D-137: Five models, one calibration
+
+- **What:** `scripts/forecast_restoration.py` fits five models per target on the natural log of the hours. Settings and grids live in the `forecast` section of `config/pipeline.yml`.
+  - Baseline gives the 10th, 50th and 90th percentiles of training hours for the storm type so far and census region. A group with fewer than 30 training events falls back to the storm type, then to every event.
+  - Ridge works on standardized features. Missing values take the training median plus a missing flag. Its p10 and p90 add the 10th and 90th percentiles of its training residuals.
+  - The random forest uses the same inputs, 200 trees, half the features and half the rows per tree. Its p10 and p90 add the out-of-bag residual percentiles, since in-bag residuals are too small.
+  - LightGBM, the main model, fits three quantile models for p10, p50 and p90. Each picks its own number of leaves on the tuning weeks and stops early on them.
+  - XGBoost AFT fits a survival model on hours after the moment. Censored events enter as lower bounds. Its quantiles are the fitted log time plus the distribution's scale times the normal or logistic quantile.
+  - Each model's settings come from the tuning weeks, by the mean absolute log error of p50, the pinball loss for LightGBM and the AFT likelihood for XGBoost.
+- **Calibration:** Every model gets the same one-sided split conformal shift on log hours. On the calibration weeks, p90 moves by the residual ranked `ceil(0.9 * (n + 1))` of the n events, so at least 90% sit at or under it. p10 moves the same way from below. p50 is not shifted. After the shift p10 is capped at p50 and p90 floored at it, so the three never cross.
+- **Grids:** The tuning passes chose values on the edge of four grids. I widened each once. After the first pass AFT scale went up to 1.5 and LightGBM leaves to 127. After the second Ridge alpha went up to 1000 and the forest leaf size down to 5. LightGBM then took 127 leaves for the p50 of remaining hours, the edge again, but it lowered the tuning log error by about 0.001, so I stopped there. The settings the final run chose are in `docs/forecast/training_summary.csv`.
+- **Why:** The baseline is what a planner could look up in a table, so a model has to beat it to be worth anything. Ridge shows how far a straight line goes. The forest and LightGBM catch interactions, like a big storm in a small county. AFT is the only one that learns from events that never reach T90, which the others must drop. Log hours make a 2 hour miss on a 3 hour outage count more than on a 60 hour one. The conformal shift gives every model the promised coverage, so the models compare on error and interval width alone.
+- **Rows affected:** none.
+
+## D-138: Test metrics, the predictions mart and the findings check
+
+- **What:** `forecast_restoration.py --final` scores 2025 once and writes `workspace.outages_marts.fct_restoration_predictions`, one row per event in scope and model, with p10, p50 and p90 for both targets, the same before the conformal shift and the actual hours. The script writes a Parquet file to the volume under `forecast/` and creates the table from it, because the models run in Python and not in dbt.
+  - `sql/analysis/forecast_metrics.sql` scores every model the same way. It gives the median absolute error in hours, the mean absolute error of log hours, p90 coverage, p10 to p90 coverage, the median interval width and p90 coverage before the shift. It gives them overall for all and for clean events, and for LightGBM by storm type and by the size of the peak so far, next to the baseline's error.
+  - `sql/analysis/forecast_scope.sql` counts the events in scope per year.
+  - Permutation importance for the two LightGBM p50 models goes to `docs/forecast/permutation_importance.csv`, and the chosen settings and conformal factors to `docs/forecast/training_summary.csv`.
+  - `tasks.py check-findings` now also checks the tables of `docs/forecast_results.md` against the two queries and the two CSVs, and every number in the prose of that file and of `docs/model_card_restoration.md`. Files in `sql/analysis/` outside the six questions keep their whole name as their key, like `forecast_metrics`, and a table split by a column no longer repeats that column. `model` joins the column names sqlfluff accepts as identifiers.
+- **Why:** Events that never reach T90 or are cut off by the end of the data have no actual hours, so they are left out of the error measures. Coverage is judged on clean events too, because a frozen feed or an empty slot makes the actual hours wrong, not the forecast. Importance is measured on the test year with each input shuffled, so it shows what the model uses on new data. It says nothing about cause.
+- **Rows affected:** a new mart table with 315,050 rows, 63,010 events times five models.
+
+## D-139: ONNX export and the runs
+
+- **What:** The final run saves the six LightGBM models as text and as ONNX in `build/forecast/`, which git ignores, and checks ONNX Runtime against LightGBM on every test event. `docs/forecast/model_spec.json` lists each model's input columns in order, the category levels and the conformal shifts. A fast test converts a small LightGBM model and checks the same thing in CI.
+- **Runs:** `run_databricks.py --steps sql compare` rebuilt every layer with the new gold table, which took 19.2 seconds to build. The gates ran 42 bronze, 34 silver and 118 gold checks and all passed, and every compare check matched DuckDB, T90 per start year included. `tasks.py job-deploy` sent the new SQL to both jobs. Full job run 1099804439210479 finished with SUCCESS in 384 seconds and matched DuckDB too. `tasks.py dbt-build` passed all 143 models and tests, and every reconcile line matched. The final forecast run took 608.7 seconds, and ONNX Runtime matched LightGBM within 3.4e-06 log hours on every test event. `check-findings` passes on the new docs. `tasks.py dbt-docs` refreshed the docs site, `docs/data_dictionary.md` and `docs/images/dbt_lineage.png`.
+- **Rows affected:** none.

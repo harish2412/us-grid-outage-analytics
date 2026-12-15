@@ -1,0 +1,11 @@
+predicts,model,setting,train_events,tune_events,calibration_events,p10_factor,p90_factor
+remaining,baseline,min 30 events per group,119413,32158,29833,1.000,1.129
+remaining,ridge,alpha=10,119413,32158,29833,0.929,0.973
+remaining,random_forest,min_samples_leaf=5,119413,32158,29833,0.974,1.031
+remaining,lightgbm,"p10 num_leaves=15 rounds=480, p50 num_leaves=127 rounds=296, p90 num_leaves=31 rounds=405",119413,32158,29833,0.994,1.054
+remaining,xgboost_aft,normal scale=1.2 rounds=454,119413,32158,29833,0.978,0.812
+t90,baseline,min 30 events per group,112494,30243,28036,1.000,1.086
+t90,ridge,alpha=100,112494,30243,28036,0.922,0.971
+t90,random_forest,min_samples_leaf=5,112494,30243,28036,0.950,1.012
+t90,lightgbm,"p10 num_leaves=15 rounds=558, p50 num_leaves=31 rounds=762, p90 num_leaves=15 rounds=445",112494,30243,28036,0.935,1.044
+t90,xgboost_aft,normal scale=1.0 rounds=433,116813,31452,28036,0.749,0.942

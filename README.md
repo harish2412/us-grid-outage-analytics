@@ -45,8 +45,9 @@ uv run python tasks.py <target> [<target> ...]
 | `export` | Writes the Power BI exports (not built yet) |
 | `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
 | `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html`. It also writes `docs/data_dictionary.md` from the same docs. |
-| `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md` or the findings below has changed |
-| `all` | Runs setup, download, test, pipeline, export, dbt-build and check-findings in that order |
+| `forecast` | Trains the restoration forecast on 2022 to 2024, scores 2025 once and writes the predictions mart and `docs/forecast/` |
+| `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md`, the forecast docs or the findings below has changed |
+| `all` | Runs setup, download, test, pipeline, export, dbt-build, forecast and check-findings in that order |
 | `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
 
 Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
@@ -57,7 +58,7 @@ On Databricks the pipeline also runs as a job, defined as a Databricks Asset Bun
 
 A second job loads a new year without touching the years before it. Bronze and silver write only the new year with `REPLACE WHERE`, and silver starts 12 hours before New Year so an outage that crosses it stays one event. Gold is rebuilt in full. Before and after the load the runner compares a row count and a hash of every earlier year, and it stops if any of them changed. `docs/decisions.md` records the design in D-107.
 
-The dashboards read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has seven facts (outage events, their storm, county years, state years, year totals, utility reliability and OE-417 incidents) and five dimensions (county, state, date, storm type and utility). The county dimension also carries the county's CDC/ATSDR Social Vulnerability Index (D-121). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
+The dashboards read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has eight facts (outage events, their storm, county years, state years, year totals, utility reliability, OE-417 incidents and the forecast features) and five dimensions (county, state, date, storm type and utility). The county dimension also carries the county's CDC/ATSDR Social Vulnerability Index (D-121). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
 
 ![dbt lineage graph](docs/images/dbt_lineage.png)
 
@@ -98,6 +99,7 @@ I answer six questions in `docs/findings.md`, with a table and a few insights ea
 - Among large outages, with 10,000 or more customers out, hurricanes last a median 178.00 hours and ice storms 118.75 hours. Thunderstorm wind causes the most of them, 1,397, with a median of 35.50 hours.
 - Each year 25.9% to 27.8% of utilities report SAIDI more than twice the median of their same-size peers. Without major event days it is still 19.2% to 21.3%.
 - I find no consistent link between a county's social vulnerability and how long its outages last after comparable storms. The most vulnerable quartile's median is 0.95 times the least vulnerable one's (0.88 to 1.00) when size is customers out, and 1.06 times (0.95 to 1.12) when size is the share of customers out.
+- Two hours into an outage, a LightGBM forecast predicts how much longer it lasts and when 90% of the peak customers have power again. I scored it once on 2025, a year it never saw while I built it. Its p90 covered 92.0% of clean events for the remaining hours, and its biggest gains over a lookup table came for storm events and large outages. `docs/model_card_restoration.md` explains it and `docs/forecast_results.md` has every score.
 - The January 2025 Southern California outages show the limits of the data. EAGLE-I cannot tell a planned shutoff from storm damage, and its Los Angeles County peak of 1,717,886 is more than the two utilities there reported together.
 
 ![Outage hours per 1,000 customers in the fixed cohort](docs/images/cohort_hours_per_1000.png)
@@ -114,6 +116,7 @@ I answer six questions in `docs/findings.md`, with a table and a few insights ea
 - An event's hours end when the county drops below its threshold, not when the last customer is back.
 - NOAA storm records explain 69.3%, 66.7%, 66.2% and 53.2% of customer-hours in 2022 to 2025. The rest has no record, sometimes because NOAA filed none and sometimes because the cause was not weather.
 - Puerto Rico reports by its six LUMA regions, not by municipio, so it counts in state totals but not in county ranks.
+- The restoration forecast is tested on one year and covers only events longer than two hours. Its coverage holds over all events but not inside every storm type. It is a portfolio model and must not be used to tell anyone when their power will return.
 - The social vulnerability results describe an association across counties. They do not show a cause, and a county average can hide neighborhoods that wait longer.
 
 ## License
