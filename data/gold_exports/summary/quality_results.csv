@@ -1,195 +1,195 @@
 run_started_at,layer,check_type,check_name,table_name,year,value,min_value,max_value,passed,description
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_county_svi,,0,,0,true,"Rows with an empty fips_code, svi_edition"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_ct_planning_regions,,0,,0,true,"Rows with an empty old_county_fips, region_fips, old_county_share"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_eaglei_2022,,0,,0,true,"Rows with an empty fips_code, run_start_time, customers_out"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_eaglei_2023,,0,,0,true,"Rows with an empty fips_code, run_start_time, sum"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_eaglei_2024,,0,,0,true,"Rows with an empty fips_code, run_start_time, customers_out"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_eaglei_2025,,0,,0,true,"Rows with an empty fips_code, run_start_time"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_eia861_reliability,,0,,0,true,"Rows with an empty data_year, utility_number, state"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_eia861_sales,,0,,0,true,"Rows with an empty data_year, utility_number, state"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_mcc,,0,,0,true,"Rows with an empty county_fips, customers"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_noaa_storm_events,,0,,0,true,"Rows with an empty event_id, begin_yearmonth, cz_fips"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_nws_zone_counties,,0,,0,true,"Rows with an empty state_zone, fips"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_oe417_2022,,0,,0,true,Rows with an empty source_row
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_oe417_2023,,0,,0,true,Rows with an empty source_row
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_oe417_2024,,0,,0,true,Rows with an empty source_row
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_oe417_2025,,0,,0,true,Rows with an empty source_row
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_oe417_event_types,,0,,0,true,"Rows with an empty label, category"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_oe417_utility_states,,0,,0,true,"Rows with an empty utility, state_abbr"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_pr_municipio_regions,,0,,0,true,"Rows with an empty municipio_fips, region_fips"
-2026-12-15 08:17:12,bronze,not_null,null_keys,bronze_state_regions,,0,,0,true,"Rows with an empty state_fips, state_abbr"
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_county_svi,,3144,3112,3176,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_ct_planning_regions,,19,18,20,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_eaglei_2022,,25796465,25538500,26054430,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_eaglei_2023,,26101051,25840040,26362062,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_eaglei_2024,,27701334,27424320,27978348,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_eaglei_2025,,30482141,30177319,30786963,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_eia861_reliability,,3887,3848,3926,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_eia861_sales,,11382,11268,11496,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_mcc,,3234,3201,3267,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_noaa_storm_events,,288787,285899,291675,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_nws_zone_counties,,38058,37677,38439,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_oe417_2022,,390,386,394,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_oe417_2023,,348,344,352,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_oe417_2024,,622,615,629,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_oe417_2025,,426,421,431,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_oe417_event_types,,28,27,29,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_oe417_utility_states,,13,12,14,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_pr_municipio_regions,,78,77,79,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,row_count,rows,bronze_state_regions,,53,52,54,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,bronze,valid_range,outside_file_year,bronze_eaglei_2022,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
-2026-12-15 08:17:12,bronze,valid_range,outside_file_year,bronze_eaglei_2023,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
-2026-12-15 08:17:12,bronze,valid_range,outside_file_year,bronze_eaglei_2024,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
-2026-12-15 08:17:12,bronze,valid_range,outside_file_year,bronze_eaglei_2025,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
-2026-12-15 08:17:12,gold,event_coverage,hours_not_reconciled,gold_outage_events,,0,,0,true,Events whose customer-hours differ from the capped sum of their readings (D-041)
-2026-12-15 08:17:12,gold,event_coverage,reading_not_in_one_event,silver_outages,,0,,0,true,Qualifying readings that sit in no event or in more than one (D-040)
-2026-12-15 08:17:12,gold,footnote,county_rows_geography_change,gold_county_reliability,2022,0,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
-2026-12-15 08:17:12,gold,footnote,county_rows_geography_change,gold_county_reliability,2023,0,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
-2026-12-15 08:17:12,gold,footnote,county_rows_geography_change,gold_county_reliability,2024,0,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
-2026-12-15 08:17:12,gold,footnote,county_rows_geography_change,gold_county_reliability,2025,17,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
-2026-12-15 08:17:12,gold,footnote,fixed_cohort_counties,gold_county_reliability,2022,3001,,,,Counties in the fixed cohort that report in every year (D-108)
-2026-12-15 08:17:12,gold,footnote,fixed_cohort_counties,gold_county_reliability,2023,3001,,,,Counties in the fixed cohort that report in every year (D-108)
-2026-12-15 08:17:12,gold,footnote,fixed_cohort_counties,gold_county_reliability,2024,3001,,,,Counties in the fixed cohort that report in every year (D-108)
-2026-12-15 08:17:12,gold,footnote,fixed_cohort_counties,gold_county_reliability,2025,3001,,,,Counties in the fixed cohort that report in every year (D-108)
-2026-12-15 08:17:12,gold,footnote,oe417_major_incidents,silver_oe417,2022,77,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
-2026-12-15 08:17:12,gold,footnote,oe417_major_incidents,silver_oe417,2023,67,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
-2026-12-15 08:17:12,gold,footnote,oe417_major_incidents,silver_oe417,2024,114,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
-2026-12-15 08:17:12,gold,footnote,oe417_major_incidents,silver_oe417,2025,64,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_start,silver_oe417,2022,0,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_start,silver_oe417,2023,11,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_start,silver_oe417,2024,0,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_start,silver_oe417,2025,0,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_state,silver_oe417,2022,0,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_state,silver_oe417,2023,1,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_state,silver_oe417,2024,0,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,oe417_major_no_state,silver_oe417,2025,0,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
-2026-12-15 08:17:12,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2022,35,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
-2026-12-15 08:17:12,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2023,0,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
-2026-12-15 08:17:12,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2024,0,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
-2026-12-15 08:17:12,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2025,48,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
-2026-12-15 08:17:12,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2022,5708,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
-2026-12-15 08:17:12,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2023,5722,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
-2026-12-15 08:17:12,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2024,6197,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
-2026-12-15 08:17:12,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2025,6529,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
-2026-12-15 08:17:12,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2022,0,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
-2026-12-15 08:17:12,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2023,0,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
-2026-12-15 08:17:12,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2024,6,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
-2026-12-15 08:17:12,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2025,1085,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
-2026-12-15 08:17:12,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2022,2989,,,,"NOAA events in marine zones, which have no county"
-2026-12-15 08:17:12,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2023,2994,,,,"NOAA events in marine zones, which have no county"
-2026-12-15 08:17:12,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2024,2561,,,,"NOAA events in marine zones, which have no county"
-2026-12-15 08:17:12,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2025,2418,,,,"NOAA events in marine zones, which have no county"
-2026-12-15 08:17:12,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2022,47,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
-2026-12-15 08:17:12,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2023,53,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
-2026-12-15 08:17:12,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2024,80,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
-2026-12-15 08:17:12,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2025,126,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
-2026-12-15 08:17:12,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2022,5,,,,NOAA zone events whose zone is in no NWS zone file
-2026-12-15 08:17:12,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2023,12,,,,NOAA zone events whose zone is in no NWS zone file
-2026-12-15 08:17:12,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2024,14,,,,NOAA zone events whose zone is in no NWS zone file
-2026-12-15 08:17:12,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2025,15,,,,NOAA zone events whose zone is in no NWS zone file
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2022,262,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2023,225,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2024,296,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2025,246,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2022,14656,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2023,17137,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2024,13247,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2025,10474,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
-2026-12-15 08:17:12,gold,footnote,storm_rows_not_covered,silver_storm_events,2022,2034,,,,Storm county rows in counties with no EAGLE-I readings
-2026-12-15 08:17:12,gold,footnote,storm_rows_not_covered,silver_storm_events,2023,2026,,,,Storm county rows in counties with no EAGLE-I readings
-2026-12-15 08:17:12,gold,footnote,storm_rows_not_covered,silver_storm_events,2024,1648,,,,Storm county rows in counties with no EAGLE-I readings
-2026-12-15 08:17:12,gold,footnote,storm_rows_not_covered,silver_storm_events,2025,1473,,,,Storm county rows in counties with no EAGLE-I readings
-2026-12-15 08:17:12,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2022,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
-2026-12-15 08:17:12,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2023,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
-2026-12-15 08:17:12,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2024,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
-2026-12-15 08:17:12,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2025,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
-2026-12-15 08:17:12,gold,integrity,county_not_in_dim,gold_county_reliability,,0,,0,true,County rows with no row in dim_county_customers
-2026-12-15 08:17:12,gold,integrity,county_not_in_dim,gold_outage_events,,0,,0,true,Events whose county has no row in dim_county_customers
-2026-12-15 08:17:12,gold,integrity,event_not_in_events,gold_event_restoration,,0,,0,true,Restoration rows whose event is not in gold_outage_events
-2026-12-15 08:17:12,gold,integrity,event_not_in_events,gold_event_storm_match,,0,,0,true,Storm match rows whose event is not in gold_outage_events
-2026-12-15 08:17:12,gold,integrity,event_not_in_events,gold_oe417_check,,0,,0,true,Check days whose top EAGLE-I event is not in gold_outage_events
-2026-12-15 08:17:12,gold,integrity,incident_not_in_oe417,gold_oe417_check,,0,,0,true,Check days whose first incident is not in silver_oe417
-2026-12-15 08:17:12,gold,integrity,state_not_in_regions,gold_outage_events,,0,,0,true,Events whose state is not in bronze_state_regions
-2026-12-15 08:17:12,gold,integrity,state_not_in_regions,gold_state_reliability,,0,,0,true,State rows whose state is not in bronze_state_regions
-2026-12-15 08:17:12,gold,integrity,state_not_in_regions,gold_utility_reliability,,0,,0,true,Utility rows whose state is not in bronze_state_regions
-2026-12-15 08:17:12,gold,integrity,storm_not_in_storms,gold_event_storm_match,,0,,0,true,Matched storms that are not in silver_storm_events
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_collection_runs,,0,,0,true,Slots with an empty slot_time or year
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_county_reliability,,0,,0,true,County rows with an empty year or fips_code
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_event_restoration,,0,,0,true,"Restoration rows with an empty event_id, peak_at or search_end"
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_event_storm_match,,0,,0,true,Match rows with an empty event_id or storm_event_type
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_event_thresholds,,0,,0,true,Counties with an empty fips_code or event_threshold
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_oe417_check,,0,,0,true,Check days with an empty state_abbr or outage_date
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_outage_events,,0,,0,true,"Events with an empty event_id, fips_code, state_abbr, year, event_start or event_end"
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_state_reliability,,0,,0,true,State rows with an empty year or state_abbr
-2026-12-15 08:17:12,gold,not_null,null_keys,gold_utility_reliability,,0,,0,true,"Utility rows with an empty year, utility_number or state_abbr"
-2026-12-15 08:17:12,gold,row_count,rows,gold_collection_runs,,140256,138853,141659,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_county_reliability,,12211,12088,12334,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_event_restoration,,635418,629063,641773,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_event_storm_match,,635418,629063,641773,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_event_thresholds,,3079,3048,3110,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_oe417_check,,2009,1988,2030,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_outage_events,,635418,629063,641773,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_state_reliability,,212,209,215,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_utility_reliability,,3878,3839,3917,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,row_count,rows,gold_year_totals,,8,7,9,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_collection_runs,,0,,0,true,Rows beyond one per slot_time
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_county_reliability,,0,,0,true,"Rows beyond one per year, fips_code"
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_event_restoration,,0,,0,true,Rows beyond one per event_id
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_event_storm_match,,0,,0,true,Rows beyond one per event_id
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_event_thresholds,,0,,0,true,Rows beyond one per fips_code
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_oe417_check,,0,,0,true,"Rows beyond one per state_abbr, outage_date"
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_outage_events,,0,,0,true,Rows beyond one per event_id
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_state_reliability,,0,,0,true,"Rows beyond one per year, state_abbr"
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_utility_reliability,,0,,0,true,"Rows beyond one per year, utility_number, state_abbr"
-2026-12-15 08:17:12,gold,unique_key,duplicate_keys,gold_year_totals,,0,,0,true,"Rows beyond one per year, county_set"
-2026-12-15 08:17:12,gold,valid_range,after_search_end,gold_event_restoration,,0,,0,true,Restoration rows restored at or after the next event or the end of the data (D-131)
-2026-12-15 08:17:12,gold,valid_range,below_floor,gold_event_thresholds,,0,,0,true,Thresholds below eaglei.events.min_customers in config (D-039)
-2026-12-15 08:17:12,gold,valid_range,cohort_not_comparable,gold_county_reliability,,0,,0,true,"Fixed cohort rows without a denominator, in Puerto Rico or with a code change (D-108)"
-2026-12-15 08:17:12,gold,valid_range,cohort_sizes,gold_year_totals,,1,1,1,true,"Distinct fixed cohort sizes across the years, expected 1 (D-108)"
-2026-12-15 08:17:12,gold,valid_range,empty_hours_outside_event,gold_outage_events,,0,,0,true,Events whose empty hours are below 0 or not below their duration (D-104)
-2026-12-15 08:17:12,gold,valid_range,empty_matches,gold_event_storm_match,,0,,0,true,Matched events with no overlap hours or no candidate storm
-2026-12-15 08:17:12,gold,valid_range,from_neither_side,gold_oe417_check,,0,,0,true,Check days that neither OE-417 nor EAGLE-I marks (D-075)
-2026-12-15 08:17:12,gold,valid_range,hours_outside_raw,gold_outage_events,,0,,0,true,Events whose capped customer-hours are below 0 or above the raw customer-hours (D-041)
-2026-12-15 08:17:12,gold,valid_range,negative_rates,gold_county_reliability,,0,,0,true,"County rows with customer-hours per 1,000 below 0"
-2026-12-15 08:17:12,gold,valid_range,negative_rates,gold_state_reliability,,0,,0,true,"State rows with customer-hours per 1,000 below 0"
-2026-12-15 08:17:12,gold,valid_range,not_after_peak,gold_event_restoration,,0,,0,true,Restoration rows restored at or before the peak (D-131)
-2026-12-15 08:17:12,gold,valid_range,not_after_start,gold_outage_events,,0,,0,true,"Events that end at or before their start, or last 0 hours or less"
-2026-12-15 08:17:12,gold,valid_range,outside_study_years,gold_collection_runs,,0,,0,true,Slots in a year that is not in eaglei.years in config
-2026-12-15 08:17:12,gold,valid_range,outside_study_years,gold_outage_events,,0,,0,true,Events that start in a year that is not in eaglei.years in config
-2026-12-15 08:17:12,gold,valid_range,peak_below_threshold,gold_outage_events,,0,,0,true,Events that never reach their county threshold
-2026-12-15 08:17:12,gold,valid_range,peak_outside_event,gold_event_restoration,,0,,0,true,Restoration rows whose peak is not inside the event (D-131)
-2026-12-15 08:17:12,gold,valid_range,ranked_not_eligible,gold_county_reliability,,0,,0,true,County rows with a rank that are not ranking eligible (D-023)
-2026-12-15 08:17:12,silver,integrity,county_not_in_dim,silver_outages,,0,,0,true,Counties with readings but no row in dim_county_customers
-2026-12-15 08:17:12,silver,integrity,ct_region_total,dim_county_customers,,0,,9,true,"Customers between the Connecticut region and old county denominators, at most one per region (D-105)"
-2026-12-15 08:17:12,silver,integrity,empty_slot_has_reading,silver_empty_slots,,0,,0,true,Empty slots that also hold a reading in silver_outages (D-103)
-2026-12-15 08:17:12,silver,integrity,state_not_in_regions,silver_oe417,,0,,0,true,Incident rows whose state is not in bronze_state_regions
-2026-12-15 08:17:12,silver,not_null,null_keys,dim_county_customers,,0,,0,true,Counties with an empty fips_code or denominator_source
-2026-12-15 08:17:12,silver,not_null,null_keys,silver_empty_slots,,0,,0,true,"Empty slots with an empty fips_code, reading_time, year or state_abbr"
-2026-12-15 08:17:12,silver,not_null,null_keys,silver_oe417,,0,,0,true,Incident rows with an empty incident_id or year
-2026-12-15 08:17:12,silver,not_null,null_keys,silver_outages,,0,,0,true,"Readings with an empty fips_code, reading_time, year, state_abbr or customers_out"
-2026-12-15 08:17:12,silver,not_null,null_keys,silver_storm_events,,0,,0,true,"Storm rows with an empty event_id, event_type, year, fips_code, begin_utc or end_utc"
-2026-12-15 08:17:12,silver,not_null,null_keys,silver_storm_events_excluded,,0,,0,true,Excluded storms with an empty event_id or reason
-2026-12-15 08:17:12,silver,not_null,null_keys,silver_utility_reliability,,0,,0,true,"Utility rows with an empty year, utility_number or state_abbr"
-2026-12-15 08:17:12,silver,row_count,rows,dim_county_customers,,3079,3048,3110,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,silver,row_count,rows,silver_empty_slots,,1972650,1952923,1992377,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,silver,row_count,rows,silver_oe417,,2207,2184,2230,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,silver,row_count,rows,silver_outages,,108108220,107027137,109189303,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,silver,row_count,rows,silver_storm_events,,310527,307421,313633,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,silver,row_count,rows,silver_storm_events_excluded,,11314,11200,11428,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,silver,row_count,rows,silver_utility_reliability,,3878,3839,3917,true,Rows within the tolerance of the expected count in config
-2026-12-15 08:17:12,silver,unique_key,duplicate_keys,dim_county_customers,,0,,0,true,Rows beyond one per fips_code
-2026-12-15 08:17:12,silver,unique_key,duplicate_keys,silver_empty_slots,,0,,0,true,"Rows beyond one per fips_code, reading_time"
-2026-12-15 08:17:12,silver,unique_key,duplicate_keys,silver_oe417,,0,,0,true,"Rows beyond one per incident_id, state_abbr"
-2026-12-15 08:17:12,silver,unique_key,duplicate_keys,silver_outages,,0,,0,true,"Rows beyond one per fips_code, reading_time"
-2026-12-15 08:17:12,silver,unique_key,duplicate_keys,silver_storm_events,,0,,0,true,"Rows beyond one per event_id, fips_code, eaglei_fips"
-2026-12-15 08:17:12,silver,unique_key,duplicate_keys,silver_storm_events_excluded,,0,,0,true,Rows beyond one per event_id
-2026-12-15 08:17:12,silver,unique_key,duplicate_keys,silver_utility_reliability,,0,,0,true,"Rows beyond one per year, utility_number, state_abbr"
-2026-12-15 08:17:12,silver,valid_range,bad_denominators,dim_county_customers,,0,,0,true,"Counties with customers of 0 or less, or has_denominator that disagrees with customers"
-2026-12-15 08:17:12,silver,valid_range,end_before_begin,silver_storm_events,,0,,0,true,Storm rows that end before they begin
-2026-12-15 08:17:12,silver,valid_range,negative_readings,silver_outages,,0,,0,true,Readings with customers_out below 0
-2026-12-15 08:17:12,silver,valid_range,negative_values,silver_oe417,,0,,0,true,Incidents with customers or demand loss below 0
-2026-12-15 08:17:12,silver,valid_range,negative_values,silver_utility_reliability,,0,,0,true,"Utility rows with SAIDI, SAIFI or customers below 0"
-2026-12-15 08:17:12,silver,valid_range,off_slot,silver_outages,,0,,0,true,Readings whose time is not on a collection slot (D-020)
-2026-12-15 08:17:12,silver,valid_range,outside_study_years,silver_outages,,0,,0,true,Readings in a year that is not in eaglei.years in config
-2026-12-15 08:17:12,silver,valid_range,restore_before_start,silver_oe417,,0,,0,true,Incidents restored before they started
-2026-12-15 08:17:12,silver,valid_range,several_flags,silver_outages,,0,,0,true,Readings with more than one cleaning flag (D-035)
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_county_svi,,0,,0,true,"Rows with an empty fips_code, svi_edition"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_ct_planning_regions,,0,,0,true,"Rows with an empty old_county_fips, region_fips, old_county_share"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_eaglei_2022,,0,,0,true,"Rows with an empty fips_code, run_start_time, customers_out"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_eaglei_2023,,0,,0,true,"Rows with an empty fips_code, run_start_time, sum"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_eaglei_2024,,0,,0,true,"Rows with an empty fips_code, run_start_time, customers_out"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_eaglei_2025,,0,,0,true,"Rows with an empty fips_code, run_start_time"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_eia861_reliability,,0,,0,true,"Rows with an empty data_year, utility_number, state"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_eia861_sales,,0,,0,true,"Rows with an empty data_year, utility_number, state"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_mcc,,0,,0,true,"Rows with an empty county_fips, customers"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_noaa_storm_events,,0,,0,true,"Rows with an empty event_id, begin_yearmonth, cz_fips"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_nws_zone_counties,,0,,0,true,"Rows with an empty state_zone, fips"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_oe417_2022,,0,,0,true,Rows with an empty source_row
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_oe417_2023,,0,,0,true,Rows with an empty source_row
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_oe417_2024,,0,,0,true,Rows with an empty source_row
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_oe417_2025,,0,,0,true,Rows with an empty source_row
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_oe417_event_types,,0,,0,true,"Rows with an empty label, category"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_oe417_utility_states,,0,,0,true,"Rows with an empty utility, state_abbr"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_pr_municipio_regions,,0,,0,true,"Rows with an empty municipio_fips, region_fips"
+2026-12-15 22:45:19,bronze,not_null,null_keys,bronze_state_regions,,0,,0,true,"Rows with an empty state_fips, state_abbr"
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_county_svi,,3144,3112,3176,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_ct_planning_regions,,19,18,20,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_eaglei_2022,,25796465,25538500,26054430,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_eaglei_2023,,26101051,25840040,26362062,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_eaglei_2024,,27701334,27424320,27978348,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_eaglei_2025,,30482141,30177319,30786963,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_eia861_reliability,,3887,3848,3926,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_eia861_sales,,11382,11268,11496,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_mcc,,3234,3201,3267,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_noaa_storm_events,,288787,285899,291675,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_nws_zone_counties,,38058,37677,38439,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_oe417_2022,,390,386,394,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_oe417_2023,,348,344,352,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_oe417_2024,,622,615,629,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_oe417_2025,,426,421,431,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_oe417_event_types,,28,27,29,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_oe417_utility_states,,13,12,14,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_pr_municipio_regions,,78,77,79,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,row_count,rows,bronze_state_regions,,53,52,54,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,bronze,valid_range,outside_file_year,bronze_eaglei_2022,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
+2026-12-15 22:45:19,bronze,valid_range,outside_file_year,bronze_eaglei_2023,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
+2026-12-15 22:45:19,bronze,valid_range,outside_file_year,bronze_eaglei_2024,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
+2026-12-15 22:45:19,bronze,valid_range,outside_file_year,bronze_eaglei_2025,,0,,0,true,Readings whose run_start_time is not in the year of their file (D-107)
+2026-12-15 22:45:19,gold,event_coverage,hours_not_reconciled,gold_outage_events,,0,,0,true,Events whose customer-hours differ from the capped sum of their readings (D-041)
+2026-12-15 22:45:19,gold,event_coverage,reading_not_in_one_event,silver_outages,,0,,0,true,Qualifying readings that sit in no event or in more than one (D-040)
+2026-12-15 22:45:19,gold,footnote,county_rows_geography_change,gold_county_reliability,2022,0,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
+2026-12-15 22:45:19,gold,footnote,county_rows_geography_change,gold_county_reliability,2023,0,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
+2026-12-15 22:45:19,gold,footnote,county_rows_geography_change,gold_county_reliability,2024,0,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
+2026-12-15 22:45:19,gold,footnote,county_rows_geography_change,gold_county_reliability,2025,17,,,,"Connecticut county and region rows of the switch year, left out of the ranks (D-105)"
+2026-12-15 22:45:19,gold,footnote,fixed_cohort_counties,gold_county_reliability,2022,3001,,,,Counties in the fixed cohort that report in every year (D-108)
+2026-12-15 22:45:19,gold,footnote,fixed_cohort_counties,gold_county_reliability,2023,3001,,,,Counties in the fixed cohort that report in every year (D-108)
+2026-12-15 22:45:19,gold,footnote,fixed_cohort_counties,gold_county_reliability,2024,3001,,,,Counties in the fixed cohort that report in every year (D-108)
+2026-12-15 22:45:19,gold,footnote,fixed_cohort_counties,gold_county_reliability,2025,3001,,,,Counties in the fixed cohort that report in every year (D-108)
+2026-12-15 22:45:19,gold,footnote,oe417_major_incidents,silver_oe417,2022,77,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
+2026-12-15 22:45:19,gold,footnote,oe417_major_incidents,silver_oe417,2023,67,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
+2026-12-15 22:45:19,gold,footnote,oe417_major_incidents,silver_oe417,2024,114,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
+2026-12-15 22:45:19,gold,footnote,oe417_major_incidents,silver_oe417,2025,64,,,,"OE-417 incidents filed under the loss of service to more than 50,000 customers criterion"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_start,silver_oe417,2022,0,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_start,silver_oe417,2023,11,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_start,silver_oe417,2024,0,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_start,silver_oe417,2025,0,,,,"OE-417 major incidents with a state but no start time, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_state,silver_oe417,2022,0,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_state,silver_oe417,2023,1,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_state,silver_oe417,2024,0,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,oe417_major_no_state,silver_oe417,2025,0,,,,"OE-417 major incidents that name no state, left out of gold_oe417_check"
+2026-12-15 22:45:19,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2022,35,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
+2026-12-15 22:45:19,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2023,0,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
+2026-12-15 22:45:19,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2024,0,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
+2026-12-15 22:45:19,gold,footnote,outage_events_matched_approximate,gold_event_storm_match,2025,48,,,,"Outage events matched to a storm placed by an approximate county map (D-062, D-105)"
+2026-12-15 22:45:19,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2022,5708,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
+2026-12-15 22:45:19,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2023,5722,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
+2026-12-15 22:45:19,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2024,6197,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
+2026-12-15 22:45:19,gold,footnote,outage_events_t90_not_reached,gold_event_restoration,2025,6529,,,,Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)
+2026-12-15 22:45:19,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2022,0,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
+2026-12-15 22:45:19,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2023,0,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
+2026-12-15 22:45:19,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2024,6,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
+2026-12-15 22:45:19,gold,footnote,outage_events_with_empty_slots,gold_outage_events,2025,1085,,,,"Outage events that bridge empty slots, which add no customer-hours (D-104)"
+2026-12-15 22:45:19,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2022,2989,,,,"NOAA events in marine zones, which have no county"
+2026-12-15 22:45:19,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2023,2994,,,,"NOAA events in marine zones, which have no county"
+2026-12-15 22:45:19,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2024,2561,,,,"NOAA events in marine zones, which have no county"
+2026-12-15 22:45:19,gold,footnote,storm_events_marine_zone,silver_storm_events_excluded,2025,2418,,,,"NOAA events in marine zones, which have no county"
+2026-12-15 22:45:19,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2022,47,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
+2026-12-15 22:45:19,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2023,53,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
+2026-12-15 22:45:19,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2024,80,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
+2026-12-15 22:45:19,gold,footnote,storm_events_outside_eaglei_area,silver_storm_events_excluded,2025,126,,,,"NOAA events outside the EAGLE-I area, like Guam and American Samoa"
+2026-12-15 22:45:19,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2022,5,,,,NOAA zone events whose zone is in no NWS zone file
+2026-12-15 22:45:19,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2023,12,,,,NOAA zone events whose zone is in no NWS zone file
+2026-12-15 22:45:19,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2024,14,,,,NOAA zone events whose zone is in no NWS zone file
+2026-12-15 22:45:19,gold,footnote,storm_events_zone_not_found,silver_storm_events_excluded,2025,15,,,,NOAA zone events whose zone is in no NWS zone file
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2022,262,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2023,225,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2024,296,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_grid_damage,silver_storm_events,2025,246,,,,Covered storm rows of types left out of matching for no grid damage (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2022,14656,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2023,17137,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2024,13247,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_no_timing_signal,silver_storm_events,2025,10474,,,,Covered storm rows of types left out of matching for no timing signal (D-069)
+2026-12-15 22:45:19,gold,footnote,storm_rows_not_covered,silver_storm_events,2022,2034,,,,Storm county rows in counties with no EAGLE-I readings
+2026-12-15 22:45:19,gold,footnote,storm_rows_not_covered,silver_storm_events,2023,2026,,,,Storm county rows in counties with no EAGLE-I readings
+2026-12-15 22:45:19,gold,footnote,storm_rows_not_covered,silver_storm_events,2024,1648,,,,Storm county rows in counties with no EAGLE-I readings
+2026-12-15 22:45:19,gold,footnote,storm_rows_not_covered,silver_storm_events,2025,1473,,,,Storm county rows in counties with no EAGLE-I readings
+2026-12-15 22:45:19,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2022,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
+2026-12-15 22:45:19,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2023,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
+2026-12-15 22:45:19,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2024,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
+2026-12-15 22:45:19,gold,footnote,storm_rows_type_not_listed,silver_storm_events,2025,0,,0,true,"Covered storm rows of a type in no list in config/pipeline.yml, expected 0"
+2026-12-15 22:45:19,gold,integrity,county_not_in_dim,gold_county_reliability,,0,,0,true,County rows with no row in dim_county_customers
+2026-12-15 22:45:19,gold,integrity,county_not_in_dim,gold_outage_events,,0,,0,true,Events whose county has no row in dim_county_customers
+2026-12-15 22:45:19,gold,integrity,event_not_in_events,gold_event_restoration,,0,,0,true,Restoration rows whose event is not in gold_outage_events
+2026-12-15 22:45:19,gold,integrity,event_not_in_events,gold_event_storm_match,,0,,0,true,Storm match rows whose event is not in gold_outage_events
+2026-12-15 22:45:19,gold,integrity,event_not_in_events,gold_oe417_check,,0,,0,true,Check days whose top EAGLE-I event is not in gold_outage_events
+2026-12-15 22:45:19,gold,integrity,incident_not_in_oe417,gold_oe417_check,,0,,0,true,Check days whose first incident is not in silver_oe417
+2026-12-15 22:45:19,gold,integrity,state_not_in_regions,gold_outage_events,,0,,0,true,Events whose state is not in bronze_state_regions
+2026-12-15 22:45:19,gold,integrity,state_not_in_regions,gold_state_reliability,,0,,0,true,State rows whose state is not in bronze_state_regions
+2026-12-15 22:45:19,gold,integrity,state_not_in_regions,gold_utility_reliability,,0,,0,true,Utility rows whose state is not in bronze_state_regions
+2026-12-15 22:45:19,gold,integrity,storm_not_in_storms,gold_event_storm_match,,0,,0,true,Matched storms that are not in silver_storm_events
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_collection_runs,,0,,0,true,Slots with an empty slot_time or year
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_county_reliability,,0,,0,true,County rows with an empty year or fips_code
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_event_restoration,,0,,0,true,"Restoration rows with an empty event_id, peak_at or search_end"
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_event_storm_match,,0,,0,true,Match rows with an empty event_id or storm_event_type
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_event_thresholds,,0,,0,true,Counties with an empty fips_code or event_threshold
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_oe417_check,,0,,0,true,Check days with an empty state_abbr or outage_date
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_outage_events,,0,,0,true,"Events with an empty event_id, fips_code, state_abbr, year, event_start or event_end"
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_state_reliability,,0,,0,true,State rows with an empty year or state_abbr
+2026-12-15 22:45:19,gold,not_null,null_keys,gold_utility_reliability,,0,,0,true,"Utility rows with an empty year, utility_number or state_abbr"
+2026-12-15 22:45:19,gold,row_count,rows,gold_collection_runs,,140256,138853,141659,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_county_reliability,,12211,12088,12334,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_event_restoration,,635418,629063,641773,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_event_storm_match,,635418,629063,641773,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_event_thresholds,,3079,3048,3110,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_oe417_check,,2009,1988,2030,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_outage_events,,635418,629063,641773,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_state_reliability,,212,209,215,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_utility_reliability,,3878,3839,3917,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,row_count,rows,gold_year_totals,,8,7,9,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_collection_runs,,0,,0,true,Rows beyond one per slot_time
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_county_reliability,,0,,0,true,"Rows beyond one per year, fips_code"
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_event_restoration,,0,,0,true,Rows beyond one per event_id
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_event_storm_match,,0,,0,true,Rows beyond one per event_id
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_event_thresholds,,0,,0,true,Rows beyond one per fips_code
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_oe417_check,,0,,0,true,"Rows beyond one per state_abbr, outage_date"
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_outage_events,,0,,0,true,Rows beyond one per event_id
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_state_reliability,,0,,0,true,"Rows beyond one per year, state_abbr"
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_utility_reliability,,0,,0,true,"Rows beyond one per year, utility_number, state_abbr"
+2026-12-15 22:45:19,gold,unique_key,duplicate_keys,gold_year_totals,,0,,0,true,"Rows beyond one per year, county_set"
+2026-12-15 22:45:19,gold,valid_range,after_search_end,gold_event_restoration,,0,,0,true,Restoration rows restored at or after the next event or the end of the data (D-131)
+2026-12-15 22:45:19,gold,valid_range,below_floor,gold_event_thresholds,,0,,0,true,Thresholds below eaglei.events.min_customers in config (D-039)
+2026-12-15 22:45:19,gold,valid_range,cohort_not_comparable,gold_county_reliability,,0,,0,true,"Fixed cohort rows without a denominator, in Puerto Rico or with a code change (D-108)"
+2026-12-15 22:45:19,gold,valid_range,cohort_sizes,gold_year_totals,,1,1,1,true,"Distinct fixed cohort sizes across the years, expected 1 (D-108)"
+2026-12-15 22:45:19,gold,valid_range,empty_hours_outside_event,gold_outage_events,,0,,0,true,Events whose empty hours are below 0 or not below their duration (D-104)
+2026-12-15 22:45:19,gold,valid_range,empty_matches,gold_event_storm_match,,0,,0,true,Matched events with no overlap hours or no candidate storm
+2026-12-15 22:45:19,gold,valid_range,from_neither_side,gold_oe417_check,,0,,0,true,Check days that neither OE-417 nor EAGLE-I marks (D-075)
+2026-12-15 22:45:19,gold,valid_range,hours_outside_raw,gold_outage_events,,0,,0,true,Events whose capped customer-hours are below 0 or above the raw customer-hours (D-041)
+2026-12-15 22:45:19,gold,valid_range,negative_rates,gold_county_reliability,,0,,0,true,"County rows with customer-hours per 1,000 below 0"
+2026-12-15 22:45:19,gold,valid_range,negative_rates,gold_state_reliability,,0,,0,true,"State rows with customer-hours per 1,000 below 0"
+2026-12-15 22:45:19,gold,valid_range,not_after_peak,gold_event_restoration,,0,,0,true,Restoration rows restored at or before the peak (D-131)
+2026-12-15 22:45:19,gold,valid_range,not_after_start,gold_outage_events,,0,,0,true,"Events that end at or before their start, or last 0 hours or less"
+2026-12-15 22:45:19,gold,valid_range,outside_study_years,gold_collection_runs,,0,,0,true,Slots in a year that is not in eaglei.years in config
+2026-12-15 22:45:19,gold,valid_range,outside_study_years,gold_outage_events,,0,,0,true,Events that start in a year that is not in eaglei.years in config
+2026-12-15 22:45:19,gold,valid_range,peak_below_threshold,gold_outage_events,,0,,0,true,Events that never reach their county threshold
+2026-12-15 22:45:19,gold,valid_range,peak_outside_event,gold_event_restoration,,0,,0,true,Restoration rows whose peak is not inside the event (D-131)
+2026-12-15 22:45:19,gold,valid_range,ranked_not_eligible,gold_county_reliability,,0,,0,true,County rows with a rank that are not ranking eligible (D-023)
+2026-12-15 22:45:19,silver,integrity,county_not_in_dim,silver_outages,,0,,0,true,Counties with readings but no row in dim_county_customers
+2026-12-15 22:45:19,silver,integrity,ct_region_total,dim_county_customers,,0,,9,true,"Customers between the Connecticut region and old county denominators, at most one per region (D-105)"
+2026-12-15 22:45:19,silver,integrity,empty_slot_has_reading,silver_empty_slots,,0,,0,true,Empty slots that also hold a reading in silver_outages (D-103)
+2026-12-15 22:45:19,silver,integrity,state_not_in_regions,silver_oe417,,0,,0,true,Incident rows whose state is not in bronze_state_regions
+2026-12-15 22:45:19,silver,not_null,null_keys,dim_county_customers,,0,,0,true,Counties with an empty fips_code or denominator_source
+2026-12-15 22:45:19,silver,not_null,null_keys,silver_empty_slots,,0,,0,true,"Empty slots with an empty fips_code, reading_time, year or state_abbr"
+2026-12-15 22:45:19,silver,not_null,null_keys,silver_oe417,,0,,0,true,Incident rows with an empty incident_id or year
+2026-12-15 22:45:19,silver,not_null,null_keys,silver_outages,,0,,0,true,"Readings with an empty fips_code, reading_time, year, state_abbr or customers_out"
+2026-12-15 22:45:19,silver,not_null,null_keys,silver_storm_events,,0,,0,true,"Storm rows with an empty event_id, event_type, year, fips_code, begin_utc or end_utc"
+2026-12-15 22:45:19,silver,not_null,null_keys,silver_storm_events_excluded,,0,,0,true,Excluded storms with an empty event_id or reason
+2026-12-15 22:45:19,silver,not_null,null_keys,silver_utility_reliability,,0,,0,true,"Utility rows with an empty year, utility_number or state_abbr"
+2026-12-15 22:45:19,silver,row_count,rows,dim_county_customers,,3079,3048,3110,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,silver,row_count,rows,silver_empty_slots,,1972650,1952923,1992377,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,silver,row_count,rows,silver_oe417,,2207,2184,2230,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,silver,row_count,rows,silver_outages,,108108220,107027137,109189303,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,silver,row_count,rows,silver_storm_events,,310527,307421,313633,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,silver,row_count,rows,silver_storm_events_excluded,,11314,11200,11428,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,silver,row_count,rows,silver_utility_reliability,,3878,3839,3917,true,Rows within the tolerance of the expected count in config
+2026-12-15 22:45:19,silver,unique_key,duplicate_keys,dim_county_customers,,0,,0,true,Rows beyond one per fips_code
+2026-12-15 22:45:19,silver,unique_key,duplicate_keys,silver_empty_slots,,0,,0,true,"Rows beyond one per fips_code, reading_time"
+2026-12-15 22:45:19,silver,unique_key,duplicate_keys,silver_oe417,,0,,0,true,"Rows beyond one per incident_id, state_abbr"
+2026-12-15 22:45:19,silver,unique_key,duplicate_keys,silver_outages,,0,,0,true,"Rows beyond one per fips_code, reading_time"
+2026-12-15 22:45:19,silver,unique_key,duplicate_keys,silver_storm_events,,0,,0,true,"Rows beyond one per event_id, fips_code, eaglei_fips"
+2026-12-15 22:45:19,silver,unique_key,duplicate_keys,silver_storm_events_excluded,,0,,0,true,Rows beyond one per event_id
+2026-12-15 22:45:19,silver,unique_key,duplicate_keys,silver_utility_reliability,,0,,0,true,"Rows beyond one per year, utility_number, state_abbr"
+2026-12-15 22:45:19,silver,valid_range,bad_denominators,dim_county_customers,,0,,0,true,"Counties with customers of 0 or less, or has_denominator that disagrees with customers"
+2026-12-15 22:45:19,silver,valid_range,end_before_begin,silver_storm_events,,0,,0,true,Storm rows that end before they begin
+2026-12-15 22:45:19,silver,valid_range,negative_readings,silver_outages,,0,,0,true,Readings with customers_out below 0
+2026-12-15 22:45:19,silver,valid_range,negative_values,silver_oe417,,0,,0,true,Incidents with customers or demand loss below 0
+2026-12-15 22:45:19,silver,valid_range,negative_values,silver_utility_reliability,,0,,0,true,"Utility rows with SAIDI, SAIFI or customers below 0"
+2026-12-15 22:45:19,silver,valid_range,off_slot,silver_outages,,0,,0,true,Readings whose time is not on a collection slot (D-020)
+2026-12-15 22:45:19,silver,valid_range,outside_study_years,silver_outages,,0,,0,true,Readings in a year that is not in eaglei.years in config
+2026-12-15 22:45:19,silver,valid_range,restore_before_start,silver_oe417,,0,,0,true,Incidents restored before they started
+2026-12-15 22:45:19,silver,valid_range,several_flags,silver_outages,,0,,0,true,Readings with more than one cleaning flag (D-035)

@@ -1,10 +1,11 @@
 -- Q1. The 20 largest outage events of 2022 to 2025 by customer-hours lost, with the storm that
 -- best explains each one and the flags the findings footnote (D-123).
 --
--- The second part shows the Los Angeles event of January 2025 as recorded and without the seven
--- readings of about 1.71 million on 2025-01-08 from 21:00 to 22:30 UTC, which I keep in the data
--- but do not trust (D-124, D-130). Leaving them out skips them like a flagged reading, so the
--- event keeps its hours and loses their customer-hours and peak. Only this part reads silver,
+-- The second part shows the Los Angeles event of January 2025 as recorded and without the two
+-- readings of about 739,000 on 2025-01-09 at 02:45 and 03:00 UTC. The plateau rule leaves them in
+-- because too few counties jump that far in the same slots (D-148), and I keep them in the data
+-- but do not trust them (D-130, D-141). Leaving them out skips them like a flagged reading, so
+-- the event keeps its hours and loses their customer-hours and peak. Only this part reads silver,
 -- and only that county's 2025 readings.
 --
 -- Runs on the dbt marts. Decimals are cast to a fixed scale so both engines print the same.
@@ -38,8 +39,8 @@ la_readings AS (
     SELECT
         s.reading_time,
         s.customers_out,
-        s.reading_time >= TIMESTAMP '2025-01-08 21:00:00'
-        AND s.reading_time <= TIMESTAMP '2025-01-08 22:30:00' AS in_plateau
+        s.reading_time >= TIMESTAMP '2025-01-09 02:45:00'
+        AND s.reading_time <= TIMESTAMP '2025-01-09 03:00:00' AS in_jump
     FROM workspace.outages.silver_outages AS s
     INNER JOIN la_event AS e
         ON
@@ -49,17 +50,17 @@ la_readings AS (
     WHERE
         s.year = 2025
         AND s.state_abbr = 'CA'
-        AND NOT (s.is_dropout OR s.is_spike OR s.is_implausible)
+        AND NOT (s.is_dropout OR s.is_spike OR s.is_implausible OR s.is_plateau)
         AND s.customers_out >= e.event_threshold
 ),
 
 la_without AS (
     SELECT
         e.customer_hours_lost
-        - SUM(CASE WHEN r.in_plateau THEN LEAST(r.customers_out, e.county_customers) ELSE 0 END)
+        - SUM(CASE WHEN r.in_jump THEN LEAST(r.customers_out, e.county_customers) ELSE 0 END)
         * 15 / 60.0 AS customer_hours_lost,
-        MAX(CASE WHEN NOT r.in_plateau THEN r.customers_out END) AS peak_customers_out,
-        SUM(CASE WHEN r.in_plateau THEN 1 ELSE 0 END) AS plateau_readings
+        MAX(CASE WHEN NOT r.in_jump THEN r.customers_out END) AS peak_customers_out,
+        SUM(CASE WHEN r.in_jump THEN 1 ELSE 0 END) AS jump_readings
     FROM la_event AS e
     CROSS JOIN la_readings AS r
     GROUP BY e.customer_hours_lost
@@ -69,14 +70,14 @@ la_rank_without AS (
     SELECT
         w.peak_customers_out,
         w.customer_hours_lost,
-        w.plateau_readings,
+        w.jump_readings,
         1 + COUNT(o.event_id) AS event_rank
     FROM la_without AS w
     LEFT JOIN workspace.outages_marts.fct_outage_events AS o
         ON
             w.customer_hours_lost < o.customer_hours_lost
             AND o.event_id <> '06037-202501071930'
-    GROUP BY w.peak_customers_out, w.customer_hours_lost, w.plateau_readings
+    GROUP BY w.peak_customers_out, w.customer_hours_lost, w.jump_readings
 ),
 
 la_versions AS (
@@ -86,16 +87,16 @@ la_versions AS (
         e.event_rank,
         e.peak_customers_out,
         e.customer_hours_lost,
-        CAST(NULL AS BIGINT) AS plateau_readings
+        CAST(NULL AS BIGINT) AS jump_readings
     FROM la_event AS e
     UNION ALL
     SELECT
         2,
-        'all but the seven',
+        'all but the two',
         event_rank,
         peak_customers_out,
         customer_hours_lost,
-        plateau_readings
+        jump_readings
     FROM la_rank_without
 )
 
@@ -147,7 +148,7 @@ SELECT
     v.peak_customers_out,
     CAST(100.0 * LEAST(v.peak_customers_out, e.county_customers) / e.county_customers AS DECIMAL(10, 1)),
     CAST(v.customer_hours_lost AS DECIMAL(18, 0)),
-    v.plateau_readings,
+    v.jump_readings,
     NULL,
     NULL,
     NULL,

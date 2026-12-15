@@ -10,41 +10,41 @@ A few terms. An outage event is one county's outage from its first reading at or
 
 | event rank | event id | county | state | event start | hours | peak out | peak share % | customer hours | storm type | overlap hours | running share % | notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 48201-202407081415 | Harris | TX | 2024-07-08 14:15 | 255.25 | 1,660,703 | 90.9 | 137,447,054 | unmatched |  | 3.12 | dropout skipped |
+| 1 | 48201-202407081415 | Harris | TX | 2024-07-08 14:15 | 255.25 | 1,660,703 | 90.9 | 137,447,054 | unmatched |  | 3.13 | dropout skipped |
 | 2 | 72097-202209171230 | Mayagüez | PR | 2022-09-17 12:30 | 786.00 | 219,197 | 100.0 | 69,990,356 | Thunderstorm Wind | 1.00 | 4.72 | Puerto Rico region, dropout skipped, feed gap inside |
-| 3 | 12071-202209280630 | Lee | FL | 2022-09-28 06:30 | 560.00 | 456,573 | 72.6 | 66,587,415 | Hurricane (Typhoon) | 1.00 | 6.23 | customers from MCC, dropout skipped, feed gap inside |
-| 4 | 72113-202209171915 | Ponce | PR | 2022-09-17 19:15 | 755.25 | 210,593 | 99.1 | 60,311,708 | Thunderstorm Wind | 1.00 | 7.60 | Puerto Rico region, dropout skipped, feed gap inside, possible frozen feed |
-| 5 | 72025-202209170345 | Caguas | PR | 2022-09-17 03:45 | 620.75 | 243,802 | 97.3 | 51,625,402 | Flash Flood | 2.00 | 8.77 | Puerto Rico region, dropout skipped |
-| 6 | 72013-202209170945 | Arecibo | PR | 2022-09-17 09:45 | 592.25 | 191,803 | 100.0 | 39,769,925 | Thunderstorm Wind | 0.13 | 9.68 | Puerto Rico region, dropout skipped |
-| 7 | 12103-202410091145 | Pinellas | FL | 2024-10-09 11:45 | 238.50 | 449,310 | 78.8 | 39,215,051 | Hurricane (Typhoon) | 22.00 | 10.57 | feed gap inside |
-| 8 | 12057-202410091730 | Hillsborough | FL | 2024-10-09 17:30 | 208.50 | 520,308 | 52.1 | 36,411,842 | Hurricane (Typhoon) | 19.50 | 11.40 | customers from MCC, dropout skipped, feed gap inside |
-| 9 | 45045-202409270315 | Greenville | SC | 2024-09-27 03:15 | 310.00 | 270,050 | 89.4 | 33,813,040 | Tropical Storm | 8.00 | 12.17 |  |
-| 10 | 48201-202405162315 | Harris | TX | 2024-05-16 23:15 | 179.00 | 502,077 | 27.5 | 29,732,815 | Thunderstorm Wind | 1.00 | 12.84 | dropout skipped, feed gap inside |
-| 11 | 45083-202409270730 | Spartanburg | SC | 2024-09-27 07:30 | 297.00 | 183,816 | 71.7 | 25,640,818 | Tropical Storm | 8.00 | 13.42 |  |
-| 12 | 37021-202409252200 | Buncombe | NC | 2024-09-25 22:00 | 554.25 | 223,578 | 100.0 | 23,640,771 | Tropical Storm | 8.00 | 13.96 | peak above customers, dropout skipped, feed gap inside |
-| 13 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 1,717,886 | 45.2 | 23,252,040 | High Wind | 95.00 | 14.49 | dropout skipped, empty slots inside |
-| 14 | 53033-202411192315 | King | WA | 2024-11-19 23:15 | 162.25 | 518,386 | 52.7 | 22,254,451 | High Wind | 17.00 | 15.00 | dropout skipped |
-| 15 | 12115-202209280600 | Sarasota | FL | 2022-09-28 06:00 | 237.00 | 257,410 | 82.9 | 21,431,179 | Hurricane (Typhoon) | 1.00 | 15.48 | customers from MCC, dropout skipped |
-| 16 | 26163-202302222000 | Wayne | MI | 2023-02-22 20:00 | 205.50 | 311,048 | 39.6 | 20,913,023 | Ice Storm | 8.00 | 15.96 |  |
-| 17 | 48339-202407081015 | Montgomery | TX | 2024-07-08 10:15 | 227.00 | 246,212 | 70.2 | 19,846,038 | unmatched |  | 16.41 |  |
-| 18 | 12015-202209280230 | Charlotte | FL | 2022-09-28 02:30 | 258.00 | 125,744 | 96.8 | 16,797,913 | Hurricane (Typhoon) | 1.00 | 16.79 | customers from MCC, dropout skipped |
-| 19 | 12021-202209280530 | Collier | FL | 2022-09-28 05:30 | 342.50 | 212,911 | 73.7 | 16,399,177 | Hurricane (Typhoon) | 8.00 | 17.16 | customers from MCC, possible frozen feed |
-| 20 | 39035-202408062015 | Cuyahoga | OH | 2024-08-06 20:15 | 148.25 | 223,470 | 37.9 | 15,986,856 | Thunderstorm Wind | 1.02 | 17.53 |  |
+| 3 | 12071-202209280630 | Lee | FL | 2022-09-28 06:30 | 560.00 | 456,573 | 72.6 | 66,587,415 | Hurricane (Typhoon) | 1.00 | 6.24 | customers from MCC, dropout skipped, feed gap inside |
+| 4 | 72113-202209171915 | Ponce | PR | 2022-09-17 19:15 | 755.25 | 210,593 | 99.1 | 60,311,708 | Thunderstorm Wind | 1.00 | 7.61 | Puerto Rico region, dropout skipped, feed gap inside, possible frozen feed |
+| 5 | 72025-202209170345 | Caguas | PR | 2022-09-17 03:45 | 620.75 | 243,802 | 97.3 | 51,625,402 | Flash Flood | 2.00 | 8.79 | Puerto Rico region, dropout skipped |
+| 6 | 72013-202209170945 | Arecibo | PR | 2022-09-17 09:45 | 592.25 | 191,803 | 100.0 | 39,769,925 | Thunderstorm Wind | 0.13 | 9.69 | Puerto Rico region, dropout skipped |
+| 7 | 12103-202410091145 | Pinellas | FL | 2024-10-09 11:45 | 238.50 | 449,310 | 78.8 | 39,215,051 | Hurricane (Typhoon) | 22.00 | 10.59 | feed gap inside |
+| 8 | 12057-202410091730 | Hillsborough | FL | 2024-10-09 17:30 | 208.50 | 520,308 | 52.1 | 36,411,842 | Hurricane (Typhoon) | 19.50 | 11.42 | customers from MCC, dropout skipped, feed gap inside |
+| 9 | 45045-202409270315 | Greenville | SC | 2024-09-27 03:15 | 310.00 | 270,050 | 89.4 | 33,813,040 | Tropical Storm | 8.00 | 12.18 |  |
+| 10 | 48201-202405162315 | Harris | TX | 2024-05-16 23:15 | 179.00 | 502,077 | 27.5 | 29,732,815 | Thunderstorm Wind | 1.00 | 12.86 | dropout skipped, feed gap inside |
+| 11 | 45083-202409270730 | Spartanburg | SC | 2024-09-27 07:30 | 297.00 | 183,816 | 71.7 | 25,640,818 | Tropical Storm | 8.00 | 13.45 |  |
+| 12 | 37021-202409252200 | Buncombe | NC | 2024-09-25 22:00 | 554.25 | 223,578 | 100.0 | 23,640,771 | Tropical Storm | 8.00 | 13.98 | peak above customers, dropout skipped, feed gap inside |
+| 13 | 53033-202411192315 | King | WA | 2024-11-19 23:15 | 162.25 | 518,386 | 52.7 | 22,254,451 | High Wind | 17.00 | 14.49 | dropout skipped |
+| 14 | 12115-202209280600 | Sarasota | FL | 2022-09-28 06:00 | 237.00 | 257,410 | 82.9 | 21,431,179 | Hurricane (Typhoon) | 1.00 | 14.98 | customers from MCC, dropout skipped |
+| 15 | 26163-202302222000 | Wayne | MI | 2023-02-22 20:00 | 205.50 | 311,048 | 39.6 | 20,913,023 | Ice Storm | 8.00 | 15.45 |  |
+| 16 | 48339-202407081015 | Montgomery | TX | 2024-07-08 10:15 | 227.00 | 246,212 | 70.2 | 19,846,038 | unmatched |  | 15.91 |  |
+| 17 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 739,727 | 19.5 | 18,436,154 | High Wind | 95.00 | 16.33 | dropout skipped, empty slots inside |
+| 18 | 12015-202209280230 | Charlotte | FL | 2022-09-28 02:30 | 258.00 | 125,744 | 96.8 | 16,797,913 | Hurricane (Typhoon) | 1.00 | 16.71 | customers from MCC, dropout skipped |
+| 19 | 12021-202209280530 | Collier | FL | 2022-09-28 05:30 | 342.50 | 212,911 | 73.7 | 16,399,177 | Hurricane (Typhoon) | 8.00 | 17.08 | customers from MCC, possible frozen feed |
+| 20 | 39035-202408062015 | Cuyahoga | OH | 2024-08-06 20:15 | 148.25 | 223,470 | 37.9 | 15,986,856 | Thunderstorm Wind | 1.02 | 17.45 |  |
 
 <!-- end table -->
 
 ![The 20 largest outage events](images/top_events.png)
 
 - Hurricane Beryl in Harris County, Texas, is the largest event by far. It cost 137,447,054 customer-hours over 255.25 hours, close to twice the next event. NOAA has no storm record for it, nor for Beryl's event in Montgomery County[^beryl].
-- The top 20 events hold 17.53% of all customer-hours in the four years. Six of them are Hurricane Ian or Milton in Florida, and four are Hurricane Fiona in Puerto Rico regions. The Fiona events match Thunderstorm Wind and Flash Flood because NOAA filed no hurricane record for Puerto Rico in 2022[^pr].
-- Los Angeles in January 2025 ranks 13th with 23,252,040 customer-hours. Part of that comes from a short stretch of readings I do not trust[^la]. The table below shows the event with and without those seven readings.
+- The top 20 events hold 17.45% of all customer-hours in the four years. Six of them are Hurricane Ian or Milton in Florida, and four are Hurricane Fiona in Puerto Rico regions. The Fiona events match Thunderstorm Wind and Flash Flood because NOAA filed no hurricane record for Puerto Rico in 2022[^pr].
+- Los Angeles in January 2025 ranks 17th with 18,436,154 customer-hours. Its peak of 739,727 comes from two readings I do not trust[^la], so I flag the event as unverified. The table below shows the event with and without them.
 
 <!-- table q1.la -->
 
 | readings kept | event rank | event id | county | state | event start | hours | peak out | peak share % | customer hours | readings left out |
 |---|---|---|---|---|---|---|---|---|---|---|
-| all | 13 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 1,717,886 | 45.2 | 23,252,040 |  |
-| all but the seven | 16 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 1,454,429 | 38.3 | 20,249,987 | 7 |
+| all | 17 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 739,727 | 19.5 | 18,436,154 |  |
+| all but the two | 17 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 398,901 | 10.5 | 18,066,472 | 2 |
 
 <!-- end table -->
 
@@ -120,14 +120,14 @@ Year totals. The fixed cohort holds the same counties and customers in every yea
 | 2023 | fixed_cohort | 3,001 | 162,105,680 | 149,108 | 844,677,209 | 5,210.7 | 1.06 |
 | 2024 | all_counties | 3,053 | 164,221,943 | 156,613 | 1,586,818,712 | 9,662.6 | 1.99 |
 | 2024 | fixed_cohort | 3,001 | 162,105,680 | 155,712 | 1,583,787,281 | 9,770.1 | 2.00 |
-| 2025 | all_counties | 3,028 | 163,921,879 | 160,652 | 639,769,505 | 3,902.9 | 0.80 |
-| 2025 | fixed_cohort | 3,001 | 162,105,680 | 159,584 | 635,986,878 | 3,923.3 | 0.80 |
+| 2025 | all_counties | 3,028 | 163,921,879 | 160,652 | 632,852,533 | 3,860.7 | 0.79 |
+| 2025 | fixed_cohort | 3,001 | 162,105,680 | 159,584 | 629,069,906 | 3,880.6 | 0.79 |
 
 <!-- end table -->
 
 ![Outage hours per 1,000 customers in the fixed cohort](images/cohort_hours_per_1000.png)
 
-- 2024 was the worst year. The fixed cohort lost 9,770.1 hours per 1,000 customers, 2.00 times 2022. Every county reporting gives 1.99 times, so the jump is real outages and not wider coverage. Beryl, Helene and Milton all fell in 2024. 2025 was the mildest year at 0.80 times 2022.
+- 2024 was the worst year. The fixed cohort lost 9,770.1 hours per 1,000 customers, 2.00 times 2022. Every county reporting gives 1.99 times, so the jump is real outages and not wider coverage. Beryl, Helene and Milton all fell in 2024. 2025 was the mildest year at 0.79 times 2022.
 - The territories lead the state ranking every year. Puerto Rico lost 195,891.0 hours per 1,000 customers in the Fiona year, and the Virgin Islands lead 2023 to 2025. Maine is the mainland state that shows up most often, in the top five from 2022 to 2024.
 - The worst counties follow single storms. Yancey County, North Carolina lost 497,603.9 hours per 1,000 customers in 2024 after Helene. That means the average customer there was out for about three weeks. All five of the worst counties in 2025 are in northern Michigan, hit by the ice storm of March 2025. Three of the 2022 top five are Florida counties whose customer counts come from MCC[^mcc].
 
@@ -140,7 +140,7 @@ Year totals. The fixed cohort holds the same counties and customers in every yea
 | Northeast winter storms | 1,890 | 210 | 105,529 | 90,483,446 | 3.75 | 40.50 | 139.00 | 1.3 | 9 | 27 | 26 |
 | Gulf Coast hurricanes | 509 | 121 | 520,308 | 448,211,325 | 9.25 | 123.95 | 560.00 | 3.2 | 1 | 22 | 18 |
 | Texas cold snaps | 580 | 152 | 185,025 | 28,880,996 | 2.75 | 26.85 | 181.50 | 1.6 | 0 | 7 | 6 |
-| SoCal wind and fires, January 2025 | 60 | 6 | 1,717,886 | 49,495,578 | 1.50 | 35.70 | 432.00 | 0.4 | 7 | 4 | 3 |
+| SoCal wind and fires, January 2025 | 60 | 6 | 739,727 | 42,591,691 | 1.50 | 35.70 | 432.00 | 0.4 | 7 | 4 | 3 |
 
 <!-- end table -->
 
@@ -152,11 +152,11 @@ Southern California counties in January 2025, checked against OE-417 and the uti
 
 | name | events | customers | peak out | peak share % | customer hours | longest hours | suspect events | OE-417 incidents | OE-417 major | OE-417 customers |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Los Angeles, CA | 3 | 3,799,750 | 1,717,886 | 45.2 | 26,762,599 | 432.00 | 1 | 3 | 2 | 50,000 |
-| San Bernardino, CA | 11 | 845,358 | 1,383,556 | 163.7 | 8,150,923 | 220.50 | 2 | 0 | 0 |  |
+| Los Angeles, CA | 3 | 3,799,750 | 739,727 | 19.5 | 21,946,713 | 432.00 | 1 | 3 | 2 | 50,000 |
 | Ventura, CA | 9 | 319,506 | 507,301 | 158.8 | 4,667,312 | 98.75 | 1 | 0 | 0 |  |
-| Orange, CA | 18 | 1,270,187 | 253,449 | 20.0 | 840,838 | 29.00 | 1 | 0 | 0 |  |
+| San Bernardino, CA | 11 | 845,358 | 251,913 | 29.8 | 6,506,136 | 220.50 | 2 | 0 | 0 |  |
 | Riverside, CA | 9 | 863,065 | 105,557 | 12.2 | 7,135,043 | 201.00 | 2 | 0 | 0 |  |
+| Orange, CA | 18 | 1,270,187 | 53,326 | 4.2 | 397,623 | 29.00 | 1 | 0 | 0 |  |
 | San Diego, CA | 10 | 1,384,956 | 20,253 | 1.5 | 1,938,864 | 89.50 | 0 | 0 | 0 |  |
 
 <!-- end table -->
@@ -164,7 +164,7 @@ Southern California counties in January 2025, checked against OE-417 and the uti
 - Gulf Coast hurricanes are rare but huge. 509 events cost 448,211,325 customer-hours, about five times the 1,890 Northeast winter storm events. One hurricane event in ten lasted more than 123.95 hours, against 40.50 hours for Northeast winter storms and 26.85 hours for Texas cold snaps.
 - Northeast winter storms and Texas cold snaps are frequent and mostly short. Their medians are 3.75 and 2.75 hours. Utilities filed 27 OE-417 weather incidents near the Northeast events and 7 near the Texas ones.
 - The January 2025 fires show what this data cannot see. EAGLE-I counts customers out but not why. It cannot split a planned shutoff from wind damage or fire damage. NOAA files the Santa Ana winds as High Wind and files wildfires as records that span weeks, which I leave out of matching (D-069). OE-417 has 3 weather incidents that name Los Angeles County. Two of them are major, but both give 50,000 customers, the reporting line itself and not a count.
-- The utilities' own reports tell the rest. SCE shut off power to 363,196 customers from 2025-01-02 to 2025-01-17 and to 152,393 more from 2025-01-17 to 2025-01-27. At 16:00 PST on January 8, SCE had 413,639 customers out across its whole territory, 183,186 of them from shutoffs. LADWP had 155,092 out at 13:00 PST that day, and about 40% of its outages came from circuits it cut on purpose. EAGLE-I's peak for Los Angeles County alone is 1,717,886, more than both utilities' figures added together[^la]. San Bernardino and Ventura read 163.7% and 158.8% of their customers at peak. These EAGLE-I peaks are not usable for this event.
+- The utilities' own reports tell the rest. SCE shut off power to 363,196 customers from 2025-01-02 to 2025-01-17 and to 152,393 more from 2025-01-17 to 2025-01-27. At 16:00 PST on January 8, SCE had 413,639 customers out across its whole territory, 183,186 of them from shutoffs. LADWP had 155,092 out at 13:00 PST that day, and about 40% of its outages came from circuits it cut on purpose. EAGLE-I's peak for Los Angeles County alone is 739,727, more than both utilities' figures added together[^la]. Ventura reads 158.8% of its customers at peak, in the same two readings. These EAGLE-I peaks are not usable for this event.
 
 ## Q4. How long large outages last
 
@@ -191,9 +191,9 @@ Large outages peak at 10,000 or more customers out. Hours run from the first rea
 | Debris Flow | 13 | 0 | 0 | 13 | 14.75 | 43.45 | 3.03 | 13 | 1.50 | 3.80 |
 | Cold/Wind Chill | 12 | 0 | 0 | 12 | 12.88 | 38.78 | 6.15 | 12 | 6.75 | 10.75 |
 | Hail | 23 | 0 | 0 | 23 | 8.50 | 22.75 | 3.42 | 22 | 6.00 | 17.60 |
-| unmatched | 3,883 | 4 | 33 | 3,846 | 3.75 | 24.75 | 1.52 | 3,812 | 1.50 | 10.50 |
+| unmatched | 3,882 | 4 | 33 | 3,845 | 3.75 | 24.75 | 1.52 | 3,811 | 1.50 | 10.50 |
 | Other storm types | 28 | 0 | 1 | 27 | 16.75 | 55.20 | 4.37 | 26 | 7.25 | 19.63 |
-| All large outages | 6,668 | 13 | 68 | 6,587 | 11.50 | 81.60 | 3.74 | 6,517 | 4.50 | 44.35 |
+| All large outages | 6,667 | 13 | 68 | 6,586 | 11.50 | 81.63 | 3.74 | 6,516 | 4.50 | 44.38 |
 
 <!-- end table -->
 
@@ -202,7 +202,7 @@ Large outages peak at 10,000 or more customers out. Hours run from the first rea
 - Hurricanes and ice storms take the longest. The median large hurricane outage lasted 178.00 hours and the median ice storm 118.75. Ice storms outlast blizzards at 82.50 hours and other winter storms at 59.75, because ice brings down lines and trees across a wide area.
 - Thunderstorm wind causes the most large outages, 1,397 of them, with a median of 35.50 hours. Tornadoes cut more deeply in one place but resolve in a similar time, 38.63 hours.
 - Most of an event is tail. The median large outage got 90% of its peak customers back in 4.50 hours but lasted 11.50 hours in all. Even hurricanes reach T90 in a median 111.75 hours against 178.00 to fall under the threshold. Ice storms reach T90 in less than half their full hours, 57.13 against 118.75.
-- 3,883 of the 6,668 large outages have no storm record. Their median is 3.75 hours and the average peak customer was out for 1.52 hours. Many are short equipment or feed events in big counties, not storms.
+- 3,882 of the 6,667 large outages have no storm record. Their median is 3.75 hours and the average peak customer was out for 1.52 hours. Many are short equipment or feed events in big counties, not storms.
 
 ## Q5. Utility reliability against peers
 
@@ -320,7 +320,7 @@ The largest groups, with the median hours in each quartile.
 
 [^beryl]: Beryl in Harris and Montgomery counties has no storm record because the Houston forecast office filed no NOAA events for July 2024 in the file I use (D-071, D-081). So Beryl counts as unmatched in Q1 and Q4.
 
-[^la]: Los Angeles County reads up to 1,717,886 customers out for seven readings in a row on 2025-01-08, from 21:00 to 22:30 UTC (13:00 to 14:30 PST). That is seven to twelve times the readings in the hour before and after. PowerOutage.us showed a similar short jump to more than 1.5 million in Southern California at 13:45 PST. No utility figure backs it, so I treat it as a feed fault. My cleaning rules catch a single spike or a sudden drop, but not a rise that holds for seven readings, so it stays in the data and in the Los Angeles event (D-124). Without those readings the event keeps 20,249,987 customer-hours and ranks 16th instead of 13th. Its peak falls to 1,454,429, still far more than the two utilities reported together, so the rest of the event is not clean either (D-130).
+[^la]: On 2025-01-08 from 21:00 to 22:30 UTC (13:00 to 14:30 PST), Los Angeles, San Bernardino and Orange read several times the hour before and after, for seven readings in exactly the same slots. Ventura does the same with readings above twice its customers. PowerOutage.us showed a similar short jump to more than 1.5 million in Southern California at 13:45 PST. Los Angeles, San Bernardino and Tulare do it again on 2025-01-10 from 01:00 to 02:00 UTC. Real outages in neighboring counties do not start and end in the same quarter hour and stay flat in between, so a cleaning rule now skips such runs like spikes (D-148). A shorter jump on 2025-01-09 at 02:45 and 03:00 UTC stays in the data, because too few counties rise far enough for the rule. It gives Los Angeles its peak of 739,727, more than the two utilities reported together, so I flag the event as unverified (D-141). Without those two readings the event keeps 18,066,472 customer-hours and still ranks 17th, and its peak falls to 398,901 (D-130).
 
 [^pr]: Puerto Rico reports by its six LUMA regions, not by municipio. They count in state totals against the island total and are not ranked as counties (D-033, D-073). In the island blackout of 2025-04-16, all 6 regions went dark together. The 6 events hold 16,701,432 customer-hours, and each holds 15 hours of empty readings (D-104). OE-417 has no Puerto Rico incident that day.
 
@@ -336,6 +336,7 @@ The largest groups, with the median hours in each quartile.
 
 - EAGLE-I misses outages shorter than 15 minutes and is less reliable for small and rural utilities. An event's hours end when the county drops below its threshold, not when the last customer is back.
 - EAGLE-I is county-level. Utility comparisons come only from EIA-861, which utilities report themselves.
-- NOAA records explain 69.3%, 66.7%, 66.2% and 53.2% of customer-hours in 2022 to 2025. The rest has no storm record, sometimes because NOAA filed none (Beryl) and sometimes because the cause was not weather.
+- The plateau rule catches a feed fault only when at least three counties of one state share it in full, with a reading in the hour before and after (D-148). It misses the shorter Southern California jump of 2025-01-09 and two clusters in northern Indiana in September 2024, which stay in the data.
+- NOAA records explain 69.3%, 66.7%, 66.2% and 52.7% of customer-hours in 2022 to 2025. The rest has no storm record, sometimes because NOAA filed none (Beryl) and sometimes because the cause was not weather.
 - OE-417 depends on utilities filing it. Its customer counts often give the 50,000 reporting line instead of a real count.
 - SVI 2022 ranks 3,010 of the rankable counties. It has no rank for 12, the old Connecticut counties, the Virgin Islands and Valdez-Cordova, Alaska.

@@ -30,7 +30,7 @@ The 2025 file drops `total_customers` and has 1,972,650 rows (6.5%) with an empt
 
 ### 7. Southern California's January 2025 readings look high
 
-The largest 2025 reading is Los Angeles at 1,717,886 customers out on 2025-01-08 21:00 UTC, during the wind and fire days. That is 45% of its 3,799,750 customers. The event it belongs to is 2025's largest, with 23,252,040 customer-hours over 432 hours. San Bernardino reads up to 1,383,556 against 845,358 customers in the same days, so 5 of its readings are flagged as overcounts and capped. Los Angeles stays under its count, so no rule touches it. I keep both as published, but the findings should footnote them until they are checked against utility reports.
+The largest 2025 reading is Los Angeles at 1,717,886 customers out on 2025-01-08 21:00 UTC, during the wind and fire days. That is 45% of its 3,799,750 customers. The event it belongs to is 2025's largest, with 23,252,040 customer-hours over 432 hours. San Bernardino reads up to 1,383,556 against 845,358 customers in the same days, so 5 of its readings are flagged as overcounts and capped. Los Angeles stays under its count, so no rule touches it. I keep both as published, but the findings should footnote them until they are checked against utility reports. Later the plateau rule of D-148 skipped this Los Angeles reading and the six after it, and San Bernardino's five readings of 1,383,556, which now count as plateau readings and not overcounts. The event figures here are from before that rule.
 
 <!-- profile:start -->
 ## Profile tables

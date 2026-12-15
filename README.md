@@ -164,7 +164,7 @@ I answer six questions in `docs/findings.md`, with a table and a few insights ea
 - Each year 25.9% to 27.8% of utilities report SAIDI more than twice the median of their same-size peers. Without major event days it is still 19.2% to 21.3%.
 - I find no consistent link between a county's social vulnerability and how long its outages last after comparable storms. The most vulnerable quartile's median is 0.95 times the least vulnerable one's (0.88 to 1.00) when size is customers out, and 1.06 times (0.95 to 1.12) when size is the share of customers out.
 - Two hours into an outage, a LightGBM forecast predicts how much longer it lasts and when 90% of the peak customers have power again. I scored it once on 2025, a year it never saw while I built it. Its p90 covered 92.0% of clean events for the remaining hours, and its biggest gains over a lookup table came for storm events and large outages. `docs/model_card_restoration.md` explains it and `docs/forecast_results.md` has every score.
-- The January 2025 Southern California outages show the limits of the data. EAGLE-I cannot tell a planned shutoff from storm damage, and its Los Angeles County peak of 1,717,886 is more than the two utilities there reported together.
+- The January 2025 Southern California outages show the limits of the data. EAGLE-I cannot tell a planned shutoff from storm damage, and its Los Angeles County peak of 739,727 is more than the two utilities there reported together.
 
 ![Outage hours per 1,000 customers in the fixed cohort](docs/images/cohort_hours_per_1000.png)
 
@@ -177,8 +177,9 @@ I answer six questions in `docs/findings.md`, with a table and a few insights ea
 - EAGLE-I has a row only when customers are out, so a missing reading can mean zero customers out or a collection gap. The cleaning rules in `docs/decisions.md` decide which one I assume.
 - Coverage changes from year to year, so I compare years only on the fixed cohort.
 - Some EAGLE-I readings exceed the county's customers. I keep the raw values, flag them and cap the per-1,000 measures at the county's customers.
+- A run of readings that several counties of one state share in exactly the same slots is a feed fault, and a cleaning rule skips it. The rule needs three counties, so a smaller or partial fault stays in the data.
 - An event's hours end when the county drops below its threshold, not when the last customer is back.
-- NOAA storm records explain 69.3%, 66.7%, 66.2% and 53.2% of customer-hours in 2022 to 2025. The rest has no record, sometimes because NOAA filed none and sometimes because the cause was not weather.
+- NOAA storm records explain 69.3%, 66.7%, 66.2% and 52.7% of customer-hours in 2022 to 2025. The rest has no record, sometimes because NOAA filed none and sometimes because the cause was not weather.
 - Puerto Rico reports by its six LUMA regions, not by municipio, so it counts in state totals but not in county ranks.
 - The restoration forecast is tested on one year and covers only events longer than two hours. Its coverage holds over all events but not inside every storm type. It is a portfolio model and must not be used to tell anyone when their power will return.
 - The social vulnerability results describe an association across counties. They do not show a cause, and a county average can hide neighborhoods that wait longer.

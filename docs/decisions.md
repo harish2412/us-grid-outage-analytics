@@ -310,11 +310,12 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
 ## D-031: Order of the cleaning rules
 
 - **What:** Silver applies the reading-level rules in this fixed order. Each step sees the result of the one before.
-  1. **Normalize.** Rename columns (D-018), pad FIPS (D-019), floor off-grid timestamps (D-020) and attach the denominator (D-021, D-022). Choosing the denominator needs one pass of steps 2 to 4 against the 2024 value first (the D-021 safeguard). Steps 2 to 5 then run against the final denominator.
+  1. **Normalize.** Rename columns (D-018), pad FIPS (D-019), floor off-grid timestamps (D-020) and attach the denominator (D-021, D-022). Choosing the denominator needs one pass of steps 2 to 4 against the 2024 value first (the D-021 safeguard). The later steps then run against the final denominator.
   2. **Dropouts** (D-026). Flag `is_dropout`.
   3. **Spikes** (D-027). Flag `is_spike`, looking only at readings not already flagged as dropouts.
   4. **Implausible readings** (D-028). Flag `is_implausible` for readings above 2x the denominator that are not already dropouts or spikes.
-  5. **Overcount flag and cap** (D-024). Flag `is_overcount` and use `LEAST(customers_out, denominator)` in metrics, for the remaining valid readings. So each reading carries at most one flag (D-035).
+  5. **Shared-slot plateaus** (D-148). Flag `is_plateau` for readings in a run that several counties of one state share, when they are not already dropouts, spikes or implausible.
+  6. **Overcount flag and cap** (D-024). Flag `is_overcount` and use `LEAST(customers_out, denominator)` in metrics, for the remaining valid readings. So each reading carries at most one flag (D-035).
 
   Gold then builds events from valid readings and applies the ranking floor (D-023) and territory rules (D-029). Under D-025, zeros end events, gaps up to 1 hour are bridged and nationwide gaps never split.
 - **Why:** The order changes results. Harris TX on 2024-07-09 flips 1,338,147 → 3,161 → 1,328,310 → 3,161. Dropout detection first removes the false lows. A spike rule run first would see 1,328,310 as a one-reading jump between two low values and delete the true reading. Implausible readings come after spikes so one-reading errors such as Cochise keep the more specific spike label, and capping comes last because a cap would hide a value that later rules need to see.
@@ -350,8 +351,8 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 
 ## D-035: Each reading gets at most one flag
 
-- **What:** The four flags are mutually exclusive. A dropout is never also checked as a spike, a spike is never also implausible, and `is_overcount` is set only for valid readings between 1x and 2x the denominator. A reading with no flag is valid.
-- **Why:** D-031 says each rule looks only at readings not flagged by an earlier rule. One flag per reading also lets gold use `NOT (is_dropout OR is_spike OR is_implausible)` as the single test for a valid reading, and the counts per flag add up without overlap.
+- **What:** The five flags are mutually exclusive. A dropout is never also checked as a spike, a spike is never also implausible, a plateau reading is none of those three (D-148), and `is_overcount` is set only for valid readings between 1x and 2x the denominator. A reading with no flag is valid.
+- **Why:** D-031 says each rule looks only at readings not flagged by an earlier rule. One flag per reading also lets gold use `NOT (is_dropout OR is_spike OR is_implausible OR is_plateau)` as the single test for a valid reading, and the counts per flag add up without overlap.
 - **Rows affected:** see D-024. 0 readings carry two flags.
 
 ## D-036: Bronze tables read with explicit all-text schemas
@@ -408,7 +409,7 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
 
 ## D-040: Event boundaries, with flagged readings skipped like feed gaps (**Decided**)
 
-- **What:** Events are built per county from qualifying readings (D-039). A reading is valid when it has no dropout, spike or implausible flag (D-035). Each qualifying reading is compared with the previous one in the same county with LAG. The counted gap between them is the collected slots in between minus the flagged readings in between. A new event starts when the counted gap is more than 4 slots or when a valid zero sits in between. A running SUM of those starts numbers the events. Valid readings below the threshold count like missing slots.
+- **What:** Events are built per county from qualifying readings (D-039). A reading is valid when it has no dropout, spike, implausible or plateau flag (D-035, D-148). Each qualifying reading is compared with the previous one in the same county with LAG. The counted gap between them is the collected slots in between minus the flagged readings in between. A new event starts when the counted gap is more than 4 slots or when a valid zero sits in between. A running SUM of those starts numbers the events. Valid readings below the threshold count like missing slots.
 - **Why:** This applies D-025 in SQL. Up to one hour of missing readings stays inside the event, an explicit zero ends it, and feed gaps never count because they have no `run_index` (D-038). A flagged reading is a bad reading, not a sign that the outage ended, so I skip it the same way as a feed gap. The other option was to skip only dropouts and count spikes and implausible readings as missing. At 0.25% the two options differ in 8 counties and give the same customer-hours. Skipping all flags gives 437,401 events, 11 with implausible readings inside. Skipping only dropouts gives 437,411 events, 3 with implausible readings inside. Austin County TX shows the difference in the May 2024 derecho. Skipping all flags keeps one 168-hour event, and the other option splits it into a 1-hour and a 33-hour event.
 - **Rows affected:** 156,469 / 151,148 / 157,879 events (465,496 in total). 47 / 759 / 253 events span a feed gap, 5,875 / 5,077 / 5,221 span a dropout and 2 / 1 / 8 contain implausible readings.
 
@@ -1835,14 +1836,15 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - Each pattern reports its events, counties, customer-hours and the median, 90th percentile and longest hours. Events with a possible frozen feed or empty slots count as suspect and stay out of the percentiles, as in D-125.
   - An OE-417 weather incident counts for a pattern when it names the same state and starts within one day of one of its events, the tolerance of D-075. For the Southern California counties it must also name the county in its area.
 - **Why the fires take every event:** NOAA files wildfires as records that span weeks, and D-069 leaves them out of matching. A planned shutoff is a utility's choice, not storm damage, and NOAA does not record it. So the pattern takes every event in the six counties and dates, and I compare it with OE-417 and the utilities' own reports instead.
-- **Los Angeles plateau:** On 2025-01-08 Los Angeles reads 1,713,949 to 1,717,886 customers out for seven readings in a row, from 21:00 to 22:30 UTC. The hour before reads 153,297 to 230,013 and the hour after 147,680 to 244,621. No cleaning rule catches it. The spike rule of D-027 looks at one or two readings, the dropout rule of D-026 looks for falls, and the readings stay under twice the county's customers. The seven readings add 3,002,053 customer-hours, 12.9% of the event's 23,252,040. PowerOutage.us showed a similar two-hour jump in Southern California at 13:45 PST. I keep the readings and footnote them. A rule for a high plateau would change silver, so I leave it as an open question.
-- **What the outside figures show:** At their reported peaks SCE had 413,639 customers out in its whole territory and LADWP 155,092. Together that is far below EAGLE-I's 1,717,886 for Los Angeles County alone. San Bernardino and Ventura read 163.7% and 158.8% of their customers at peak. So I report the EAGLE-I peaks for this event as unusable, and the event counts and hours only with that warning.
-- **Rows affected:** none.
+- **Los Angeles plateau:** On 2025-01-08 Los Angeles reads 1,713,949 to 1,717,886 customers out for seven readings in a row, from 21:00 to 22:30 UTC. The hour before reads 153,297 to 230,013 and the hour after 147,680 to 244,621. San Bernardino and Orange jump in exactly the same seven slots, and so does Ventura, where D-028 already drops them. PowerOutage.us showed a similar two-hour jump in Southern California at 13:45 PST. At first no cleaning rule caught it, so I kept the readings and footnoted them. The shared-slot plateau rule of D-148 now skips them like spikes. It also skips a second run on 2025-01-10 from 01:00 to 02:00 UTC in Los Angeles, San Bernardino and Tulare.
+- **The third jump:** On 2025-01-09 at 02:45 and 03:00 UTC, Los Angeles reads 739,000 and 739,727 between 229,095 and 130,013. Ventura, Kern, Orange and San Bernardino jump in the same two slots. The plateau rule misses it because only Ventura and Kern clear its factor of 3 (D-148). These two readings now set the Los Angeles peak, so that event stays flagged as unverified (D-141).
+- **What the outside figures show:** At their reported peaks SCE had 413,639 customers out in its whole territory and LADWP 155,092. EAGLE-I's Los Angeles peak of 739,727 is still above both together, and Ventura's 507,301 from the same jump is 158.8% of its customers. So I report the EAGLE-I peaks for this event as unusable, and the event counts and hours only with that warning.
+- **Rows affected:** none by this entry. D-148 lists what the plateau rule changed.
 
 ## D-125: Q4 restoration time for large outages
 
 - **What:** A large outage peaks at 10,000 or more customers out, the line the event threshold must always keep (D-039). Its restoration time is the event's `duration_hours`, from the first reading at or above the county threshold to the last. Q4 groups large outages by the storm type of `fct_event_storm` and reports events, median and 90th percentile hours and the median customer-hours per peak customer. Unmatched events keep their own row. Events with a possible frozen feed (D-044) or with empty slots (D-104) are counted but left out of the percentiles. Types with fewer than 10 usable events share one row, Other storm types, and a last row covers all large outages.
-- **Counts:** 6,668 large outages, 13 with a possible frozen feed, 68 with empty slots and 6,587 used. Other storm types holds 28 events.
+- **Counts:** 6,667 large outages, 13 with a possible frozen feed, 68 with empty slots and 6,586 used. Other storm types holds 28 events. Before D-148 there were 6,668 and 6,587. The plateau rule took Tulare's event of 2025-01-10 below 10,000.
 - **Why:** Duration to the threshold is the closest measure of restoration that county data gives. It ends when few customers are left, so it understates the wait for the last ones. A frozen feed can stretch an event by days, and empty slots add hours with no reading, so those durations cannot be trusted. A median of fewer than 10 events says little, so small types are pooled.
 - **Rows affected:** none.
 
@@ -1877,11 +1879,12 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Why:** The forecast runs from `tasks.py forecast` on the laptop like every other script, so its model packages sit with them. Only the ONNX export and its test need the ONNX packages, and nothing in the pipeline does. On Linux the full `xgboost` wheel pulls a GPU library of about 207 MB that I never use. `xgboost-cpu` has the same API and is 5.8 MB. No package that was already locked changed version. The normal quantiles for XGBoost AFT come from the standard library `statistics.NormalDist`, so scipy stays a dependency of scikit-learn only.
 - **Rows affected:** none.
 
-## D-130: Q1 shows Los Angeles with and without the seven readings
+## D-130: Q1 shows Los Angeles with and without the third jump
 
-- **What:** Q1 now returns two parts. `top` is the 20 largest events as before. `la` shows the Los Angeles event `06037-202501071930` twice, once as it is and once without the seven readings of 2025-01-08 from 21:00 to 22:30 UTC (D-124). Without them, its customer-hours lose those readings' capped values times a quarter hour, its peak is the highest of its other readings, and its rank counts against every other event.
-- **Result:** With the readings the event holds 23,252,040 customer-hours and ranks 13th. Without them it holds 20,249,987 and ranks 16th. Its peak falls from 1,717,886 to 1,454,429, still far above what SCE and LADWP reported together. Footnote `[^la]` in `docs/findings.md` says so. Its hours stay 432.00, since the readings sit inside the event.
-- **Why:** No cleaning rule catches the readings (D-124), and a plateau rule would change silver and gold for this one event. Showing both versions lets a reader judge the event without changing the data.
+- **What:** Q1 returns two parts. `top` is the 20 largest events as before. `la` shows the Los Angeles event `06037-202501071930` twice, once as it is and once without the two readings of 2025-01-09 at 02:45 and 03:00 UTC, the third jump that the plateau rule misses (D-124, D-148). Without them, its customer-hours lose those readings' capped values times a quarter hour, its peak is the highest of its other valid readings, and its rank counts against every other event.
+- **Result:** As it is, the event holds 18,436,154 customer-hours, peaks at 739,727 and ranks 17th. Without the two readings it holds 18,066,472 and still ranks 17th. Its peak falls to 398,901, below what SCE and LADWP reported together. Footnote `[^la]` in `docs/findings.md` says so. Its hours stay 432.00, since the readings sit inside the event.
+- **Before D-148:** This part first left out the seven readings of 2025-01-08 from 21:00 to 22:30 UTC. With them the event held 23,252,040 customer-hours and ranked 13th. Without them it held 20,249,987 and ranked 16th, and its peak of 1,454,429 came from the run of 2025-01-10 at 01:00 that the plateau rule now skips too.
+- **Why:** The rule removes the two runs that several counties share in full. The third jump is too weak for it in most counties, and a hand edit to silver would break the rebuild. Showing both versions lets a reader judge the event without changing the data.
 - **Rows affected:** none.
 
 ## D-131: T90, the time to bring back 90% of the peak
@@ -1889,7 +1892,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What:** `gold_event_restoration` in `03_gold_events.sql` holds one row per event. T90 runs from the event's peak to the first slot where 90% of the peak customers have power again (`eaglei.events.t90_restored_share`).
   - The peak is the first valid reading inside the event at the event's peak value.
   - A slot counts as restored when a valid reading is at or under 10% of the peak. Once the event has ended, a collected slot with no row counts too, because no row then means nobody is out.
-  - Dropout, spike and implausible readings (D-026 to D-028), empty slots (D-103) and feed gaps never count.
+  - Dropout, spike, implausible and plateau readings (D-026 to D-028, D-148), empty slots (D-103) and feed gaps never count.
   - The search runs past the event end up to the county's next event start, or the end of the data. An event that finds no restored slot by then has `t90_reached` false and no T90.
   - Each county reading belongs to the latest event that started in its county by then, so the search never crosses into the next event.
 - **Why:** Event hours (D-041) run until fewer customers are out than the county threshold. That includes the long tail, the slow last hours while crews reach the final customers. T90 measures the bulk of the restoration, the part most customers live through. The search has to go past the event end, because in most events 10% of the peak is below the county threshold.
@@ -1908,7 +1911,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 ## D-132: Q4 says what duration includes and adds T90
 
 - **What:** The Q4 text now says plainly that hours run until fewer customers are out than the county threshold, so they include the long tail. Q4 adds the usable events that reach T90 and their median and 90th percentile T90 (D-131). `fct_outage_events` carries `peak_at`, `restored_at`, `t90_hours`, `t90_reached` and `t90_search_end`, with two new dbt tests.
-- **Result:** 6,517 of the 6,587 usable large outages reach T90. Their median T90 is 4.50 hours against a median duration of 11.50.
+- **Result:** 6,516 of the 6,586 usable large outages reach T90, after D-148. Their median T90 is 4.50 hours against a median duration of 11.50.
 - **Why:** Duration alone made slow storms look slower than the work most customers wait for. The two measures side by side show how much of each event is tail.
 - **Rows affected:** none.
 
@@ -2004,9 +2007,10 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 ## D-141: Unverified events in the marts
 
 - **What:** A dbt seed, `dbt/seeds/unverified_events.csv`, lists events whose numbers I keep but do not trust, with the reason and the decisions behind it. `fct_outage_events` joins it and gains `is_unverified` and `unverified_reason`. A test checks that every unverified event has a reason and no other event has one.
-- **Why:** D-124 and D-130 keep the Los Angeles event of January 2025 in the data with its seven readings of about 1.71 million, because no rule catches a plateau and a hand edit to silver would break the rebuild. A flag in the mart lets every page and query mark the event without changing any total. A seed keeps the list in git and reviewable, and a new entry needs no SQL change.
-- **Rows affected:** 1 of 635,418 events is flagged, 06037-202501071930. `tasks.py dbt-build` passed all 149 models, seeds and tests, and every reconcile line still matches gold.
-- **San Bernardino and Ventura:** I tested their largest January 2025 events with the two tests that flagged Los Angeles. The first asks whether the event holds a run of readings far above the hour before and after that no cleaning rule catches. The second asks whether, without that run, the peak still exceeds what the utilities reported. The peak without the run is the highest of the other readings, as in D-130, which gives 1,454,429 for Los Angeles again.
+- **Why:** A flag in the mart lets every page and query mark an event without changing any total. A hand edit to silver would break the rebuild. A seed keeps the list in git and reviewable, and a new entry needs no SQL change.
+- **Rows affected:** 1 of 635,418 events is flagged, the Los Angeles event 06037-202501071930. `tasks.py dbt-build` passed all 149 models, seeds and tests, and every reconcile line still matches gold.
+- **The two tests:** The first asks whether the event holds a run of readings far above the hour before and after that no cleaning rule catches. The second asks whether, without that run, the peak still exceeds what the utilities reported. The peak without the run is the highest of the other valid readings, as in D-130. SCE reported 413,639 customers out across its whole territory and LADWP 155,092, so Los Angeles is held against both together and the other counties against SCE alone. I flag an event only when it fails both.
+- **The run of 2025-01-08:** Before the plateau rule existed, the tests on this run flagged Los Angeles and San Bernardino.
 
 | event | run on 2025-01-08 21:00 to 22:30 UTC | hour before and after, highest | flagged by a rule | peak without the run | result |
 |---|---|---|---|---|---|
@@ -2014,10 +2018,21 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 | 06071-202501072330 San Bernardino | 336,024 to 336,062 | 46,930 and 43,619 | none of 7 | 1,383,556 | fails both, flagged |
 | 06111-202501072000 Ventura | 1,077,426 to 1,077,693 | 58,579 and 127,930 | all 7, implausible | 507,301 | passes the first, not flagged |
 
-- **San Bernardino:** The seven readings add 588,089.5 customer-hours, 8.6% of the event's 6,803,984. Its peak without them is 1,383,556, above its 845,358 customers and above the 413,639 SCE had out across its whole territory. Its highest reading that no rule flags, leaving out the run, is 251,913.
-- **Ventura:** The rule for readings above twice the customers (D-028) already drops its seven readings from the peak and the customer-hours. Its peak of 507,301 is an overcount reading that is capped in the customer-hours like every other overcount (D-024). The second test only asks what is left once the uncaught run is gone, so Ventura has nothing for it to test. Flagging it on its peak alone would mean flagging all 295 events whose peak exceeds their county's customers.
-- **Orange:** The same seven slots read 252,963 to 253,449 in Orange County against 13,432 and 7,787 around them. I did not test it here. It is a candidate for the same flag or for a plateau rule.
-- **Rows affected after the test:** 2 of 635,418 events are flagged.
+- **After D-148:** The plateau rule now skips this run in Los Angeles, San Bernardino and Orange, and the run of 2025-01-10 from 01:00 to 02:00 UTC in Los Angeles, San Bernardino and Tulare. The two peaks without the run, 1,454,429 and 1,383,556, both came from that second run. San Bernardino's event now holds 5,159,197 customer-hours and peaks at 251,913 on 2025-01-10 at 02:30, below SCE's figure. It passes the second test, so I removed it from the seed.
+- **The third jump of 2025-01-09:** Five counties jump in the same two slots, 02:45 and 03:00 UTC, and the plateau rule catches none of them (D-148). I ran both tests on each county's event that holds the jump.
+
+| event | readings at 02:45 and 03:00 | hour before and after, highest | flagged by a rule | their customer-hours | peak without them | result |
+|---|---|---|---|---|---|---|
+| 06037-202501071930 Los Angeles | 739,000 and 739,727 | 233,932 and 398,901 | none | 369,681.75 | 398,901 | fails the first, passes the second, kept flagged |
+| 06111-202501072000 Ventura | 507,301 and 504,391 | 127,929 and 93,283 | none, both overcount | 159,753 | 127,930 | fails the first, passes the second, not flagged |
+| 06029-202501082315 Kern | 79,327 and 79,326 | 22,160 and 20,062 | none | 39,663.25 | 22,162 | fails the first, passes the second, not flagged |
+| 06059-202501080715 Orange | 53,326 and 53,313 | 7,358 and 25,677 | none | 26,659.75 | 28,331 | fails the first, passes the second, not flagged |
+| 06071-202501072330 San Bernardino | 133,462 and 133,462 | 43,615 and 70,810 | none | 66,731 | 251,913 | fails the first, passes the second, not flagged |
+
+- **Los Angeles:** By the two tests alone it would no longer be flagged, since its peak without the jump is 398,901. I keep the flag by choice. The jump sets its peak of 739,727, which is above what SCE and LADWP reported together, so the peak the marts show is one an outside figure contradicts. The reason in the seed names the jump. Q1 shows the event with and without the two readings (D-130).
+- **Ventura:** Its peak of 507,301 comes from the third jump. It is an overcount reading, capped at its 319,506 customers in the customer-hours like every other overcount (D-024). Without the jump its peak is 127,930. Its seven readings of 2025-01-08 stay implausible under D-028 and count toward the plateau rule's three counties without taking its flag.
+- **Kern and Orange:** Their peaks of 79,327 and 53,326 also come from the jump. Both are well under their customers and under SCE's figure, so nothing outside contradicts them. The jump is 26.0% of Kern's 152,356.25 customer-hours and 13.6% of Orange's 195,979.5.
+- **Rows affected after the tests:** 1 of 635,418 events is flagged. No event of the third jump fails both tests.
 
 ## D-142: Exports for Power BI
 
@@ -2078,3 +2093,88 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What:** `forecast_metrics.sql` gives each storm type's p90 coverage a 95% Wilson score interval, shown as two columns in the storm table of `docs/forecast_results.md`. Heavy Snow covers 89.3% of 272 test events for remaining hours, with an interval of 85.1% to 92.5%. For hours to T90 it covers 86.9% of 251 events, with an interval of 82.1% to 90.5%.
 - **Why:** A type a little under 90% on a few hundred events may just be noise. Both Heavy Snow intervals include 90%, so neither shortfall is a clear miss. The T90 one only just includes it. I chose Wilson because it stays inside 0 to 100% and behaves well for shares near 1. The exact Clopper-Pearson interval for the remaining-hours case is 85.0% to 92.7%, so the choice changes nothing here.
 - **Rows affected:** none. The forecasts and shifts are unchanged.
+
+---
+
+## Shared-slot plateaus (Phase 16a)
+
+Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver test database kept by `test_silver_duckdb.py --all-years` and prints every table in D-148 in about two minutes. Times are UTC.
+
+## D-148: Runs that several counties share in the same slots are skipped like spikes (**Decided**)
+
+- **What:** A county run is 2 to 12 readings in a row, each at least 5,000. Its lowest reading must be within 2% of its highest. Its lowest reading must also be at least 3 times the baseline and at least 5,000 above it. The baseline is the highest reading in the hour before or the hour after, and each of those hours must hold a reading. Dropout readings count in neither the run nor the baseline. A run is a plateau when at least 3 counties of one state have a run in exactly the same slots. Puerto Rico is left out. Each reading of a plateau gets `is_plateau` unless an earlier rule already flagged it, so spike and implausible readings count toward the 3 counties but keep their own flag. Gold skips plateau readings like spikes (D-040), and the overcount flag of D-024 leaves them alone. The values sit in `eaglei.cleaning.plateau` in config.
+- **Why:** On 2025-01-08 from 21:00 to 22:30, Los Angeles, San Bernardino, Orange and Ventura all jump to many times the hour before and after in exactly the same seven slots. They stay flat and fall back together. On 2025-01-10 from 01:00 to 02:00, Los Angeles, San Bernardino and Tulare do the same for five slots. Real outages in neighboring counties do not start and end in the same quarter hour and stay flat in between, so the shared timing points to a fault in the feed. No earlier rule caught either run (D-124). Only Ventura's readings of January 8 were already flagged, as implausible.
+- **Tulare:** January 10 needs Tulare as its third county, so I checked it first. OE-417 has no California incident after 2025-01-08 07:00. Tulare's jump of 7,730 is far below the 50,000-customer line that makes an outage reportable. NOAA has only a Frost/Freeze record for the county those days. I found no sign of a real outage.
+- **Sensitivity:** Each row moves one setting away from config and keeps the rest. A county run is one county's run that passes every limit. Readings are those inside caught runs. Customer-hours are what those readings carried before the rule, counting only otherwise valid readings at or above the county threshold. A storm onset is the first 6 hours of a storm-matched event, 51,266 in all. Onsets hit counts onsets that hold a caught run. Shape only counts onsets that hold a run passing every limit before the shared-slot test.
+
+| varied | value | clusters | county runs | readings | customer-hours | onsets hit | onsets, shape only | 2025-01-08 counties | 2025-01-10 counties |
+|---|---|---|---|---|---|---|---|---|---|
+| min_counties | 2 | 8 | 19 | 85 | 7,253,716.0 | 0 | 46 | 4 | 3 |
+| min_counties | 3 (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| min_counties | 4 | 1 | 4 | 28 | 4,033,356.5 | 0 | 46 | 4 | 0 |
+| min_jump_factor | 2 | 3 | 11 | 54 | 7,282,650.25 | 0 | 64 | 4 | 4 |
+| min_jump_factor | 3 (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| min_jump_factor | 4 | 1 | 4 | 28 | 4,033,356.5 | 0 | 39 | 4 | 0 |
+| min_jump_factor | 5 | 1 | 4 | 28 | 4,033,356.5 | 0 | 36 | 4 | 0 |
+| max_flat_share | 0.005 | 2 | 7 | 43 | 6,916,972.0 | 0 | 34 | 4 | 3 |
+| max_flat_share | 0.01 | 2 | 7 | 43 | 6,916,972.0 | 0 | 40 | 4 | 3 |
+| max_flat_share | 0.02 (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| max_flat_share | 0.05 | 2 | 7 | 43 | 6,916,972.0 | 0 | 59 | 4 | 3 |
+| min_slots | 1 | 12 | 47 | 83 | 7,377,845.75 | 5 | 126 | 4 | 3 |
+| min_slots | 2 (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| min_slots | 3 | 2 | 7 | 43 | 6,916,972.0 | 0 | 29 | 4 | 3 |
+| max_slots | 4 | 0 | 0 | 0 | 0.0 | 0 | 32 | 0 | 0 |
+| max_slots | 8 | 2 | 7 | 43 | 6,916,972.0 | 0 | 45 | 4 | 3 |
+| max_slots | 12 (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| max_slots | 16 | 2 | 7 | 43 | 6,916,972.0 | 0 | 49 | 4 | 3 |
+| min_jump_customers | 500 | 27 | 94 | 345 | 7,116,220.0 | 1 | 1,941 | 4 | 4 |
+| min_jump_customers | 1000 | 10 | 36 | 140 | 7,050,474.25 | 0 | 1,145 | 4 | 3 |
+| min_jump_customers | 2500 | 3 | 10 | 49 | 6,925,550.75 | 0 | 282 | 4 | 3 |
+| min_jump_customers | 5000 (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| min_jump_customers | 7500 | 2 | 7 | 43 | 6,916,972.0 | 0 | 14 | 4 | 3 |
+| min_jump_customers | 10000 | 1 | 4 | 28 | 4,033,356.5 | 0 | 6 | 4 | 0 |
+| both_sides | True (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| both_sides | False | 7 | 27 | 137 | 7,325,698.25 | 3 | 67 | 4 | 3 |
+| exclude_pr | True (config) | 2 | 7 | 43 | 6,916,972.0 | 0 | 46 | 4 | 3 |
+| exclude_pr | False | 4 | 13 | 55 | 6,962,945.0 | 0 | 51 | 4 | 3 |
+
+- **Placebo:** At config the rule catches no storm onset, 0 of 51,266. Up to 46 onsets hold a run of the right shape in one county, so the shared-slot test is what keeps real storms out. One slot instead of two hits 5 onsets, dropping the both-sides test hits 3, and a jump of 500 hits 1.
+- **Margins:** For each caught cluster, the value of each limit at which it loses the county it needs.
+
+| start | slots | counties | factor drops it above | flat share it needs | jump drops it above |
+|---|---|---|---|---|---|
+| 2025-01-08 21:00 | 7 | 4 | 7.16 | 0.192% | 289,094 |
+| 2025-01-10 01:00 | 5 | 3 | 3.82 | 0.315% | 7,730 |
+
+  - January 8 has a county to spare, so it stays caught when 4 counties are required, and only a factor above 7.16 drops it.
+  - January 10 has no spare county. It needs Los Angeles, San Bernardino and Tulare all three. Requiring 4 counties, a factor above 3.82 or a jump above 7,730 drops it. The config values of 3 and 5,000 sit inside that margin, but not by much.
+  - Both clusters are flat far inside 2%, so the flat limit decides nothing between 0.5% and 5%.
+- **Why these values:**
+  - 3 counties, not 2. At 2 the rule adds six two-county clusters, five of them with fewer than 70,000 customer-hours and no OE-417 incident in their counties.
+  - A jump of 5,000, not 1,000. At 1,000 it catches 10 clusters. The eight small ones have no outside evidence, and removing whole events on shape alone is worse than keeping them.
+  - A factor of 3. At 2 it also catches the third jump below in three counties, but the shape-only onsets rise from 46 to 64, so more real storm rises would rest on the shared-slot test alone.
+  - Both sides required. Without it the rule catches 7 clusters and hits 3 onsets, among them Massachusetts on 2025-07-04, when OE-417 has two weather incidents for the state.
+  - Puerto Rico left out. With it the rule adds clusters on 2022-04-14 and 2024-08-01. OE-417 has a Puerto Rico generator loss at 08:06 on 2024-08-01, and load shedding after a generator trip has the same shape and is real.
+  - 2 to 12 slots. One slot would turn the rule into a shared spike rule that hits real onsets. The caught clusters do not change between 8 and 16 slots, and 12 leaves room for runs up to three hours.
+- **Known misses:** `sensitivity_plateau.py` lists every cluster that one looser setting would catch, so a later change can be checked against them.
+  - The third jump in Southern California, 2025-01-09 at 02:45 and 03:00. Los Angeles, Ventura, Kern, Orange and San Bernardino jump in the same two slots and fall back. Only Ventura, at 3.94 times its baseline, and Kern, at 3.58, clear the factor of 3. Orange reaches 2.08, San Bernardino 1.88 and Los Angeles 1.85, because each has a high reading in the hour after, 25,677, 70,810 and 398,901. A factor of 2 would catch Kern, Orange and Ventura with 226,076.0 customer-hours, and still not Los Angeles. The jump sets the Los Angeles peak of 739,727, so that event stays flagged (D-141).
+  - Two clusters in northern Indiana. On 2024-09-08 from 04:30, Lake, LaPorte, Marshall and Porter jump for 4 slots, with 69,215.0 customer-hours. On 2024-09-22 from 05:00, the same four with Elkhart and Steuben jump for 3 slots, with 101,260.5. Too few of their counties have a reading on both sides, so both fail the both-sides test. OE-417 has no Indiana incident within a day of either. They look like the same kind of fault, but without a reading on each side the rule cannot tell a fault from an outage that began or ended in a gap.
+  - The others one step away are a Minnesota cluster on 2024-01-23, a Maryland one on 2025-01-29 that lasts 12 slots, Massachusetts on 2025-07-04 and five more two-county clusters.
+- **The stage:** My first version found the baselines with RANGE windows over every reading, about 108 million rows, and took 176 seconds on DuckDB. Now the stage keeps only readings of 5,000 or more and joins each to the readings at exact offsets of one to four slots, with SEQUENCE and EXPLODE as in D-079. It takes 15 seconds on DuckDB and 9.4 seconds on Databricks, and both versions give the same 43 rows, the 36 plateau readings and Ventura's 7 implausible ones.
+- **Incremental loads:** A plateau flag can depend on readings up to 225 minutes after it, a whole run and the hour after. The 510 minutes of context that D-107 already keeps cover that. `load_params` now checks both reaches.
+- **Denominators:** unchanged. They are locked to 2022 to 2024 (D-106), and both runs fall in 2025.
+- **Rows affected:** 36 readings in 2025 get `is_plateau`, 12 in Los Angeles, 12 in San Bernardino, 7 in Orange and 5 in Tulare. Overcount readings in 2025 fall from 3,446 to 3,441, since San Bernardino's five readings of 1,383,556 are now plateau readings, and overcount counties fall from 73 to 72. No reading carries two flags. Four events change, and 2025 keeps 163,796 events.
+
+| event before | event after | hours | customer-hours before | customer-hours after | peak before | peak after |
+|---|---|---|---|---|---|---|
+| 06037-202501071930 Los Angeles | same | 432.00 | 23,252,039.75 | 18,436,154 | 1,717,886 | 739,727 |
+| 06071-202501072330 San Bernardino | same | 220.50 | 6,803,984 | 5,159,197 | 1,383,556 | 251,913 |
+| 06059-202501080715 Orange | same | 29.00 | 639,193.75 | 195,979.5 | 253,449 | 53,326 |
+| 06107-202501100100 Tulare | 06107-202501100215 | 5.75 to 4.50 | 16,284.25 | 3,199.25 | 10,468 | 2,738 |
+
+  - 2025 loses 6,916,972 customer-hours, from 710,054,827 to 703,137,855. Los Angeles moves from 13th to 17th in Q1, and California from 16th to 18th among states in 2025.
+  - T90 grows from 1.75 to 26.5 hours in Los Angeles and from 1.75 to 20.75 hours in San Bernardino. Orange's falls from 1.25 to 0.5 hours, since its peak now comes from the third jump, which falls back at once. Tulare's new event has a T90 of 4.5 hours and leaves the large outages of Q4, which now hold 6,667.
+  - The NOAA matched share of 2025 customer-hours falls from 53.2% to 52.7%. The OE-417 check keeps every label, and its California sums for 2025-01-07, 01-08 and 01-10 fall.
+  - In the forecast, the Los Angeles and San Bernardino targets for hours to T90 grew, from 25.25 to 56.0 and from 49.25 to 69.5 hours. Their LightGBM p90 of 32.30 and 65.35 stayed, so both flipped from covered to missed. 219 later 2025 events in scope got new predictions, every one in the four counties after the changed event (20 in Los Angeles, 26 in Orange, 100 in San Bernardino and 73 in Tulare), through the county's past T90 hours. Tulare's new event enters the T90 scope, so the T90 tables hold 59,119 events, one more. The models and shifts did not change, and a second scoring matched the first.
+- **Runs:** The DuckDB full and incremental rebuilds give the same hash for 2024 and 2025 (D-107). The quality gates pass 42 bronze, 34 silver and 118 gold checks. On Databricks the SQL run took 374 seconds and matched DuckDB on every compare check. `tasks.py job-deploy` redeployed both jobs, and incremental job run 445704196779716 succeeded in 250 seconds with all 27 proof rows yes. `tasks.py dbt-build` passed all 149, every reconcile line matches, and `tasks.py check-findings` passes.
+
