@@ -2006,6 +2006,18 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What:** A dbt seed, `dbt/seeds/unverified_events.csv`, lists events whose numbers I keep but do not trust, with the reason and the decisions behind it. `fct_outage_events` joins it and gains `is_unverified` and `unverified_reason`. A test checks that every unverified event has a reason and no other event has one.
 - **Why:** D-124 and D-130 keep the Los Angeles event of January 2025 in the data with its seven readings of about 1.71 million, because no rule catches a plateau and a hand edit to silver would break the rebuild. A flag in the mart lets every page and query mark the event without changing any total. A seed keeps the list in git and reviewable, and a new entry needs no SQL change.
 - **Rows affected:** 1 of 635,418 events is flagged, 06037-202501071930. `tasks.py dbt-build` passed all 149 models, seeds and tests, and every reconcile line still matches gold.
+- **San Bernardino and Ventura:** I tested their largest January 2025 events with the two tests that flagged Los Angeles. The first asks whether the event holds a run of readings far above the hour before and after that no cleaning rule catches. The second asks whether, without that run, the peak still exceeds what the utilities reported. The peak without the run is the highest of the other readings, as in D-130, which gives 1,454,429 for Los Angeles again.
+
+| event | run on 2025-01-08 21:00 to 22:30 UTC | hour before and after, highest | flagged by a rule | peak without the run | result |
+|---|---|---|---|---|---|
+| 06037-202501071930 Los Angeles | 1,713,949 to 1,717,886 | 230,013 and 244,621 | none of 7 | 1,454,429 | fails both, flagged |
+| 06071-202501072330 San Bernardino | 336,024 to 336,062 | 46,930 and 43,619 | none of 7 | 1,383,556 | fails both, flagged |
+| 06111-202501072000 Ventura | 1,077,426 to 1,077,693 | 58,579 and 127,930 | all 7, implausible | 507,301 | passes the first, not flagged |
+
+- **San Bernardino:** The seven readings add 588,089.5 customer-hours, 8.6% of the event's 6,803,984. Its peak without them is 1,383,556, above its 845,358 customers and above the 413,639 SCE had out across its whole territory. Its highest reading that no rule flags, leaving out the run, is 251,913.
+- **Ventura:** The rule for readings above twice the customers (D-028) already drops its seven readings from the peak and the customer-hours. Its peak of 507,301 is an overcount reading that is capped in the customer-hours like every other overcount (D-024). The second test only asks what is left once the uncaught run is gone, so Ventura has nothing for it to test. Flagging it on its peak alone would mean flagging all 295 events whose peak exceeds their county's customers.
+- **Orange:** The same seven slots read 252,963 to 253,449 in Orange County against 13,432 and 7,787 around them. I did not test it here. It is a candidate for the same flag or for a plateau rule.
+- **Rows affected after the test:** 2 of 635,418 events are flagged.
 
 ## D-142: Exports for Power BI
 

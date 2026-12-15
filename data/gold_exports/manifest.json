@@ -54,8 +54,8 @@
     },
     "fct_outage_events.parquet": {
       "rows": 635418,
-      "bytes": 25353424,
-      "sha256": "f884c26ebb2a019499a62c88b822af2c47228a3ff00da1ff2d37951466c635fb",
+      "bytes": 25352203,
+      "sha256": "a76d4aa8c3f26370442341f1c8f0cb12c87498a9e5f7b5b3ad54abbe8d4e96ba",
       "columns": [
         [
           "event_id",

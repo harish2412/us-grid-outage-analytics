@@ -1,2 +1,3 @@
 event_id,unverified_reason,decision
 06037-202501071930,"Seven readings of about 1.71 million on 2025-01-08 from 21:00 to 22:30 UTC have no utility figure behind them. Without them the peak still exceeds what SCE and LADWP reported together.",D-124 D-130 D-141
+06071-202501072330,"Seven readings of about 336,000 on 2025-01-08 from 21:00 to 22:30 UTC, the same slots as the Los Angeles plateau, have no utility figure behind them. Without them the peak still exceeds the county's customers and what SCE reported for its whole territory.",D-124 D-130 D-141
