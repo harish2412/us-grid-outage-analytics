@@ -1,9 +1,10 @@
-"""Render the SQL of the Databricks job in databricks.yml from config/pipeline.yml (D-097).
+"""Render the SQL of the Databricks jobs in databricks.yml from config/pipeline.yml (D-097).
 
-The job runs SQL files from the workspace, so they must hold real values, not ${name}
+The jobs run SQL files from the workspace, so they must hold real values, not ${name}
 placeholders. This script writes one file per job task into databricks.job.build_dir, which git
 ignores, and refuses any statement on an object outside the project schema. It also writes the
 job settings from config into the bundle's variable overrides, which the CLI reads on deploy.
+The incremental job has its own bronze and silver files with the incremental sections (D-107).
 
 Usage:
     uv run python scripts/build_job_sql.py
@@ -17,26 +18,25 @@ import sys
 
 import quality
 from run_databricks import SQL_DIR, outside_schema
-from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
+from sql_params import PROJECT_ROOT, file_statements, load_config, render_sql, split_sections
 
 # Gate tasks get the job's start time as the named parameter run_started_at.
 JOB_RUN_STARTED_AT = "CAST(:run_started_at AS TIMESTAMP)"
 GATE_SQL = SQL_DIR / "91_job_gate.sql"
+# Each task file: the load it renders and the source files it joins.
 BUILD_FILES = {
-    "01_bronze.sql": ["01_bronze.sql"],
-    "02_silver.sql": ["02_silver.sql", "04_silver_sources.sql"],
-    "03_gold_events.sql": ["03_gold_events.sql"],
-    "05_gold_storms_reliability.sql": ["05_gold_storms_reliability.sql"],
+    "01_bronze.sql": ("full", ["01_bronze.sql"]),
+    "01_bronze_incremental.sql": ("incremental", ["01_bronze.sql"]),
+    "02_silver.sql": ("full", ["02_silver.sql", "04_silver_sources.sql"]),
+    "02_silver_incremental.sql": ("incremental", ["02_silver.sql", "04_silver_sources.sql"]),
+    "03_gold_events.sql": ("full", ["03_gold_events.sql"]),
+    "05_gold_storms_reliability.sql": ("full", ["05_gold_storms_reliability.sql"]),
 }
 
 
 def gate_statements(cfg: dict, layer: str) -> list[str]:
-    checks = quality.split_sections(
-        render_sql(quality.QUALITY_SQL, cfg, run_started_at=JOB_RUN_STARTED_AT)
-    )
-    gate = quality.split_sections(
-        render_sql(GATE_SQL, cfg, run_started_at=JOB_RUN_STARTED_AT, layer=layer)
-    )
+    checks = split_sections(render_sql(quality.QUALITY_SQL, cfg, run_started_at=JOB_RUN_STARTED_AT))
+    gate = split_sections(render_sql(GATE_SQL, cfg, run_started_at=JOB_RUN_STARTED_AT, layer=layer))
     setup = checks["setup"] if layer == "bronze" else []
     layer_checks = [stmt for name in quality.LAYER_SECTIONS[layer] for stmt in checks[name]]
     return setup + gate["reset"] + layer_checks + gate["check"]
@@ -44,12 +44,8 @@ def gate_statements(cfg: dict, layer: str) -> list[str]:
 
 def job_files(cfg: dict) -> dict[str, list[str]]:
     files = {
-        name: [
-            stmt
-            for source in sources
-            for stmt in split_statements(render_sql(SQL_DIR / source, cfg))
-        ]
-        for name, sources in BUILD_FILES.items()
+        name: [stmt for source in sources for stmt in file_statements(SQL_DIR / source, cfg, load)]
+        for name, (load, sources) in BUILD_FILES.items()
     }
     for layer in quality.LAYER_SECTIONS:
         files[f"gate_{layer}.sql"] = gate_statements(cfg, layer)

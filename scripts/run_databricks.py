@@ -10,6 +10,10 @@ Steps run in this order.
   compare  row counts against config quality.expected_rows and key numbers against the DuckDB
            results in docs/decisions.md
 
+--load incremental loads only the newest configured year into bronze and silver and rebuilds
+gold (D-107). It then proves the earlier years kept their rows. Every part of them is counted
+and summed by a hash before the run and again at the end.
+
 Every step is logged to logs/run_databricks_<UTC start time>.log with a summary at the end (D-086).
 
 Connection values come from .env (DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HTTP_PATH and
@@ -18,6 +22,7 @@ DATABRICKS_TOKEN). The token goes to the clients only and is never printed.
 Usage:
     uv run python scripts/run_databricks.py
     uv run python scripts/run_databricks.py --steps sql compare
+    uv run python scripts/run_databricks.py --steps upload sql compare --load incremental
 """
 
 from __future__ import annotations
@@ -37,7 +42,7 @@ from databricks.sdk import WorkspaceClient
 from databricks.sdk.errors import NotFound
 from dotenv import load_dotenv
 from run_log import RunLog, format_table
-from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
+from sql_params import LOADS, PROJECT_ROOT, file_statements, load_config, sql_params
 from test_silver_duckdb import connect, sql_path
 
 SQL_DIR = PROJECT_ROOT / "sql" / "databricks"
@@ -55,6 +60,7 @@ REFERENCE_FILES = [
         "pr_municipio_regions.csv",
         "oe417_event_types.csv",
         "oe417_utility_states.csv",
+        "ct_planning_regions.csv",
     ]
 ]
 ENV_NAMES = ["DATABRICKS_SERVER_HOSTNAME", "DATABRICKS_HTTP_PATH", "DATABRICKS_TOKEN"]
@@ -64,9 +70,13 @@ MB = 1_000_000
 # Names after these keywords must sit inside the project schema. SQL keywords are uppercase in
 # this project, so lowercase words inside comment strings are never matched.
 OBJECT_NAME = re.compile(
-    r"\b(?:TABLE|VOLUME|SCHEMA|COLUMN|OPTIMIZE|INTO)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([\w.]+)"
+    r"\b(?:TABLE|VIEW|VOLUME|SCHEMA|COLUMN|OPTIMIZE|INTO)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?([\w.]+)"
 )
-CREATED_TABLE = re.compile(r"\s*CREATE OR REPLACE TABLE ([\w.]+)")
+# Statements that write a table get a log step with the table's rows. Plain INSERT INTO is left
+# out, because the quality checks append one row at a time.
+WRITTEN_TABLE = re.compile(
+    r"\s*(?:CREATE OR REPLACE TABLE|MERGE INTO) ([\w.]+)|\s*INSERT INTO ([\w.]+)\s+REPLACE WHERE"
+)
 
 TOP_EVENTS = [
     ("48201-202407081415", "Harris", "TX", 255.25, 1_660_703, 137_447_054),
@@ -83,37 +93,40 @@ TOP_EVENTS = [
 
 # DuckDB results from scripts/test_sources_duckdb.py --real (D-066).
 STORM_YEARS = [
-    (2022, 76_142, 66_799, 32_873, 43_256, 13, 2_163, 131),
-    (2023, 80_532, 72_581, 42_514, 38_001, 17, 2_169, 0),
-    (2024, 75_737, 67_143, 39_691, 35_964, 82, 1_788, 0),
-    (2025, 4, 4, 2, 2, 0, 0, 0),
+    (2022, 76_142, 66_799, 32_873, 43_256, 13, 2_031, 131),
+    (2023, 80_532, 72_581, 42_514, 38_001, 17, 2_029, 0),
+    (2024, 75_737, 67_143, 39_691, 35_964, 82, 1_648, 0),
+    (2025, 78_112, 70_946, 42_367, 35_628, 117, 1_473, 0),
+    (2026, 4, 4, 0, 4, 0, 0, 0),
 ]
-STORM_TOTALS = [(49_054_157_920, 4_465_783_680, 2_657, 5_982)]
+STORM_TOTALS = [(53_679_572_030, 4_737_895_580, 3_294, 7_001)]
 RELIABILITY_YEARS = [
     (2022, 961, 717, 244, 136, 630, 154, 41, 153_094_138),
     (2023, 968, 735, 233, 139, 630, 156, 41, 154_766_525),
     (2024, 972, 748, 224, 138, 640, 152, 42, 157_053_752),
+    (2025, 977, 758, 216, 141, 637, 154, 42, 158_130_762),
 ]
 OE417_YEARS = [
     (2022, 390, 520, 0, 390, 335, 139, 13_178_009),
     (2023, 348, 457, 13, 303, 297, 157, 9_761_854),
     (2024, 622, 766, 0, 622, 425, 242, 63_166_129),
+    (2025, 426, 464, 0, 426, 259, 140, 6_152_587),
 ]
 OE417_CAUSES = [
-    ("Cyber event", 47),
-    ("Failure at high voltage substation or switchyard", 10),
-    ("Fuel supply emergency", 20),
-    ("Generator loss or failure", 91),
-    ("Operator action", 113),
-    ("Other", 101),
-    ("Physical attack", 132),
-    ("Suspicious activity", 162),
-    ("Theft", 18),
-    ("Threat of physical attack", 14),
-    ("Transmission equipment failure", 52),
-    ("Unknown", 71),
-    ("Vandalism", 220),
-    ("Weather or natural disaster", 309),
+    ("Cyber event", 86),
+    ("Failure at high voltage substation or switchyard", 16),
+    ("Fuel supply emergency", 24),
+    ("Generator loss or failure", 148),
+    ("Operator action", 114),
+    ("Other", 153),
+    ("Physical attack", 190),
+    ("Suspicious activity", 199),
+    ("Theft", 25),
+    ("Threat of physical attack", 33),
+    ("Transmission equipment failure", 57),
+    ("Unknown", 127),
+    ("Vandalism", 233),
+    ("Weather or natural disaster", 381),
 ]
 NY, CHI, DEN, PHX, LA = (
     "America/New_York",
@@ -140,43 +153,50 @@ OE417_TIMES = [
     ("2024-0018", "GA", NY, "2024-01-08 14:00:00", "2024-01-08 14:01:00"),
     ("2024-0065", "NM", DEN, "2024-01-24 08:22:00", "2024-01-24 08:23:00"),
     ("2024-0272", "AZ", PHX, "2024-04-26 16:00:00", None),
+    ("2025-0006", "PR", "America/Puerto_Rico", "2025-01-01 17:09:00", "2025-01-01 17:24:00"),
+    ("2025-0008", "IN", NY, "2025-01-06 07:00:00", None),
+    ("2025-0010", "MN", CHI, "2025-01-06 18:19:00", "2025-01-06 19:02:00"),
+    ("2025-0013", "CA", LA, "2025-01-08 05:10:00", None),
+    ("2025-0018", "NM", DEN, "2025-01-11 14:07:00", None),
+    ("2025-0019", "AZ", PHX, "2025-01-12 07:00:00", "2025-01-12 07:02:00"),
 ]
 
 # DuckDB results from scripts/test_gold_storms_reliability_duckdb.py --real (D-077).
 STORM_MATCH_YEARS = [
     (2022, 158_546, 13_166, 753_115_951, 13_650_872_719, 35),
     (2023, 153_106, 12_353, 596_372_800, 13_672_982_055, 0),
-    (2024, 159_970, 12_868, 1_129_968_630, 15_272_453_630, 0),
+    (2024, 159_970, 12_868, 1_130_105_931, 15_272_453_630, 0),
+    (2025, 163_796, 12_879, 377_614_275, 16_274_077_894, 48),
 ]
 STORM_MATCH_TYPES = [
-    ("Avalanche", 17, 17),
-    ("Blizzard", 332, 761),
-    ("Coastal Flood", 256, 355),
-    ("Cold/Wind Chill", 517, 603),
-    ("Debris Flow", 66, 81),
-    ("Dust Storm", 33, 40),
-    ("Extreme Cold/Wind Chill", 676, 1_098),
-    ("Flash Flood", 2_017, 5_011),
-    ("Flood", 1_766, 2_706),
-    ("Hail", 1_542, 3_119),
-    ("Heavy Rain", 418, 684),
-    ("Heavy Snow", 2_312, 4_506),
-    ("High Wind", 3_110, 6_167),
+    ("Avalanche", 18, 18),
+    ("Blizzard", 559, 1_137),
+    ("Coastal Flood", 320, 456),
+    ("Cold/Wind Chill", 724, 839),
+    ("Debris Flow", 103, 127),
+    ("Dust Storm", 51, 60),
+    ("Extreme Cold/Wind Chill", 852, 1_337),
+    ("Flash Flood", 3_043, 7_493),
+    ("Flood", 2_406, 3_867),
+    ("Hail", 2_011, 4_133),
+    ("Heavy Rain", 517, 865),
+    ("Heavy Snow", 2_809, 5_409),
+    ("High Wind", 4_385, 8_646),
     ("Hurricane (Typhoon)", 84, 199),
-    ("Ice Storm", 429, 581),
-    ("Lake-Effect Snow", 112, 147),
+    ("Ice Storm", 577, 823),
+    ("Lake-Effect Snow", 184, 238),
     ("Lakeshore Flood", 1, 1),
-    ("Lightning", 107, 124),
-    ("Storm Surge/Tide", 89, 105),
-    ("Strong Wind", 1_334, 1_917),
-    ("Thunderstorm Wind", 16_202, 47_590),
-    ("Tornado", 862, 1_729),
+    ("Lightning", 149, 201),
+    ("Storm Surge/Tide", 90, 106),
+    ("Strong Wind", 1_830, 2_621),
+    ("Thunderstorm Wind", 21_633, 65_068),
+    ("Tornado", 1_153, 2_293),
     ("Tropical Depression", 37, 76),
-    ("Tropical Storm", 772, 1_680),
+    ("Tropical Storm", 776, 1_685),
     ("Volcanic Ashfall", 1, 5),
-    ("Winter Storm", 3_410, 5_813),
-    ("Winter Weather", 1_885, 2_476),
-    ("unmatched", 433_235, 0),
+    ("Winter Storm", 4_427, 7_249),
+    ("Winter Weather", 2_526, 3_293),
+    ("unmatched", 584_152, 0),
 ]
 TOP_EVENT_MATCHES = [
     ("48201-202407081415", "unmatched", None, None, 0),
@@ -193,7 +213,8 @@ TOP_EVENT_MATCHES = [
 COUNTY_YEARS = [
     (2022, 3_057, 3_003, 116, 158_546, 1_087_322_287),
     (2023, 3_058, 3_005, 134, 153_106, 894_239_755),
-    (2024, 3_061, 3_007, 113, 159_970, 1_703_759_688),
+    (2024, 3_061, 3_007, 113, 159_970, 1_707_359_585),
+    (2025, 3_035, 2_972, 82, 163_796, 710_054_827),
 ]
 COUNTY_TOP = [
     (2022, 1, "12015", 130540.4),
@@ -211,11 +232,17 @@ COUNTY_TOP = [
     (2024, 3, "13003", 352556.8),
     (2024, 4, "13161", 305016.7),
     (2024, 5, "13001", 226341.4),
+    (2025, 1, "26119", 338916.8),
+    (2025, 2, "26135", 262986.1),
+    (2025, 3, "26141", 208244.6),
+    (2025, 4, "26137", 165827.6),
+    (2025, 5, "26031", 160230.7),
 ]
 STATE_YEARS = [
     (2022, 53, 3_057, 165_608_791, 1_087_985_387),
     (2023, 53, 3_058, 165_623_886, 894_239_755),
-    (2024, 53, 3_061, 165_707_192, 1_703_916_523),
+    (2024, 53, 3_061, 165_707_192, 1_707_516_420),
+    (2025, 53, 3_035, 165_407_128, 710_068_904),
 ]
 STATE_TOP = [
     (2022, 1, "PR", 1_485_249, 290_946_933, 195891.0),
@@ -229,10 +256,25 @@ STATE_TOP = [
     (2023, 4, "MI", 5_307_102, 121_511_901, 22896.1),
     (2023, 5, "KY", 2_445_600, 32_802_888, 13413.0),
     (2024, 1, "VI", 56_307, 6_665_766, 118382.5),
-    (2024, 2, "PR", 1_485_249, 117_294_578, 78973.0),
-    (2024, 3, "SC", 3_339_926, 139_922_928, 41894.0),
+    (2024, 2, "PR", 1_485_249, 120_697_708, 81264.3),
+    (2024, 3, "SC", 3_339_926, 139_923_518, 41894.2),
     (2024, 4, "ME", 886_513, 30_771_150, 34710.3),
-    (2024, 5, "GA", 5_358_681, 126_683_963, 23640.9),
+    (2024, 5, "GA", 5_358_681, 126_690_177, 23642.0),
+    (2025, 1, "VI", 56_307, 4_747_482, 84314.2),
+    (2025, 2, "PR", 1_485_249, 70_299_399, 47331.7),
+    (2025, 3, "WV", 993_116, 16_537_565, 16652.2),
+    (2025, 4, "MI", 5_307_102, 56_411_361, 10629.4),
+    (2025, 5, "AK", 267_310, 2_697_995, 10093.1),
+]
+YEAR_TOTALS = [
+    (2022, "all_counties", 3_050, 164_123_542, 155_325, 797_038_455, 4856.33),
+    (2022, "fixed_cohort", 3_001, 162_105_680, 154_507, 793_724_729, 4896.34),
+    (2023, "all_counties", 3_052, 164_138_637, 149_910, 847_729_925, 5164.72),
+    (2023, "fixed_cohort", 3_001, 162_105_680, 149_108, 844_677_209, 5210.66),
+    (2024, "all_counties", 3_055, 164_221_943, 156_613, 1_586_818_712, 9662.65),
+    (2024, "fixed_cohort", 3_001, 162_105_680, 155_712, 1_583_787_281, 9770.09),
+    (2025, "all_counties", 3_029, 163_921_879, 160_652, 639_769_505, 3902.89),
+    (2025, "fixed_cohort", 3_001, 162_105_680, 159_584, 635_986_878, 3923.29),
 ]
 UTILITY_BANDS = [
     (2022, "IEEE", "Under 10k", 83, 83, 78, 40304),
@@ -259,26 +301,38 @@ UTILITY_BANDS = [
     (2024, "Other", "10k to 100k", 144, 141, 122, 13524),
     (2024, "Other", "100k to 1M", 24, 24, 23, 40051),
     (2024, "Other", "1M and over", 5, 5, 5, 44372),
+    (2025, "IEEE", "Under 10k", 91, 90, 87, 12532),
+    (2025, "IEEE", "10k to 100k", 498, 494, 486, 6779),
+    (2025, "IEEE", "100k to 1M", 132, 132, 132, 38084),
+    (2025, "IEEE", "1M and over", 37, 37, 37, 15497),
+    (2025, "Other", "Under 10k", 50, 49, 43, 21111),
+    (2025, "Other", "10k to 100k", 139, 136, 118, 15340),
+    (2025, "Other", "100k to 1M", 22, 22, 21, 5487),
+    (2025, "Other", "1M and over", 5, 5, 5, 195),
 ]
 OE417_CHECK_YEARS = [
     (2022, 125, 77, 412, 92, 99, 48, 320, 46_836_183),
     (2023, 104, 68, 460, 79, 85, 36, 381, 49_592_062),
     (2024, 170, 108, 487, 128, 147, 62, 359, 65_417_831),
+    (2025, 83, 66, 447, 78, 86, 17, 369, 49_214_512),
 ]
 # DuckDB results from scripts/quality.py on the test database (D-085).
-QUALITY_LAYERS = [("bronze", 30, 30, 0), ("gold", 79, 49, 0), ("silver", 29, 29, 0)]
+QUALITY_LAYERS = [("bronze", 40, 40, 0), ("gold", 107, 55, 0), ("silver", 34, 34, 0)]
 QUALITY_FOOTNOTES = [
-    ("oe417_major_incidents", 77, 67, 114),
-    ("oe417_major_no_start", 0, 11, 0),
-    ("oe417_major_no_state", 0, 1, 0),
-    ("outage_events_matched_approximate", 35, 0, 0),
-    ("storm_events_marine_zone", 2_989, 2_994, 2_561),
-    ("storm_events_outside_eaglei_area", 47, 53, 80),
-    ("storm_events_zone_not_found", 5, 12, 14),
-    ("storm_rows_no_grid_damage", 262, 225, 296),
-    ("storm_rows_no_timing_signal", 14_641, 17_115, 13_237),
-    ("storm_rows_not_covered", 2_166, 2_166, 1_788),
-    ("storm_rows_type_not_listed", 0, 0, 0),
+    ("county_rows_geography_change", 0, 0, 0, 17),
+    ("fixed_cohort_counties", 3_001, 3_001, 3_001, 3_001),
+    ("oe417_major_incidents", 77, 67, 114, 64),
+    ("oe417_major_no_start", 0, 11, 0, 0),
+    ("oe417_major_no_state", 0, 1, 0, 0),
+    ("outage_events_matched_approximate", 35, 0, 0, 48),
+    ("outage_events_with_empty_slots", 0, 0, 6, 1_085),
+    ("storm_events_marine_zone", 2_989, 2_994, 2_561, 2_418),
+    ("storm_events_outside_eaglei_area", 47, 53, 80, 126),
+    ("storm_events_zone_not_found", 5, 12, 14, 15),
+    ("storm_rows_no_grid_damage", 262, 225, 296, 246),
+    ("storm_rows_no_timing_signal", 14_656, 17_137, 13_247, 10_474),
+    ("storm_rows_not_covered", 2_034, 2_026, 1_648, 1_473),
+    ("storm_rows_type_not_listed", 0, 0, 0, 0),
 ]
 
 CHECKS = [
@@ -296,6 +350,7 @@ CHECKS = [
             (2022, 25_796_465, 24_898, 0, 118, 1_702),
             (2023, 26_101_051, 21_852, 1, 50, 314),
             (2024, 27_701_334, 23_754, 2, 1_214, 6_949),
+            (2025, 28_509_370, 20_992, 5, 161, 3_446),
         ],
     ),
     (
@@ -310,10 +365,21 @@ CHECKS = [
         GROUP BY year
         ORDER BY year
         """,
-        [(2022, 0, 3, 21), (2023, 1, 3, 18), (2024, 2, 12, 61)],
+        [(2022, 0, 3, 21), (2023, 1, 3, 18), (2024, 2, 12, 61), (2025, 4, 13, 73)],
     ),
     (
-        "Denominator branches (D-021, D-033, D-058)",
+        "Empty slots per year (D-103)",
+        ["year", "slots", "counties"],
+        """
+        SELECT year, COUNT(*), COUNT(DISTINCT fips_code)
+        FROM {schema}.silver_empty_slots
+        GROUP BY year
+        ORDER BY year
+        """,
+        [(2025, 1_972_650, 3_027)],
+    ),
+    (
+        "Denominator branches (D-021, D-033, D-058, D-105, D-106)",
         ["source", "counties"],
         """
         SELECT denominator_source, COUNT(*)
@@ -322,10 +388,11 @@ CHECKS = [
         ORDER BY denominator_source
         """,
         [
+            ("ct_crosswalk", 9),
             ("eaglei_2024", 2_527),
             ("eaglei_evidence", 56),
             ("mcc_evidence", 7),
-            ("mcc_fallback", 2),
+            ("mcc_fallback", 8),
             ("mcc_referee", 469),
             ("none", 2),
             ("pr_island_2024", 1),
@@ -351,7 +418,7 @@ CHECKS = [
         GROUP BY year
         ORDER BY year
         """,
-        [(2022, 35_040, 3), (2023, 35_040, 16), (2024, 35_136, 41)],
+        [(2022, 35_040, 3), (2023, 35_040, 16), (2024, 35_136, 41), (2025, 35_040, 12)],
     ),
     (
         "Event thresholds at 0.20% (D-039)",
@@ -361,7 +428,7 @@ CHECKS = [
         FROM {schema}.gold_event_thresholds
         WHERE fips_code <> '72000'
         """,
-        [(3_063, 2_401, 7_600)],
+        [(3_078, 2_407, 7_600)],
     ),
     (
         "Events per start year at 0.20% (D-040 to D-042, D-044)",
@@ -389,7 +456,8 @@ CHECKS = [
         [
             (2022, 158_546, 1_087_322_287, 863_490, 47, 5_965, 2, 3_371, 74),
             (2023, 153_106, 894_239_755, 54_395, 765, 5_153, 1, 3_361, 82),
-            (2024, 159_970, 1_703_759_688, 4_408_807, 255, 5_298, 8, 3_549, 95),
+            (2024, 159_970, 1_707_359_585, 4_408_807, 255, 5_299, 8, 3_549, 95),
+            (2025, 163_796, 710_054_827, 1_711_764, 50, 4_343, 5, 3_348, 82),
         ],
     ),
     (
@@ -401,7 +469,7 @@ CHECKS = [
         GROUP BY year
         ORDER BY year
         """,
-        [(2022, 1.5, 10.5), (2023, 1.5, 11.0), (2024, 1.5, 11.75)],
+        [(2022, 1.5, 10.5), (2023, 1.5, 11.0), (2024, 1.5, 11.75), (2025, 1.5, 10.5)],
     ),
     (
         "10 largest events by customer-hours lost (D-049)",
@@ -414,6 +482,26 @@ CHECKS = [
         LIMIT 10
         """,
         TOP_EVENTS,
+    ),
+    (
+        "Puerto Rico events of the April 2025 blackout (D-104)",
+        ["event_id", "region", "hours", "empty hours", "peak", "customer-hours"],
+        """
+        SELECT event_id, county, duration_hours, empty_hours, peak_customers_out,
+               CAST(ROUND(customer_hours_lost) AS BIGINT)
+        FROM {schema}.gold_outage_events
+        WHERE state_abbr = 'PR' AND event_start <= TIMESTAMP '2025-04-16 18:00'
+          AND event_end > TIMESTAMP '2025-04-16 18:00'
+        ORDER BY event_id
+        """,
+        [
+            ("72013-202504161445", "Arecibo", 42.5, 15.0, 139_095, 2_454_656),
+            ("72021-202504161645", "Bayamón", 48.0, 15.0, 185_758, 2_307_430),
+            ("72025-202504151100", "Caguas", 77.75, 15.0, 270_889, 2_099_312),
+            ("72097-202504161300", "Mayagüez", 44.25, 15.0, 168_251, 3_157_675),
+            ("72113-202504161515", "Ponce", 49.5, 15.0, 194_353, 4_060_494),
+            ("72127-202504161645", "San Juan", 40.5, 15.0, 282_355, 2_621_865),
+        ],
     ),
     (
         "NOAA storm rows per UTC year (D-061, D-062)",
@@ -446,7 +534,7 @@ CHECKS = [
         GROUP BY reason
         ORDER BY reason
         """,
-        [("marine_zone", 8_544), ("outside_eaglei_area", 180), ("zone_not_found", 31)],
+        [("marine_zone", 10_962), ("outside_eaglei_area", 306), ("zone_not_found", 46)],
     ),
     (
         "NOAA damage, deaths and injuries, once per event (D-061)",
@@ -643,6 +731,33 @@ CHECKS = [
         STATE_TOP,
     ),
     (
+        "Year totals over all counties and the fixed cohort (D-108)",
+        ["year", "county set", "counties", "customers", "events", "customer-hours", "per 1,000"],
+        """
+        SELECT year, county_set, counties_reporting, customers, events,
+               CAST(ROUND(customer_hours_lost) AS BIGINT), customer_hours_per_1000
+        FROM {schema}.gold_year_totals
+        ORDER BY year, county_set
+        """,
+        YEAR_TOTALS,
+    ),
+    (
+        "Connecticut county rows in 2025 (D-105)",
+        ["geography change", "rows", "rankable", "in cohort", "customers", "customer-hours"],
+        """
+        SELECT geography_change, COUNT(*), COUNT_IF(ranking_eligible), COUNT_IF(in_fixed_cohort),
+               SUM(customers), CAST(ROUND(SUM(customer_hours_lost)) AS BIGINT)
+        FROM {schema}.gold_county_reliability
+        WHERE state_abbr = 'CT' AND year = 2025
+        GROUP BY geography_change
+        ORDER BY geography_change
+        """,
+        [
+            ("replacement", 9, 0, 0, 1_699_641, 2_173_965),
+            ("superseded", 8, 0, 0, 1_699_641, 1_359_213),
+        ],
+    ),
+    (
         "Utility ranks per year, standard and band (D-074)",
         [
             "year",
@@ -708,7 +823,7 @@ CHECKS = [
     ),
     (
         "Quality footnotes of the latest run (D-076, D-085)",
-        ["check", "2022", "2023", "2024"],
+        ["check", "2022", "2023", "2024", "2025"],
         """
         WITH latest AS (
             SELECT MAX(run_started_at) AS run_started_at
@@ -717,7 +832,8 @@ CHECKS = [
         )
         SELECT q.check_name, SUM(CASE WHEN q.year = 2022 THEN q.value END),
                SUM(CASE WHEN q.year = 2023 THEN q.value END),
-               SUM(CASE WHEN q.year = 2024 THEN q.value END)
+               SUM(CASE WHEN q.year = 2024 THEN q.value END),
+               SUM(CASE WHEN q.year = 2025 THEN q.value END)
         FROM {schema}.gold_quality_results AS q
         INNER JOIN latest AS l
             ON l.run_started_at = q.run_started_at
@@ -813,25 +929,25 @@ def execute(cursor, stmt: str, schema: str, log: RunLog) -> None:
     for name in outside_schema(stmt, schema):
         log.info(f"Refusing a statement on {name}, which is outside {schema}.\n{stmt}")
         sys.exit(1)
-    created = CREATED_TABLE.match(stmt)
-    if not created:
+    written = WRITTEN_TABLE.match(stmt)
+    if not written:
         run_statement(cursor, stmt, log)
         return
-    table = created.group(1)
+    table = written.group(1) or written.group(2)
     with log.step(table.removeprefix(schema + ".")) as step:
         run_statement(cursor, stmt, log)
         cursor.execute(f"SELECT COUNT(*) FROM {table}")
         step.rows = cursor.fetchone()[0]
 
 
-def run_sql_file(cursor, path: Path, cfg: dict, log: RunLog) -> None:
-    statements = split_statements(render_sql(path, cfg))
+def run_sql_file(cursor, path: Path, cfg: dict, log: RunLog, load: str = "full") -> None:
+    statements = file_statements(path, cfg, load)
     log.info(f"{path.name} ({len(statements)} statements)")
     for stmt in statements:
         execute(cursor, stmt, cfg["databricks"]["schema"], log)
 
 
-def run_layers(cursor, cfg: dict, log: RunLog) -> None:
+def run_layers(cursor, cfg: dict, log: RunLog, load: str) -> None:
     schema = cfg["databricks"]["schema"]
     run_started_at = quality.run_timestamp()
     checks = quality.sections(cfg, run_started_at)
@@ -840,12 +956,87 @@ def run_layers(cursor, cfg: dict, log: RunLog) -> None:
     for layer, paths in LAYERS.items():
         log.info(f"== Build the {layer} layer ==")
         for path in paths:
-            run_sql_file(cursor, path, cfg, log)
+            run_sql_file(cursor, path, cfg, log, load)
         with log.step(f"quality {layer}") as step:
             for name in quality.LAYER_SECTIONS[layer]:
                 for stmt in checks[name]:
                     execute(cursor, stmt, schema, log)
             step.rows = quality.gate(cursor, layer, run_started_at, log)
+
+
+def earlier_parts(cursor, cfg: dict) -> dict[tuple, tuple]:
+    """Rows and a hash sum of each part of the earlier years an incremental load must keep (D-107).
+
+    Silver is split by year and by the rewrite window, whose rows are rewritten on purpose. The
+    shared bronze source tables are split by file and leave out the files of the new year.
+    Denominators are hashed per county, so the counties a load adds can be told apart.
+    """
+    schema = cfg["databricks"]["schema"]
+    params = sql_params(cfg)
+    load_year = int(params["load_year"])
+    checksum = "COUNT(*), SUM(CAST(XXHASH64(*) AS DECIMAL(38, 0)))"
+    new_files = ", ".join(
+        [
+            f"'{params['noaa_load_file']}'",
+            params["nws_load_files"],
+            f"'Reliability_{load_year}.parquet'",
+            f"'Sales_Ult_Cust_{load_year}.parquet'",
+        ]
+    )
+    window = f"CASE WHEN reading_time < {params['silver_rewrite_from']} THEN '' ELSE ' rewrite window' END"
+    parts = [
+        f"SELECT 'silver_outages', CONCAT(year, {window}), {checksum} "
+        f"FROM {schema}.silver_outages WHERE year < {load_year} GROUP BY ALL",
+        f"SELECT 'dim_county_customers', fips_code, 1, CAST(XXHASH64(*) AS DECIMAL(38, 0)) "
+        f"FROM {schema}.dim_county_customers",
+    ]
+    for table in [
+        "bronze_noaa_storm_events",
+        "bronze_nws_zone_counties",
+        "bronze_eia861_reliability",
+        "bronze_eia861_sales",
+    ]:
+        parts.append(
+            f"SELECT '{table}', source_file, {checksum} FROM {schema}.{table} "
+            f"WHERE source_file NOT IN ({new_files}) GROUP BY ALL"
+        )
+    years = {"eaglei": cfg["eaglei"]["years"], "oe417": cfg["sources"]["oe417"]["years"]}
+    for source, source_years in years.items():
+        for year in sorted(int(y) for y in source_years if int(y) < load_year):
+            table = f"bronze_{source}_{year}"
+            parts.append(f"SELECT '{table}', 'all rows', {checksum} FROM {schema}.{table}")
+    rows = query(cursor, "\nUNION ALL\n".join(parts))
+    return {(table, part): (count, total) for table, part, count, total in rows}
+
+
+def prove_earlier_years(before: dict[tuple, tuple], after: dict[tuple, tuple], log: RunLog) -> bool:
+    """D-107: every part of the earlier years has the same rows and hash sum as before the load."""
+    rows = []
+    unchanged = True
+    for key in sorted(before):
+        count_before, sum_before = before[key]
+        count_after, sum_after = after.get(key, (0, None))
+        same = count_before == count_after and sum_before == sum_after
+        unchanged = unchanged and (same or key[1].endswith("rewrite window"))
+        if key[0] != "dim_county_customers":
+            rows.append((*key, count_before, count_after, "yes" if same else "no"))
+    counties = [key for key in before if key[0] == "dim_county_customers"]
+    changed = sum(before[key] != after.get(key) for key in counties)
+    rows.append(
+        (
+            "dim_county_customers",
+            "earlier counties",
+            len(counties),
+            len(counties) - changed,
+            "yes" if not changed else "no",
+        )
+    )
+    added = sum(key[0] == "dim_county_customers" and key not in before for key in after)
+    log.info("Earlier years before and after the load")
+    log.info(format_table(["table", "part", "rows before", "rows after", "same hash sum"], rows))
+    log.info(f"Denominators: {changed} earlier counties changed, {added} counties added.")
+    log.info("The earlier years are unchanged." if unchanged else "Earlier rows changed.")
+    return unchanged
 
 
 def source_files(cfg: dict) -> list[Path]:
@@ -974,16 +1165,22 @@ def main() -> int:
         default=STEPS,
         help="steps to run. They always run in pipeline order",
     )
+    parser.add_argument(
+        "--load",
+        choices=LOADS,
+        default="full",
+        help="incremental loads only the newest configured year into bronze and silver",
+    )
     args = parser.parse_args()
     cfg = load_config()
     log = RunLog("run_databricks")
     try:
-        return run_steps(args.steps, cfg, log)
+        return run_steps(args.steps, cfg, log, args.load)
     finally:
         log.summary()
 
 
-def run_steps(steps: list[str], cfg: dict, log: RunLog) -> int:
+def run_steps(steps: list[str], cfg: dict, log: RunLog, load: str) -> int:
     if "convert" in steps:
         with log.step("convert yearly CSVs") as step:
             step.rows = convert(cfg, log)
@@ -1007,7 +1204,12 @@ def run_steps(steps: list[str], cfg: dict, log: RunLog) -> int:
             with log.step("upload"):
                 upload(cfg, workspace, cursor, log)
         if "sql" in steps:
-            run_layers(cursor, cfg, log)
+            before = earlier_parts(cursor, cfg) if load == "incremental" else {}
+            run_layers(cursor, cfg, log, load)
+            if load == "incremental":
+                with log.step("prove earlier years"):
+                    if not prove_earlier_years(before, earlier_parts(cursor, cfg), log):
+                        return 1
         if "compare" in steps:
             with log.step("compare"):
                 if not compare(cfg, cursor, log):

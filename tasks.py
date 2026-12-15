@@ -11,11 +11,13 @@ Targets run in the order given and the run stops at the first failure.
               does. With --real, also make the Parquet copies and run the slow tests that
               rebuild the DuckDB test database
     quality   run the quality gates on the DuckDB test database
-    pipeline  run the pipeline on Databricks with its quality gates and compare step
+    pipeline  run the pipeline on Databricks with its quality gates and compare step. With
+              --incremental, load only the newest year into bronze and silver (D-107)
     job-deploy
-              render the job SQL from config, then validate and deploy the Databricks job in
+              render the job SQL from config, then validate and deploy the Databricks jobs in
               databricks.yml (D-097)
-    job-run   trigger one run of the deployed job, show each task, then run the compare step
+    job-run   trigger one run of the deployed full job, show each task, then run the compare
+              step. With --incremental, run the incremental job instead
     export    write the Power BI exports (not built yet)
     dbt       build and test the dbt models (not built yet)
     all       setup, download, test, pipeline, export and dbt
@@ -88,7 +90,7 @@ def bundle(action: str) -> list[str]:
     return ["databricks", "bundle", action, *target]
 
 
-def commands(target: str, real: bool) -> list[list[str]]:
+def commands(target: str, real: bool, incremental: bool) -> list[list[str]]:
     if target == "setup":
         return [["uv", "sync", "--locked"]]
     if target == "download":
@@ -103,9 +105,10 @@ def commands(target: str, real: bool) -> list[list[str]]:
         return [script("quality.py")]
     if target == "job-deploy":
         return [script("build_job_sql.py"), bundle("validate"), bundle("deploy")]
+    load = ["--incremental"] if incremental else []
     if target == "job-run":
-        return [script("run_job.py"), script("run_databricks.py", "--steps", "compare")]
-    return [script("run_databricks.py")]
+        return [script("run_job.py", *load), script("run_databricks.py", "--steps", "compare")]
+    return [script("run_databricks.py", *(["--load", "incremental"] if incremental else []))]
 
 
 def command_name(command: list[str]) -> str:
@@ -232,6 +235,11 @@ def main() -> int:
     parser.add_argument(
         "--dry-run", action="store_true", help="clean: list what would go and delete nothing"
     )
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="pipeline and job-run: load only the newest year into bronze and silver",
+    )
     # Flags may sit between targets, like: test --real quality
     args = parser.parse_intermixed_args()
     targets = [t for target in args.targets for t in (ALL if target == "all" else [target])]
@@ -239,6 +247,8 @@ def main() -> int:
         parser.error("--raw and --dry-run only apply to the clean target")
     if args.real and "test" not in targets:
         parser.error("--real only applies to the test target")
+    if args.incremental and not {"pipeline", "job-run"} & set(targets):
+        parser.error("--incremental only applies to the pipeline and job-run targets")
 
     log = RunLog("tasks")
     try:
@@ -251,7 +261,7 @@ def main() -> int:
                     log.info(NOT_BUILT[target])
                     step.status = "skipped"
             else:
-                for command in commands(target, args.real):
+                for command in commands(target, args.real, args.incremental):
                     run(command, log)
                 if target == "setup":
                     check_env(log)
