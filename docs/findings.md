@@ -6,7 +6,7 @@ A few terms. An outage event is one county's outage from its first reading at or
 
 ## Q1. The largest outage events
 
-<!-- table q1 -->
+<!-- table q1.top -->
 
 | event rank | event id | county | state | event start | hours | peak out | peak share % | customer hours | storm type | overlap hours | running share % | notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -37,7 +37,16 @@ A few terms. An outage event is one county's outage from its first reading at or
 
 - Hurricane Beryl in Harris County, Texas, is the largest event by far. It cost 137,447,054 customer-hours over 255.25 hours, close to twice the next event. NOAA has no storm record for it, nor for Beryl's event in Montgomery County[^beryl].
 - The top 20 events hold 17.53% of all customer-hours in the four years. Six of them are Hurricane Ian or Milton in Florida, and four are Hurricane Fiona in Puerto Rico regions. The Fiona events match Thunderstorm Wind and Flash Flood because NOAA filed no hurricane record for Puerto Rico in 2022[^pr].
-- Los Angeles in January 2025 ranks 13th with 23,252,040 customer-hours. Part of that comes from a short stretch of readings I do not trust[^la].
+- Los Angeles in January 2025 ranks 13th with 23,252,040 customer-hours. Part of that comes from a short stretch of readings I do not trust[^la]. The table below shows the event with and without those seven readings.
+
+<!-- table q1.la -->
+
+| readings kept | event rank | event id | county | state | event start | hours | peak out | peak share % | customer hours | readings left out |
+|---|---|---|---|---|---|---|---|---|---|---|
+| all | 13 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 1,717,886 | 45.2 | 23,252,040 |  |
+| all but the seven | 16 | 06037-202501071930 | Los Angeles | CA | 2025-01-07 19:30 | 432.00 | 1,454,429 | 38.3 | 20,249,987 | 7 |
+
+<!-- end table -->
 
 ## Q2. Outage hours per 1,000 customers
 
@@ -159,32 +168,32 @@ Southern California counties in January 2025, checked against OE-417 and the uti
 
 ## Q4. How long large outages last
 
-Large outages peak at 10,000 or more customers out. Hours run from the first reading at or above the county threshold to the last, so an event ends when few customers are left, not when the last one is back. Possible frozen feeds and events with empty 2025 slots are counted but left out of the percentiles[^frozen][^empty].
+Large outages peak at 10,000 or more customers out. Hours run from the first reading at or above the county threshold until fewer customers are out than that threshold. So they include the long tail, the slow last hours while crews reach the final customers. T90 leaves the tail out. It runs from the peak until 90% of the peak customers have power again, and it is shown for the usable events that reach it (D-131). Possible frozen feeds and events with empty 2025 slots are counted but left out of the percentiles[^frozen][^empty].
 
 <!-- table q4 -->
 
-| storm type | events | frozen feed | empty slots | events used | median hours | p90 hours | median hours per customer |
-|---|---|---|---|---|---|---|---|
-| Hurricane (Typhoon) | 45 | 2 | 0 | 43 | 178.00 | 342.30 | 66.31 |
-| Ice Storm | 55 | 0 | 0 | 55 | 118.75 | 317.05 | 41.69 |
-| Blizzard | 17 | 0 | 0 | 17 | 82.50 | 209.15 | 26.74 |
-| Tropical Storm | 208 | 3 | 0 | 205 | 77.25 | 319.30 | 22.67 |
-| Winter Storm | 202 | 0 | 2 | 200 | 59.75 | 129.95 | 19.86 |
-| High Wind | 382 | 1 | 12 | 369 | 49.50 | 131.50 | 14.11 |
-| Heavy Snow | 81 | 0 | 0 | 81 | 42.50 | 102.50 | 11.80 |
-| Coastal Flood | 13 | 0 | 0 | 13 | 40.00 | 50.30 | 10.88 |
-| Tornado | 46 | 0 | 0 | 46 | 38.63 | 98.88 | 11.74 |
-| Thunderstorm Wind | 1,397 | 2 | 17 | 1,378 | 35.50 | 102.65 | 9.34 |
-| Strong Wind | 58 | 0 | 1 | 57 | 30.25 | 79.20 | 8.05 |
-| Winter Weather | 30 | 0 | 0 | 30 | 24.25 | 61.15 | 7.03 |
-| Flash Flood | 112 | 0 | 1 | 111 | 20.75 | 72.75 | 5.08 |
-| Flood | 63 | 1 | 1 | 61 | 16.75 | 62.50 | 4.63 |
-| Debris Flow | 13 | 0 | 0 | 13 | 14.75 | 43.45 | 3.03 |
-| Cold/Wind Chill | 12 | 0 | 0 | 12 | 12.88 | 38.78 | 6.15 |
-| Hail | 23 | 0 | 0 | 23 | 8.50 | 22.75 | 3.42 |
-| unmatched | 3,883 | 4 | 33 | 3,846 | 3.75 | 24.75 | 1.52 |
-| Other storm types | 28 | 0 | 1 | 27 | 16.75 | 55.20 | 4.37 |
-| All large outages | 6,668 | 13 | 68 | 6,587 | 11.50 | 81.60 | 3.74 |
+| storm type | events | frozen feed | empty slots | events used | median hours | p90 hours | median hours per customer | T90 events | median T90 hours | p90 T90 hours |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Hurricane (Typhoon) | 45 | 2 | 0 | 43 | 178.00 | 342.30 | 66.31 | 43 | 111.75 | 228.20 |
+| Ice Storm | 55 | 0 | 0 | 55 | 118.75 | 317.05 | 41.69 | 54 | 57.13 | 165.10 |
+| Blizzard | 17 | 0 | 0 | 17 | 82.50 | 209.15 | 26.74 | 17 | 47.75 | 101.50 |
+| Tropical Storm | 208 | 3 | 0 | 205 | 77.25 | 319.30 | 22.67 | 205 | 37.75 | 181.90 |
+| Winter Storm | 202 | 0 | 2 | 200 | 59.75 | 129.95 | 19.86 | 193 | 31.00 | 69.60 |
+| High Wind | 382 | 1 | 12 | 369 | 49.50 | 131.50 | 14.11 | 363 | 25.75 | 71.90 |
+| Heavy Snow | 81 | 0 | 0 | 81 | 42.50 | 102.50 | 11.80 | 80 | 21.63 | 56.25 |
+| Coastal Flood | 13 | 0 | 0 | 13 | 40.00 | 50.30 | 10.88 | 13 | 16.75 | 28.85 |
+| Tornado | 46 | 0 | 0 | 46 | 38.63 | 98.88 | 11.74 | 45 | 21.50 | 47.75 |
+| Thunderstorm Wind | 1,397 | 2 | 17 | 1,378 | 35.50 | 102.65 | 9.34 | 1,364 | 19.50 | 55.68 |
+| Strong Wind | 58 | 0 | 1 | 57 | 30.25 | 79.20 | 8.05 | 57 | 14.00 | 37.05 |
+| Winter Weather | 30 | 0 | 0 | 30 | 24.25 | 61.15 | 7.03 | 30 | 9.00 | 31.25 |
+| Flash Flood | 112 | 0 | 1 | 111 | 20.75 | 72.75 | 5.08 | 110 | 5.13 | 26.63 |
+| Flood | 63 | 1 | 1 | 61 | 16.75 | 62.50 | 4.63 | 58 | 5.88 | 29.30 |
+| Debris Flow | 13 | 0 | 0 | 13 | 14.75 | 43.45 | 3.03 | 13 | 1.50 | 3.80 |
+| Cold/Wind Chill | 12 | 0 | 0 | 12 | 12.88 | 38.78 | 6.15 | 12 | 6.75 | 10.75 |
+| Hail | 23 | 0 | 0 | 23 | 8.50 | 22.75 | 3.42 | 22 | 6.00 | 17.60 |
+| unmatched | 3,883 | 4 | 33 | 3,846 | 3.75 | 24.75 | 1.52 | 3,812 | 1.50 | 10.50 |
+| Other storm types | 28 | 0 | 1 | 27 | 16.75 | 55.20 | 4.37 | 26 | 7.25 | 19.63 |
+| All large outages | 6,668 | 13 | 68 | 6,587 | 11.50 | 81.60 | 3.74 | 6,517 | 4.50 | 44.35 |
 
 <!-- end table -->
 
@@ -192,6 +201,7 @@ Large outages peak at 10,000 or more customers out. Hours run from the first rea
 
 - Hurricanes and ice storms take the longest. The median large hurricane outage lasted 178.00 hours and the median ice storm 118.75. Ice storms outlast blizzards at 82.50 hours and other winter storms at 59.75, because ice brings down lines and trees across a wide area.
 - Thunderstorm wind causes the most large outages, 1,397 of them, with a median of 35.50 hours. Tornadoes cut more deeply in one place but resolve in a similar time, 38.63 hours.
+- Most of an event is tail. The median large outage got 90% of its peak customers back in 4.50 hours but lasted 11.50 hours in all. Even hurricanes reach T90 in a median 111.75 hours against 178.00 to fall under the threshold. Ice storms reach T90 in less than half their full hours, 57.13 against 118.75.
 - 3,883 of the 6,668 large outages have no storm record. Their median is 3.75 hours and the average peak customer was out for 1.52 hours. Many are short equipment or feed events in big counties, not storms.
 
 ## Q5. Utility reliability against peers
@@ -310,7 +320,7 @@ The largest groups, with the median hours in each quartile.
 
 [^beryl]: Beryl in Harris and Montgomery counties has no storm record because the Houston forecast office filed no NOAA events for July 2024 in the file I use (D-071, D-081). So Beryl counts as unmatched in Q1 and Q4.
 
-[^la]: Los Angeles County reads up to 1,717,886 customers out for seven readings in a row on 2025-01-08, from 21:00 to 22:30 UTC (13:00 to 14:30 PST). That is seven to twelve times the readings in the hour before and after. PowerOutage.us showed a similar short jump to more than 1.5 million in Southern California at 13:45 PST. No utility figure backs it, so I treat it as a feed fault. My cleaning rules catch a single spike or a sudden drop, but not a rise that holds for seven readings, so it stays in the data and in the Los Angeles event (D-124).
+[^la]: Los Angeles County reads up to 1,717,886 customers out for seven readings in a row on 2025-01-08, from 21:00 to 22:30 UTC (13:00 to 14:30 PST). That is seven to twelve times the readings in the hour before and after. PowerOutage.us showed a similar short jump to more than 1.5 million in Southern California at 13:45 PST. No utility figure backs it, so I treat it as a feed fault. My cleaning rules catch a single spike or a sudden drop, but not a rise that holds for seven readings, so it stays in the data and in the Los Angeles event (D-124). Without those readings the event keeps 20,249,987 customer-hours and ranks 16th instead of 13th. Its peak falls to 1,454,429, still far more than the two utilities reported together, so the rest of the event is not clean either (D-130).
 
 [^pr]: Puerto Rico reports by its six LUMA regions, not by municipio. They count in state totals against the island total and are not ranked as counties (D-033, D-073). In the island blackout of 2025-04-16, all 6 regions went dark together. The 6 events hold 16,701,432 customer-hours, and each holds 15 hours of empty readings (D-104). OE-417 has no Puerto Rico incident that day.
 

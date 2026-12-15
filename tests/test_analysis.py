@@ -44,14 +44,17 @@ def test_every_query_runs_on_the_fixture(results) -> None:
 
 
 def test_fixture_answers(results) -> None:
-    top = rows_of(results["q1"])[0]
+    q1 = rows_of(results["q1"])
+    top = q1[0]
     assert (top["event_id"], top["customer_hours"]) == ("48201-202407081415", 137447054)
-    assert len(results["q1"].rows) == 20
+    # The fixture holds no Los Angeles event, so only the top 20 come back.
+    assert [r["part"] for r in q1] == ["top"] * 20
     years = [r for r in rows_of(results["q2"]) if r["part"] == "year"]
     assert len(years) == 8
     q4 = rows_of(results["q4"])
     assert q4[-1]["storm_type"] == "All large outages"
     assert sum(r["events"] for r in q4[:-1]) == q4[-1]["events"]
+    assert all(r["t90_events"] <= r["events_used"] for r in q4)
     share = [r for r in rows_of(results["q5"]) if r["part"] == "share"]
     assert [(r["year"], r["above_2x_with_med_pct"]) for r in share] == [(2024, Decimal("28.6"))]
     blackout = {

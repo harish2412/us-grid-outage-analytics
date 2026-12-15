@@ -98,7 +98,7 @@ def cohort_trend(results) -> Path:
 
 
 def top_events(results) -> Path:
-    events = rows(results["q1"])[::-1]
+    events = rows(results["q1"], "top")[::-1]
     labels = [f"{r['county']}, {r['state']}  {r['event_start']:%Y-%m-%d}" for r in events]
     values = [float(r["customer_hours"]) / 1e6 for r in events]
     colors = [ORANGE if r["storm_type"] == UNMATCHED else BLUE for r in events]
