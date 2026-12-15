@@ -4,15 +4,79 @@
 
 ## Overview
 
+This project measures how many hours of power US customers lost to outages from 2022 to 2025, and how much of that storms explain. It reads county outage readings from the DOE EAGLE-I feed, matches outage events to NOAA storm records, and compares utilities with their EIA-861 reliability reports.
+
+The pipeline runs on Databricks in bronze, silver and gold layers. dbt builds a star schema on top of gold. A LightGBM model forecasts how long an outage will last once it is two hours old.
+
 ## Questions Answered
+
+Each question has a table and short insights in `docs/findings.md`, backed by a query in `sql/analysis/`.
+
+1. Which outage events were the largest?
+2. How many outage hours per 1,000 customers did each state and county lose?
+3. How do Northeast winter storms, Gulf Coast hurricanes, Texas cold snaps and the January 2025 Southern California outages compare?
+4. How long do large outages last for each storm type?
+5. Which utilities fall behind their same-size peers on reliability?
+6. Do socially vulnerable counties wait longer for power after comparable storms?
 
 ## Data Sources
 
+| Source | What it adds | Publisher |
+|---|---|---|
+| [EAGLE-I](https://figshare.com/articles/dataset/24237376/4) | Customers out per county every 15 minutes | Oak Ridge National Laboratory, CC BY 4.0 |
+| [Storm Events Database](https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/) | Storm type, place and time | NOAA NCEI |
+| [Zone and county files](https://www.weather.gov/gis/ZoneCounty) | Maps NOAA forecast zones to counties | National Weather Service |
+| [EIA-861](https://www.eia.gov/electricity/data/eia861/) | Utility customers and reliability scores | U.S. Energy Information Administration |
+| [OE-417](https://doe417.pnnl.gov/) | Reported grid incidents and their causes | U.S. Department of Energy |
+| [County changes](https://www.census.gov/programs-surveys/geography/technical-documentation/county-changes.html) | Crosswalk for the Connecticut planning regions | U.S. Census Bureau |
+| [Social Vulnerability Index](https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html) | County vulnerability scores | CDC and ATSDR |
+
+`tasks.py download` fetches every source into `data/raw/`. Smaller lookup tables, like the census and FEMA regions, are committed in `data/reference/`.
+
 ## Architecture
+
+```mermaid
+flowchart LR
+    R[Downloads] --> C[Parquet copies]
+    C --> V[Databricks volume]
+    V --> B[Bronze]
+    B --> S[Silver]
+    S --> G[Gold]
+    G --> M[dbt marts]
+    M --> F[Restoration forecast]
+    M --> E[Power BI exports]
+```
+
+Every layer is plain SQL in `sql/databricks/`. The same files run in DuckDB for the tests, so each rule is checked on a laptop before it runs on Databricks. A quality gate runs after each layer and stops the run if any check fails.
 
 ## Tech Stack
 
+| Area | Tools |
+|---|---|
+| Platform | Databricks SQL warehouse, Unity Catalog volume, Databricks Asset Bundles |
+| Transformation | SQL, dbt with dbt-databricks and dbt-duckdb |
+| Local engine and tests | DuckDB, pytest |
+| Forecast | LightGBM, XGBoost, scikit-learn |
+| Python | pandas, pyarrow, matplotlib, uv |
+| Checks and CI | ruff, sqlfluff, GitHub Actions |
+| BI | Power BI semantic model with DAX measure checks |
+
 ## Repository Structure
+
+```
+config/             pipeline settings, thresholds and expected row counts
+sql/databricks/     bronze, silver, gold and quality check SQL
+sql/analysis/       the queries behind every finding
+dbt/                star schema models, tests and seeds
+scripts/            downloads, runners, forecast, exports and charts
+tests/              pytest suite and the real data fixture
+data/reference/     lookup tables committed with the repo
+data/gold_exports/  summary exports for Power BI
+powerbi/            semantic model, theme, page backgrounds and measure checks
+docs/               decisions log, findings, case study, model card and runbook
+databricks.yml      the Databricks job
+tasks.py            the task runner
+```
 
 ## Setup
 
@@ -58,7 +122,7 @@ On Databricks the pipeline also runs as a job, defined as a Databricks Asset Bun
 
 A second job loads a new year without touching the years before it. Bronze and silver write only the new year with `REPLACE WHERE`, and silver starts 12 hours before New Year so an outage that crosses it stays one event. Gold is rebuilt in full. Before and after the load the runner compares a row count and a hash of every earlier year, and it stops if any of them changed. `docs/decisions.md` records the design in D-107.
 
-The dashboards read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has eight facts (outage events, their storm, county years, state years, year totals, utility reliability, OE-417 incidents and the forecast features) and five dimensions (county, state, date, storm type and utility). The county dimension also carries the county's CDC/ATSDR Social Vulnerability Index (D-121). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
+The analysis queries and the Power BI exports read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has eight facts (outage events, their storm, county years, state years, year totals, utility reliability, OE-417 incidents and the forecast features) and five dimensions (county, state, date, storm type and utility). The county dimension also carries the county's CDC/ATSDR Social Vulnerability Index (D-121). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
 
 ![dbt lineage graph](docs/images/dbt_lineage.png)
 
@@ -120,3 +184,5 @@ I answer six questions in `docs/findings.md`, with a table and a few insights ea
 - The social vulnerability results describe an association across counties. They do not show a cause, and a county average can hide neighborhoods that wait longer.
 
 ## License
+
+The code is under the MIT License in [LICENSE](LICENSE). The datasets are not part of that license. Each one keeps its own terms from the publisher named in the Data Sources table.

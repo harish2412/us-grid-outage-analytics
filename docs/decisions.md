@@ -6,7 +6,7 @@ Every design and cleaning decision in this project, numbered in order. Each entr
 
 ## D-001: Repository folder layout
 
-- **What:** Created `data/reference/`, `data/gold_exports/`, `scripts/`, `sql/databricks/`, `sql/snowflake/`, `dbt/`, `tests/`, `docs/`, `powerbi/` and `config/`, with a `.gitkeep` file in each empty folder. I did not create `data/raw/` or put a `.gitkeep` in it.
+- **What:** Created `data/reference/`, `data/gold_exports/`, `scripts/`, `sql/databricks/`, `dbt/`, `tests/`, `docs/`, `powerbi/` and `config/`, with a `.gitkeep` file in each empty folder. I did not create `data/raw/` or put a `.gitkeep` in it.
 - **Why:** Git does not track empty folders, so `.gitkeep` keeps the layout visible in the repository from the first commit. `data/raw/` is ignored by git, so a `.gitkeep` there would never be committed. Each download script creates its own `data/raw/<source>/<year>/` folders instead. In Phase 6 I removed the `.gitkeep` files from `sql/databricks/` and `data/reference/`, because both folders now hold real files.
 - **Rows affected:** n/a (no data loaded yet).
 
@@ -19,13 +19,13 @@ Every design and cleaning decision in this project, numbered in order. Each entr
 ## D-003: Python 3.12, managed by uv, with a committed lock file
 
 - **What:** I created the project with `uv init --bare --python 3.12`, pinned the interpreter with `uv python pin 3.12` (`.python-version`), and set `requires-python = ">=3.12"`. `uv.lock` is committed.
-- **Why:** Python 3.12 has mature wheels for every dependency, including the Databricks and Snowflake connectors. Newer versions can lag behind. `--bare` creates only `pyproject.toml`, with no sample `main.py`, console script or build backend, because this is an analytics project, not an installable package. The lock file records exact versions and hashes for all 58 installed packages (59 entries, counting the project itself), so local Windows and Linux CI install identical environments.
+- **Why:** Python 3.12 has mature wheels for every dependency, including the Databricks connector and SDK. Newer versions can lag behind. `--bare` creates only `pyproject.toml`, with no sample `main.py`, console script or build backend, because this is an analytics project, not an installable package. The lock file records exact versions and hashes for all 58 installed packages (59 entries, counting the project itself), so local Windows and Linux CI install identical environments.
 - **Rows affected:** n/a.
 
 ## D-004: Dependencies
 
-- **What:** The runtime dependencies are `duckdb`, `pandas`, `pyarrow`, `requests`, `python-dotenv`, `openpyxl`, `pyyaml`, `matplotlib`, `databricks-sql-connector`, `databricks-sdk` and `snowflake-connector-python`. The dev group has `pytest`, `ruff` and `sqlfluff`.
-- **Why:** DuckDB is the local query engine for exploring and testing data. pandas and pyarrow handle small frames and Parquet I/O. requests downloads the source files. python-dotenv reads credentials from `.env`. openpyxl reads the Excel files (EIA-861). pyyaml reads `config/pipeline.yml`. matplotlib draws profiling charts. The three connectors and the SDK run SQL and manage objects on Databricks and Snowflake. The dev tools cover testing (pytest), Python linting and formatting (ruff), and SQL linting (sqlfluff). Dev tools stay out of the runtime dependencies so a production install stays small.
+- **What:** The runtime dependencies are `duckdb`, `pandas`, `pyarrow`, `requests`, `python-dotenv`, `openpyxl`, `pyyaml`, `matplotlib`, `databricks-sql-connector` and `databricks-sdk`. The dev group has `pytest`, `ruff` and `sqlfluff`.
+- **Why:** DuckDB is the local query engine for exploring and testing data. pandas and pyarrow handle small frames and Parquet I/O. requests downloads the source files. python-dotenv reads credentials from `.env`. openpyxl reads the Excel files (EIA-861). pyyaml reads `config/pipeline.yml`. matplotlib draws profiling charts. The connector and the SDK run SQL and manage objects on Databricks. The dev tools cover testing (pytest), Python linting and formatting (ruff), and SQL linting (sqlfluff). Dev tools stay out of the runtime dependencies so a production install stays small.
 - **Rows affected:** n/a.
 - **Later changes:** D-056 added `xlrd` for the old `.xls` files of the DOE-417 summaries.
 
@@ -125,7 +125,7 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
 
 ## D-017: Timestamps are UTC, stored as UTC, and never shifted
 
-- **What:** `run_start_time` is treated as UTC and as the start of a 15-minute collection run. Every engine session is pinned to UTC (DuckDB `TimeZone = 'UTC'`, with Databricks and Snowflake sessions likewise). NOAA local times are converted to UTC before any join. This settles D-015 row 1, which was deferred.
+- **What:** `run_start_time` is treated as UTC and as the start of a 15-minute collection run. Every engine session is pinned to UTC (DuckDB `TimeZone = 'UTC'`, with Databricks sessions likewise). NOAA local times are converted to UTC before any join. This settles D-015 row 1, which was deferred.
 - **Why:** The data descriptor says UTC, and the data agrees on a known event. On 2022-12-24 Duke Energy began rolling blackouts early in the morning. Mecklenburg NC goes from 4,627 out at 11:00 UTC to 28,394 at 12:00 and 96,779 at 13:00 UTC (7-8 a.m. EST). Read as local time, the blackouts would start at noon. Wake and Guilford rise at the same hour. In Lee FL, outages climb from 43,634 (14:00 UTC) to 397,135 (19:00 UTC) as Hurricane Ian approaches, consistent with its 19:05 UTC landfall. Harris TX during Beryl could not be used. It reads 0-98 customers out until 14:00 UTC on 2024-07-08, which looks like a feed outage, not a real zero.
 - **Rows affected:** all 79,598,850 rows (25,796,465 + 26,101,051 + 27,701,334) are interpreted as UTC. No values change.
 
@@ -1114,7 +1114,7 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
 - **What:** The runner's SQL step now ends with `05_gold_storms_reliability.sql`, and the compare step has ten new checks. Their expected values come from the same compare queries run on the DuckDB test database, so they are the results in D-068 to D-076. I ran `scripts/run_databricks.py --steps sql compare`, which rebuilt every table from bronze up.
 - **Run time:** bronze 62 seconds, silver 92 seconds, gold events 12 seconds, the source silver tables 26 seconds and the new gold tables 22 seconds. That is about 3.6 minutes for the SQL.
 - **Comparison:** all 225 rows of the compare step match DuckDB, with no fix needed. The new checks cover the matches per year and per storm type and the storm picked for each top 10 event. They also cover the county and state totals with their top five per year, the utility ranks per band, the OE-417 agreement per year and the quality results.
-- **Why:** The two engines differ in small ways, so the checks compare sums, ranks and the storm picked for named events, not only row counts. Three choices keep the SQL portable. Databricks has `unix_seconds` built in, and the DuckDB test defines a macro with that name, as in D-043. Every cap is written as `LEAST(x, COALESCE(cap, x))`. Both engines skip NULLs in `LEAST`, but Snowflake returns NULL, so the explicit form keeps the meaning for the dbt layer. Customer-hours are sums of quarter hours, which DOUBLE adds without rounding, so the totals do not depend on the order the rows are added in.
+- **Why:** The two engines differ in small ways, so the checks compare sums, ranks and the storm picked for named events, not only row counts. Three choices keep the SQL portable. Databricks has `unix_seconds` built in, and the DuckDB test defines a macro with that name, as in D-043. Every cap is written as `LEAST(x, COALESCE(cap, x))`. Both engines skip NULLs in `LEAST`, but some engines return NULL, so the explicit form keeps the meaning wherever the SQL runs. Customer-hours are sums of quarter hours, which DOUBLE adds without rounding, so the totals do not depend on the order the rows are added in.
 - **Rows affected:** none changed. Databricks now holds the six new gold tables, with 471,674 / 9,176 / 159 / 2,901 / 1,542 / 33 rows.
 - **Later changes:** D-082 reran every table after D-078 and D-080. The storm match table now has 471,622 rows and the OE-417 check 1,537.
 
