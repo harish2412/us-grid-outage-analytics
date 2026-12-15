@@ -1313,8 +1313,8 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 ## D-087: One task runner for every platform
 
 - **What:** `tasks.py` in the repo root runs the project as `uv run python tasks.py <target>`. The targets are setup, download, profile, test, quality, pipeline, export, dbt, all and clean. The README lists what each one does. Targets run in the order given and stop at the first failure. Flags may sit between targets, like `test --real quality`.
-  - `test` runs the four synthetic tests and the one-month silver sample. With `--real` it converts the raw files to Parquet first, then rebuilds the DuckDB test database from all years and runs each test on it in build order. That database is what `quality` checks.
-  - `clean` deletes only build outputs. They are the tool caches, `scripts/__pycache__`, the DuckDB test databases and the Parquet copies, with paths taken from config. Before it deletes a path it asks `git check-ignore`, and it keeps anything git does not ignore. The downloads in `data/raw/` go only with `--raw`. `--dry-run` lists what would go. `logs/` and `.venv/` are never deleted.
+  - `test` runs ruff, sqlfluff and the fast pytest suite, the same three checks as CI (D-094). With `--real` it converts the raw files to Parquet first, then runs every pytest test. The slow tests rebuild the DuckDB test database from all years and run each test script on it in build order (D-091). That database is what `quality` checks. Until Prompt 11, `test` ran the four test scripts directly.
+  - `clean` deletes only build outputs. A plain clean deletes the tool caches and the `__pycache__` folders. The Parquet copies and the DuckDB test database go only with `--raw`, together with the downloads in `data/raw/`, because they take minutes to rebuild. I changed this in Prompt 11. Before, a plain clean also deleted them. Paths come from config. Before it deletes a path it asks `git check-ignore`, and it keeps anything git does not ignore. `--dry-run` lists what would go. `logs/` and `.venv/` are never deleted. A plain dry run now lists 0.4 MB of caches, and `--raw` adds `data/raw/` at 8,212 MB. `tests/test_tasks.py` checks both lists.
   - `export` and `dbt` say they are not built yet and do nothing, so `all` already has its final shape.
   - `all` runs setup, download, test, pipeline, export and dbt. It leaves out `profile`, because profiling rewrites tables in `docs/` that my findings quote.
 - **Why:** The project runs on Windows locally and Linux in CI. A Makefile needs make, which Windows does not have, and its shell lines differ between the two. A Python runner needs nothing beyond uv. Each target calls the same scripts I run by hand, so the runner adds no logic of its own. Asking git before a delete means a wrong path in config can never remove tracked work.
@@ -1333,3 +1333,47 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Quality:** all three gates passed. Bronze passed 30 of 30 checks, silver 29 of 29 and gold all 49 checks with limits, with the same 30 footnote counts as DuckDB.
 - **Comparison:** all 229 rows of the compare step match DuckDB, with no fix needed. The row count of `gold_quality_results` left the table list, because the table now grows with every run. Three rows came in, one per layer, with the checks of the latest run. The D-083 changes match too, with 13 incidents with no state and 303 with a start in UTC in 2023.
 - **Rows affected:** none beyond D-083. `gold_quality_results` on Databricks now starts its history with this run.
+
+## D-090: A small cut of the real data as a test fixture
+
+- **What:** `scripts/build_fixtures.py` cuts `tests/fixtures/` from the downloads, 356 KB in all. It keeps every EAGLE-I reading of a few counties in five windows, so each rule sees the same neighbours as in the full run. The cases are the Harris feed dropout on 2024-07-10 (D-026), the Hillsborough flat dropout after Milton (D-078), the nationwide feed gap at 2024-10-17 18:30 (D-038), Cook's 20:31 reading (D-020), Polk's overcount and implausible readings (D-024, D-028), the Cochise spike (D-027) and the St. John the Baptist dropout at midnight on 1 January (D-026). The MCC rows, NOAA events, NWS zone lines, OE-417 incidents and Florida EIA-861 rows match those counties and days. `tests/fixtures/README.md` describes each case and credits EAGLE-I (CC BY 4.0), NOAA and DOE.
+  - Phillips KS reports a few customers in every collected slot and never reaches the event floor. Without this heartbeat county, every slot the sample lacks would look like a nationwide feed gap.
+  - The NWS sample keeps one line per time zone of each state the OE-417 sample names, and a second line for the main zone. My first cut had only Texas and Florida lines, so the 2022 and 2023 incidents got no UTC time. Every `restore_utc < start_utc` test was then NULL, and DuckDB's `COUNT_IF` returns NULL when every input is NULL, where Databricks returns 0. The silver gate failed on the sample for that reason alone.
+  - The NOAA files are plain CSV so a diff can show them. The tests gzip them and turn the EIA-861 and OE-417 CSVs into Parquet before the bronze loaders read them.
+- **Why:** Synthetic readings only test the cases I thought of. Real readings carry the quirks that made the rules necessary. A few counties over a few days keep the tests fast enough for CI.
+- **Check against the full run:** every one of the 3,535 silver readings in the six case windows matches the full DuckDB run, value and flags. So does every event outside Hillsborough, every storm row, every OE-417 row and the Florida utility rows. Hillsborough differs by design. The D-058 referee needs every Florida county, so here it keeps its 2024 count of 735,451, not MCC's 998,906. Its threshold is 1,471, not 1,998, so Milton starts at 16:00, not 17:30, and runs 223.25 hours, not 208.5. Cook and St. John the Baptist have no 2024 readings here, so they fall back to MCC.
+- **Rows affected:** none in the pipeline. The sample has 6,118 EAGLE-I readings, 8 MCC rows, 6 NOAA events, 18 NWS lines, 9 OE-417 incidents and 35 EIA-861 reliability rows. It builds 20 outage events.
+
+## D-091: A pytest suite over the real SQL files
+
+- **What:** `tests/` holds the pytest suite. It imports the loaders and runners of the four `scripts/test_*_duckdb.py` scripts, so the SQL runs exactly as in those scripts and nothing is copied.
+  - `test_synthetic.py` runs each script's synthetic cases.
+  - `test_fixture_pipeline.py` builds every layer from the D-090 fixture in the order of `run_databricks.py`, with the bronze, silver and gold gates in between. The gates expect the fixture's exact row counts with no tolerance. It then checks each case, all 20 events, the storm matches, the OE-417 rows and check, the reliability tables and the footnotes with exact values.
+  - `test_tasks.py` checks what `tasks.py clean` deletes with and without `--raw` (D-087).
+  - `test_full_data.py` is marked `slow`. It runs the four scripts on the real data and `quality.py`, then checks every table against `quality.expected_rows` in config, the top event and the latest quality run. It skips when the downloads are missing.
+  - Each test gets its own copy of the config with DuckDB's spill folder in a temporary folder, so the fast tests never write to `data/raw/`.
+- **Why:** One command now runs every test and reports each case by name. Exact values catch a change in any rule. The slow tests keep the full rebuild that `tasks.py test --real` did before.
+- **Result:** the 26 fast tests take about 2.5 seconds. With the slow tests, all 29 pass in 186 seconds on my laptop. Every table of the rebuilt test database has exactly the row count in config, after the D-093 SQL fixes.
+- **Rows affected:** none.
+
+## D-092: ruff for Python
+
+- **What:** `pyproject.toml` sets ruff to a 100 character line and the rule sets E, W, F, I, B, UP and SIM. E501 (long lines) is off, because the long lines are SQL text and expected data rows that read better unwrapped. `tasks.py` may import after `sys.path.insert`, so E402 is off for that file only. The only findings were 8 `zip()` calls without `strict=`. Six now say `strict=True`, because unequal lengths there would be a bug, as in the header and rows of a log table. Two say `strict=False`. One compares query rows with an expected list and reports the difference right after. The other pairs a workbook header with rows that may be shorter.
+- **Why:** ruff replaces flake8, isort and pyupgrade in one fast tool. These rule sets catch real bugs and leave style choices alone.
+- **Not done:** I do not run `ruff format`. It would reformat 23 files, and the diff would hide real changes. That can be its own commit later.
+- **Rows affected:** none.
+
+## D-093: sqlfluff for the Databricks SQL
+
+- **What:** `.sqlfluff` lints `sql/databricks/` with the Databricks dialect and the placeholder templater, so `${name}` values parse. It lists a stand-in value of the right shape for each placeholder. `scripts/sql_params.py` still fills the real values from config. Keywords and function names must be uppercase. The line limit is 120. The file size limit is off because two files are over 20 KB.
+  - Four layout rules are off. LT02 wants its own indentation model and flagged 304 lines. LT08 wants a blank line after every CTE. LT09 wants one select column per line. AL03 wants an alias on every expression, but the `UNION ALL` branches in `90_quality_checks.sql` take their names from the first branch. Fixing them would rewrite almost every line without changing what runs, and I chose to keep my layout.
+  - RF04 ignores six data-model names, `year`, `value`, `table_name`, `state`, `position` and `lines`. Databricks treats them as non-reserved words.
+  - Table comments may run past 120 characters, and `01_bronze.sql` turns LT05 off for its file. Each `read_files` schema is one string literal, so those lines cannot wrap.
+- **Fixes:** 49 lowercase function names became uppercase, like `TO_UTC_TIMESTAMP` and `READ_FILES`. 49 join conditions now name the earlier table first. Three window orders now say `ASC`, one `UNION` became `UNION DISTINCT`, and six long code lines were wrapped. None of these change a result. DuckDB macros ignore case and the runner's schema guard does not look at function names. All four synthetic suites pass, the guard accepts all 69 rendered statements, and the slow tests rebuild the full test database with every row count equal to config (D-091). I did not rerun Databricks.
+- **Rows affected:** none.
+
+## D-094: GitHub Actions runs the fast checks
+
+- **What:** `.github/workflows/ci.yml` runs on every push and pull request on `ubuntu-latest`. It installs uv with its cache on, runs `uv sync --locked`, then `ruff check .`, `sqlfluff lint sql/databricks` and `pytest -m "not slow"`. `tasks.py test` runs the same three commands. The README shows the badge.
+- **Why:** CI proves the code works on a clean Linux machine, not only on my Windows laptop. It uses no secrets and never calls Databricks, so it costs nothing and cannot leak credentials. `--locked` fails the build if `uv.lock` is out of date.
+- **Rows affected:** none.
