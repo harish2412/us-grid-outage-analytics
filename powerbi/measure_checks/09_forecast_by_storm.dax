@@ -1,0 +1,18 @@
+// LightGBM p90 coverage on clean 2025 events by storm type so far, with the storm type's own
+// shifts and with one shift for all (D-140). Types with fewer than 100 events are left out here,
+// the published table groups them as Other storm types. Expected values in
+// 09_forecast_by_storm.csv come from the storm table in docs/forecast_results.md.
+EVALUATE
+CALCULATETABLE(
+    FILTER(
+        ADDCOLUMNS(
+            CROSSJOIN(VALUES('Forecast Target'[Target]), VALUES(Forecasts[Storm type so far])),
+            "Events", [Forecast Events],
+            "p90 coverage pct", ROUND([Forecast p90 Coverage] * 100, 1),
+            "Single shift p90 coverage pct", ROUND([Forecast p90 Coverage One Shift] * 100, 1)
+        ),
+        [Events] >= 100
+    ),
+    Forecasts[Is suspect] = FALSE()
+)
+ORDER BY 'Forecast Target'[Target], [Events] DESC

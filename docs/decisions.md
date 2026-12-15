@@ -1988,3 +1988,75 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What:** The final run saves the six LightGBM models as text and as ONNX in `build/forecast/`, which git ignores, and checks ONNX Runtime against LightGBM on every test event. `docs/forecast/model_spec.json` lists each model's input columns in order, the category levels and the conformal shifts. A fast test converts a small LightGBM model and checks the same thing in CI.
 - **Runs:** `run_databricks.py --steps sql compare` rebuilt every layer with the new gold table, which took 19.2 seconds to build. The gates ran 42 bronze, 34 silver and 118 gold checks and all passed, and every compare check matched DuckDB, T90 per start year included. `tasks.py job-deploy` sent the new SQL to both jobs. Full job run 1099804439210479 finished with SUCCESS in 384 seconds and matched DuckDB too. `tasks.py dbt-build` passed all 143 models and tests, and every reconcile line matched. The final forecast run took 608.7 seconds, and ONNX Runtime matched LightGBM within 3.4e-06 log hours on every test event. `check-findings` passes on the new docs. `tasks.py dbt-docs` refreshed the docs site, `docs/data_dictionary.md` and `docs/images/dbt_lineage.png`.
 - **Rows affected:** none.
+
+## D-140: Conformal shifts per storm type
+
+- **What:** The conformal shifts of D-137 are now set per storm type so far, a Mondrian split. A storm type with at least `forecast.mondrian_min_events` calibration events, 100 in config, gets its own p10 and p90 shifts from its own calibration events. A thinner type, and `none`, take the shifts of all calibration events as before. This applies to all five models and both targets. p50 is still never shifted.
+  - `docs/forecast/group_shifts.csv` lists every type that got its own shifts, the number of calibration events behind them and the two factors. For LightGBM on remaining hours the p90 factor is 1.980 for Winter Storm and 1.838 for High Wind, against 1.056 for all events.
+  - `fct_restoration_predictions` keeps the one-shift values in four new columns, `remaining_p10_single_shift`, `remaining_p90_single_shift`, `t90_p10_single_shift` and `t90_p90_single_shift`. `forecast_metrics.sql` reports p90 coverage with them next to the new coverage, so the docs show both.
+  - The test year was scored once more after this change. Nothing was tuned on 2025.
+- **Evidence on the tuning weeks:** Overall p90 coverage stayed at 0.899 to 0.901 for every model. By storm type it was mixed. For LightGBM on remaining hours High Wind rose from 0.762 to 0.868, Tornado from 0.826 to 0.931 and Winter Storm from 0.915 to 0.965, but Heavy Snow fell from 0.855 to 0.783, Hail from 0.858 to 0.832 and Strong Wind from 0.975 to 0.932.
+- **Result on 2025:** Clean LightGBM p90 coverage of remaining hours is 92.0% with the new shifts and 92.1% with one shift. Winter Storm rose from 86.7% to 93.9%, High Wind from 87.7% to 95.1% and Tornado from 86.8% to 93.8%. Heavy Snow fell from 94.1% to 89.3%, Strong Wind from 94.3% to 89.5% and Hail from 95.5% to 90.2%. For T90, Heavy Snow fell from 94.4% to 86.9%. The ranges widen where storms run long, to a median 45.67 hours for Winter Storm.
+- **Row order:** The first rerun after the dbt build gave XGBoost AFT a different number of rounds than the same settings had before, because LightGBM and XGBoost results depend on row order and the rebuilt table returned its rows in a new order. `load_events` now sorts by `event_id`. A second run without `--final` reproduced every tuning number of the final run, only the timings differed.
+- **Why:** One shift for all events is set mostly by events with no storm, which are 26,079 of the calibration events for remaining hours. Types that run long were under-covered by it, so a planner would trust the p90 least in the storms that matter most. The floor of 100 events keeps each type's 90th percentile from resting on a handful of events. I keep the per-type shifts as the main ones, because they fix the three largest misses and every type stays within a few points of 90%. The one-shift columns stay in the mart so the trade can be checked.
+- **Rows affected:** none in the event tables. `fct_restoration_predictions` keeps 315,050 rows with four new columns.
+
+## D-141: Unverified events in the marts
+
+- **What:** A dbt seed, `dbt/seeds/unverified_events.csv`, lists events whose numbers I keep but do not trust, with the reason and the decisions behind it. `fct_outage_events` joins it and gains `is_unverified` and `unverified_reason`. A test checks that every unverified event has a reason and no other event has one.
+- **Why:** D-124 and D-130 keep the Los Angeles event of January 2025 in the data with its seven readings of about 1.71 million, because no rule catches a plateau and a hand edit to silver would break the rebuild. A flag in the mart lets every page and query mark the event without changing any total. A seed keeps the list in git and reviewable, and a new entry needs no SQL change.
+- **Rows affected:** 1 of 635,418 events is flagged, 06037-202501071930. `tasks.py dbt-build` passed all 149 models, seeds and tests, and every reconcile line still matches gold.
+
+## D-142: Exports for Power BI
+
+- **What:** `scripts/export_gold.py`, run by `tasks.py export`, writes the marts to `data/gold_exports/` for Power BI.
+  - Small tables go to CSV under `summary/`, which git keeps. They are the dimensions, `fct_year_totals`, `fct_state_year`, `fct_utility_reliability` and `fct_oe417_incident`, the latest quality results of each layer, the Q6 results and the forecast importance. Together they take 1.6 MB.
+  - The three large tables go to Parquet with zstd compression, which git ignores. `fct_outage_events.parquet` holds 635,418 rows in 25.4 MB, `fct_restoration_predictions.parquet` 315,050 rows in 33.4 MB and `fct_county_year.parquet` 12,211 rows.
+  - The events file carries the winning storm from `fct_event_storm` on each row, so the report needs no second event table.
+  - `manifest.json`, which git keeps, records each file's rows, bytes, SHA-256 and column types. `export_gold.py --check` recomputes the hashes and fails if any file changed.
+  - Every query has a full sort order and the writers are fixed, so a second run gave the same 16 hashes.
+- **Why:** Power BI Desktop cannot reach the Free Edition warehouse without a gateway, and a file export keeps the report reproducible from the repo. CSV keeps the small tables readable in a diff. The large tables would pass GitHub's 50 MB limit as CSV and change every run, so they stay local and the manifest proves which version a report was built from. Sorted queries make the hash a real check, not noise.
+- **Rows affected:** none.
+
+## D-143: The Power BI semantic model
+
+- **What:** `powerbi/us_grid_outages.pbip` holds the model, which imports the 16 export files through one text parameter, `ExportFolder`. Every table's Power Query reads its file relative to it.
+  - The star has Years, Dates, States, Counties, Storm Types and Utilities as dimensions. The facts are Outage Events, County Years, State Years, Year Totals, Utility Reliability, OE-417 Incidents and Forecasts. Every relationship runs one way from dimension to fact, many to one. Forecasts hang off Outage Events by event ID.
+  - Counties link to States, so a state filter reaches events through their county. Years filters Dates and every yearly fact, so one year slicer works on every page.
+  - Dates is marked as the date table. It keeps only the study years, 1,461 of the 1,826 days in `dim_date`, since every event and incident starts by 2025. Without that the later days would add a blank year to the slicer.
+  - OE-417 Incidents link to Years by the summary year, not by start date, because 50 incidents give no start date.
+  - Quality Checks have no relationship. Most checks cover every year, so their year column is filtered on its own.
+  - Every table, column and measure has a description. Keys and duplicate columns are hidden. Event columns sit in display folders, and month name, day name and storm type have sort columns.
+- **Why:** The model mirrors the dbt marts, so a number on a page traces back to one mart and one query. One-way filters keep each path unambiguous. A parameter lets anyone who clones the repo point the report at their own copy of the exports in one place.
+- **Rows affected:** none.
+
+## D-144: Measures and the measure checks
+
+- **What:** A Metrics table holds 33 measures in display folders, each with a description.
+  - Customer Hours Lost, Events and Worst Event come from Outage Events. Worst Event breaks ties by event ID like Q1.
+  - Outage Hours per 1k Customers reads County Years when counties are filtered and State Years otherwise. That keeps Puerto Rico capped at the island total and Connecticut counted once, as D-073 and D-105 require. Grouped by storm type it divides the storm's customer-hours by all customers in the filter.
+  - The fixed cohort measures read Year Totals. The ratio to the first year is the times 2022 column of Q2.
+  - The restoration measures leave out possible frozen feeds and events with empty slots, like Q4.
+  - The utility measures compare one utility row with its peers in the same year, standard and size band, with at least five peers, like Q5.
+  - The forecast measures use LightGBM unless a model is picked, and a disconnected Forecast Target table switches between remaining hours and hours to T90.
+  - Footnote measures return [1] for Beryl, [2] for unverified events, [3] for Puerto Rico regions and [4] for Connecticut planning regions. Footnote Text joins the matching notes. Title measures name the picked metric, years and region.
+  - Two field parameters, Metric and Grouping, switch a visual between four measures and three groupings.
+- **Checks:** `powerbi/measure_checks/` holds nine DAX queries and the values each must return, copied from `docs/findings.md` and `docs/forecast_results.md`. All nine match. Two problems showed up only there.
+  - The share of utilities above twice their peer median came out about half a point high. MEDIANX over the peer rows gave a lower median in the two peer groups that hold blank SAIDI values. The measures now drop blank rows before the median.
+  - The forecast check took 7.4 seconds. Moving the model and target choices into CALCULATE filters brought it to 1.8 seconds for all 50 values. The utility shares of four years take 1.2 seconds.
+- **Why:** Measures and not calculated columns keep every number following the slicers. Each measure copies the filters of the SQL behind its published number, and the checks prove it, so the dashboard and the docs cannot drift apart unnoticed.
+- **Rows affected:** none.
+
+## D-145: Theme and page backgrounds
+
+- **What:** `powerbi/theme.json` is a dark theme. The page is #0B0F14, cards are #151B23, text is #E8EDF2 with #9AA5B1 for labels, and the one accent is amber #FFB000. Fonts are Segoe UI throughout.
+  - Six data colors serve storm types or other categories, #338CED, #E76624, #00A888, #9887EF, #E24D8B and #0AAC23, then three greys for context. Default bars are grey #6E7A88, so only the accent or a storm color draws the eye.
+  - `scripts/powerbi_backgrounds.py` draws one 1920 by 1080 SVG per page into `powerbi/backgrounds/`, plus a 480 by 270 tooltip page. Each has a header band, a filter strip, card areas and a footnote strip on a 12 column grid with 32 pixel margins and 16 pixel gutters. The script prints every card's position, which `powerbi/dashboard_plan.md` uses.
+- **Why:** I checked the six colors with a palette validator for color blind safety. The closest pair under any color blindness differs by a ΔE of 10.1, the closest under normal vision by 20.1, and every color has at least 3 to 1 contrast on the card color. Eight colors failed, so storm types beyond six fold into grey. The first context grey had 2.96 to 1 contrast, so I lightened it to 3.96 to 1. A drawn grid keeps every page aligned without measuring by hand in Desktop.
+- **Rows affected:** none.
+
+## D-146: The Power BI project in git
+
+- **What:** The report is saved as a Power BI project (PBIP), which stores the model as TMDL text and the report as JSON. `.gitignore` leaves out `.pbi/cache.abf`, the imported data, and `.pbi/localSettings.json`, which is per machine.
+- **Why:** Text files show each model change in a diff and keep data out of git. The model holds no credentials, since it reads local files. The `ExportFolder` parameter holds my local path, so anyone else changes that one value after cloning.
+- **Rows affected:** none.

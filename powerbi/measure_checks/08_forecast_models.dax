@@ -1,0 +1,15 @@
+// Every model on clean 2025 events for both targets. Expected values in 08_forecast_models.csv
+// come from the clean rows of the model table in docs/forecast_results.md.
+EVALUATE
+CALCULATETABLE(
+    ADDCOLUMNS(
+        CROSSJOIN(VALUES('Forecast Target'[Target]), VALUES(Forecasts[Model])),
+        "Events", [Forecast Events],
+        "Median error hours", ROUND([Forecast Median Error], 2),
+        "Mean log error", ROUND([Forecast Mean Log Error], 3),
+        "p90 coverage pct", ROUND([Forecast p90 Coverage] * 100, 1),
+        "Single shift p90 coverage pct", ROUND([Forecast p90 Coverage One Shift] * 100, 1)
+    ),
+    Forecasts[Is suspect] = FALSE()
+)
+ORDER BY 'Forecast Target'[Target], Forecasts[Model]

@@ -1,0 +1,25 @@
+Target,Storm type so far,Events,p90 coverage pct,Single shift p90 coverage pct
+Hours to T90,none,50355,91.4,91.7
+Hours to T90,Thunderstorm Wind,3940,93.1,91.9
+Hours to T90,High Wind,743,93.1,88.6
+Hours to T90,Winter Storm,588,94.4,87.8
+Hours to T90,Flash Flood,513,91.8,92.0
+Hours to T90,Strong Wind,293,90.4,93.5
+Hours to T90,Winter Weather,279,97.5,95.3
+Hours to T90,Flood,252,92.5,89.3
+Hours to T90,Heavy Snow,251,86.9,94.4
+Hours to T90,Hail,246,94.7,94.7
+Hours to T90,Tornado,212,95.8,85.8
+Hours to T90,Blizzard,140,92.1,92.1
+Remaining hours,none,53657,91.7,92.1
+Remaining hours,Thunderstorm Wind,4165,94.0,92.8
+Remaining hours,High Wind,788,95.1,87.7
+Remaining hours,Winter Storm,638,93.9,86.7
+Remaining hours,Flash Flood,574,92.5,93.2
+Remaining hours,Strong Wind,315,89.5,94.3
+Remaining hours,Winter Weather,300,96.7,95.0
+Remaining hours,Flood,276,93.8,94.2
+Remaining hours,Heavy Snow,272,89.3,94.1
+Remaining hours,Hail,265,90.2,95.5
+Remaining hours,Tornado,227,93.8,86.8
+Remaining hours,Blizzard,143,90.9,90.9

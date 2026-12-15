@@ -1,0 +1,11 @@
+Target,Model,Events,Median error hours,Mean log error,p90 coverage pct,Single shift p90 coverage pct
+Hours to T90,baseline,58214,1.75,0.923,91.5,91.7
+Hours to T90,lightgbm,58214,1.56,0.829,91.6,91.6
+Hours to T90,random_forest,58214,1.49,0.835,91.3,91.4
+Hours to T90,ridge,58214,1.60,0.849,91.8,91.8
+Hours to T90,xgboost_aft,58214,1.54,0.830,91.5,91.5
+Remaining hours,baseline,62052,1.25,0.960,91.9,92.0
+Remaining hours,lightgbm,62052,1.30,0.858,92.0,92.1
+Remaining hours,random_forest,62052,1.27,0.863,91.7,91.8
+Remaining hours,ridge,62052,1.40,0.883,92.0,92.1
+Remaining hours,xgboost_aft,62052,1.27,0.857,91.7,91.8

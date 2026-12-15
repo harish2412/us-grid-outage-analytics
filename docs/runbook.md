@@ -177,7 +177,7 @@ It runs `scripts/forecast_restoration.py --final`, which takes about ten minutes
 1. It reads the events in scope from `fct_restoration_features` and `fct_outage_events`.
 2. It trains every model on 2022 and 2023, tunes on the odd weeks of 2024 and calibrates on the even weeks. The log shows each model's scores on the tuning weeks.
 3. It scores 2025 and writes `fct_restoration_predictions` to `workspace.outages_marts`, through a Parquet file in the volume under `forecast/`.
-4. It writes `docs/forecast/permutation_importance.csv`, `docs/forecast/training_summary.csv` and `docs/forecast/model_spec.json`, and saves the LightGBM models as text and ONNX in `build/forecast/`, which git ignores.
+4. It writes `docs/forecast/permutation_importance.csv`, `docs/forecast/training_summary.csv`, `docs/forecast/group_shifts.csv` and `docs/forecast/model_spec.json`, and saves the LightGBM models as text and ONNX in `build/forecast/`, which git ignores.
 
 Without `--final` the script stops after step 2 and never reads 2025. I use that while changing the models, so the test year stays unseen until the design is fixed. Rerunning `--final` with the same code and config gives the same models, because every model has a fixed seed. Run `check-findings` afterwards, since the forecast docs read the new results.
 
@@ -196,6 +196,44 @@ It reruns every query and ends with exit code 1 if a table or a number in those 
 3. Run `check-findings` again until it passes, then commit the docs and the charts together.
 
 A new outside figure goes in `data/reference/public_reports.csv` with its publisher, date and URL before the prose quotes it.
+
+## Exports for Power BI
+
+The report reads files, not the warehouse (D-142). Export after every dbt build and forecast run.
+
+```
+uv run python tasks.py export
+```
+
+It writes the small tables to `data/gold_exports/summary/` as CSV and the three large ones to `data/gold_exports/` as Parquet, which git ignores. It rewrites `data/gold_exports/manifest.json` with each file's rows and hash. To check that the files on disk are the ones the manifest names, without exporting again:
+
+```
+uv run python scripts/export_gold.py --check
+```
+
+A changed CSV or manifest after an export means the marts changed. Commit them with the change that caused it.
+
+## Power BI
+
+The report is the Power BI project `powerbi/us_grid_outages.pbip` (D-143 to D-146). Git keeps the model and report definitions but not the imported data, so a fresh clone opens with empty tables.
+
+1. Run `tasks.py export` so the Parquet files exist.
+2. Open `powerbi/us_grid_outages.pbip` in Power BI Desktop.
+3. Under Transform data, Edit parameters, set `ExportFolder` to the full path of `data/gold_exports` in your clone.
+4. Refresh. Every table should load with the row count in `manifest.json`.
+5. Save. Only the definition files change, since `.pbi/cache.abf` and `.pbi/localSettings.json` stay out of git.
+
+### Measure checks
+
+`powerbi/measure_checks/` holds nine DAX queries, each with a CSV of the values it must return, copied from `docs/findings.md` and `docs/forecast_results.md` (D-144). Rerun them after a refresh, after changing a measure and after `check-findings` changed a published number.
+
+1. In Power BI Desktop open the DAX query view.
+2. Paste a `.dax` file and run it.
+3. Compare the result with the `.csv` of the same name. Every row and every value must match.
+
+If the docs changed on purpose, update the CSV from the new docs, not from the query result, then rerun the query. If a query differs and the docs did not change, the measure or the model is wrong.
+
+The theme is `powerbi/theme.json`, under View, Themes, Browse for themes. The page backgrounds are in `powerbi/backgrounds/`. `uv run python scripts/powerbi_backgrounds.py` redraws them and prints every card's position. The page layout is in `powerbi/dashboard_plan.md`.
 
 ## Local runner
 

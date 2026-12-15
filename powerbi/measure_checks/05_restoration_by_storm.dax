@@ -1,0 +1,33 @@
+// How long large outages last, peaks of 10,000 or more, by storm type with at least 10 usable
+// events and over all large outages. Expected values in 05_restoration_by_storm.csv come from
+// the Q4 table in docs/findings.md.
+EVALUATE
+VAR ByType =
+    CALCULATETABLE(
+        ADDCOLUMNS(
+            VALUES('Storm Types'[Storm type]),
+            "Events", [Events],
+            "Events used", [Usable Events],
+            "Median hours", ROUND([Median Restoration Hours], 2),
+            "P90 hours", ROUND([P90 Restoration Hours], 2),
+            "Median T90 hours", ROUND([T90 Hours], 2),
+            "P90 T90 hours", ROUND([P90 T90 Hours], 2)
+        ),
+        'Outage Events'[Peak customers out] >= 10000
+    )
+VAR AllLarge =
+    CALCULATETABLE(
+        ROW(
+            "Storm type", "All large outages",
+            "Events", [Events],
+            "Events used", [Usable Events],
+            "Median hours", ROUND([Median Restoration Hours], 2),
+            "P90 hours", ROUND([P90 Restoration Hours], 2),
+            "Median T90 hours", ROUND([T90 Hours], 2),
+            "P90 T90 hours", ROUND([P90 T90 Hours], 2)
+        ),
+        'Outage Events'[Peak customers out] >= 10000
+    )
+RETURN
+    UNION(FILTER(ByType, [Events used] >= 10), AllLarge)
+ORDER BY [Median hours] DESC

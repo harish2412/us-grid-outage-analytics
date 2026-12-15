@@ -1,0 +1,15 @@
+// Customer-hours, events and storm match share by event start year, the fixed cohort trend of
+// Q2 and the largest event of each year. Expected values in 01_year_totals.csv come from
+// docs/findings.md (Q1, Q2 year totals and the storm match bullet).
+EVALUATE
+SUMMARIZECOLUMNS(
+    Years[Year],
+    "Customer hours lost", ROUND([Customer Hours Lost], 0),
+    "Events", [Events],
+    "Matched to storm pct", ROUND([Matched to Storm %] * 100, 1),
+    "Fixed cohort hours per 1k", ROUND([Fixed Cohort Hours per 1k], 1),
+    "Ratio to first year", ROUND([Fixed-Cohort Ratio to First Year], 2),
+    "Worst event", [Worst Event],
+    "Worst event customer hours", ROUND([Worst Event Customer Hours], 0)
+)
+ORDER BY Years[Year]

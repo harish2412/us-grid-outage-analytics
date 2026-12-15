@@ -1,0 +1,10 @@
+// Share of utilities more than twice their peer median SAIDI, with and without major event
+// days. Expected values in 06_utility_share.csv come from the Q5 share table in
+// docs/findings.md.
+EVALUATE
+SUMMARIZECOLUMNS(
+    Years[Year],
+    "Above twice with MED pct", ROUND([Share Above Twice Peer Median] * 100, 1),
+    "Above twice without MED pct", ROUND([Share Above Twice Peer Median without MED] * 100, 1)
+)
+ORDER BY Years[Year]

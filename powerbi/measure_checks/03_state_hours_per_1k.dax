@@ -1,0 +1,12 @@
+// The five states with the most outage hours per 1,000 customers each year. Expected values in
+// 03_state_hours_per_1k.csv come from the Q2 state table in docs/findings.md.
+EVALUATE
+GENERATE(
+    VALUES(Years[Year]),
+    TOPN(
+        5,
+        ADDCOLUMNS(VALUES(States[State abbr]), "Hours per 1k", ROUND([Outage Hours per 1k Customers], 1)),
+        [Hours per 1k], DESC
+    )
+)
+ORDER BY Years[Year], [Hours per 1k] DESC

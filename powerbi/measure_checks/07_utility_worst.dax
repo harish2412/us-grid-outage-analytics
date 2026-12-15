@@ -1,0 +1,22 @@
+// The ten utilities with 100,000 or more customers furthest above their peer median SAIDI in
+// 2025. Expected values in 07_utility_worst.csv come from the Q5 table in docs/findings.md.
+EVALUATE
+VAR UtilityRows =
+    CALCULATETABLE(
+        ADDCOLUMNS(
+            SUMMARIZE('Utility Reliability', Utilities[Utility name], 'Utility Reliability'[Utility number], 'Utility Reliability'[State abbr]),
+            "Ratio", ROUND([Utility SAIDI vs Peer Median], 2),
+            "Ratio without MED", ROUND([Utility SAIDI vs Peer Median without MED], 2)
+        ),
+        Years[Year] = 2025,
+        'Utility Reliability'[Customers] >= 100000
+    )
+RETURN
+    TOPN(
+        10,
+        FILTER(UtilityRows, NOT ISBLANK([Ratio])),
+        [Ratio], DESC,
+        'Utility Reliability'[Utility number], ASC,
+        'Utility Reliability'[State abbr], ASC
+    )
+ORDER BY [Ratio] DESC, 'Utility Reliability'[Utility number], 'Utility Reliability'[State abbr]

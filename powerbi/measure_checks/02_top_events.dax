@@ -1,0 +1,17 @@
+// The 20 largest events by customer-hours with their storm type and footnote markers. Expected
+// values in 02_top_events.csv come from the Q1 table in docs/findings.md. Markers follow the
+// Footnote measures, [1] Beryl, [2] unverified, [3] Puerto Rico regions.
+EVALUATE
+TOPN(
+    20,
+    SELECTCOLUMNS(
+        'Outage Events',
+        "Event ID", 'Outage Events'[Event ID],
+        "Customer hours", ROUND('Outage Events'[Customer hours lost], 0),
+        "Storm type", 'Outage Events'[Storm event type],
+        "Markers", CALCULATE([Footnote Markers])
+    ),
+    [Customer hours], DESC,
+    [Event ID], ASC
+)
+ORDER BY [Customer hours] DESC, [Event ID]

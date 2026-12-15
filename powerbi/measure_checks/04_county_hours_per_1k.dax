@@ -1,0 +1,15 @@
+// The five rankable counties with the most outage hours per 1,000 customers each year. Expected
+// values in 04_county_hours_per_1k.csv come from the Q2 county table in docs/findings.md.
+EVALUATE
+GENERATE(
+    VALUES(Years[Year]),
+    TOPN(
+        5,
+        CALCULATETABLE(
+            ADDCOLUMNS(VALUES(Counties[FIPS code]), "Hours per 1k", ROUND([Outage Hours per 1k Customers], 1)),
+            'County Years'[Ranking eligible] = TRUE()
+        ),
+        [Hours per 1k], DESC
+    )
+)
+ORDER BY Years[Year], [Hours per 1k] DESC
