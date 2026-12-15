@@ -1,0 +1,70 @@
+data_year,utility_number,utility_name,part,service_type,data_type,state,ownership,ba_code,residential_revenue,residential_sales_mwh,residential_customers,commercial_revenue,commercial_sales_mwh,commercial_customers,industrial_revenue,industrial_sales_mwh,industrial_customers,transportation_revenue,transportation_sales_mwh,transportation_customers,total_revenue,total_sales_mwh,total_customers,sheet,source_row
+2024,1300,City of Bartow - (FL),A,Bundled,O,FL,Municipal,FPC,17056.5,157492,11613,8518,89833,1530,6484.1,64218,287,.,.,.,32058.6,311543,13430,States,80
+2024,3245,"Central Florida Elec Coop, Inc",A,Bundled,O,FL,Cooperative,SEC,56144,412201,32771,12861,104426,3312,6903,72824,911,.,.,.,75908,589451,36994,States,177
+2024,3502,"Choctawhatche Elec Coop, Inc",A,Bundled,O,FL,Cooperative,SOCO,109837.3,829925,57070,31435.6,270906,9407,1339,15545,2,0,0,0,142611.9,1116376,66479,States,205
+2024,3757,"Clay Electric Cooperative, Inc - (FL)",A,Bundled,O,FL,Cooperative,SEC,326753.7,2495611,171179,78068.3,723061,22773,28888.5,429338,34,.,.,.,433710.5,3648010,193986,States,225
+2024,5964,"Escambia River Elec Coop, Inc",A,Bundled,O,FL,Cooperative,SOCO,27476,179919,11914,6315,44596,1310,.,.,.,.,.,.,33791,224515,13224,States,389
+2024,6443,"Florida Keys El Coop Assn, Inc",A,Bundled,O,FL,Cooperative,FPL,60035,463854,28815,13781,99661,5175,27398,212323,532,.,.,.,101214,775838,34522,States,421
+2024,6452,Florida Power & Light Co,A,Bundled,O,FL,Investor Owned,FPL,9720848,70926801,5236277,5758038,53585736,653302,388560,4837136,15594,7246,66070,1,15874692,129415743,5905174,States,422
+2024,6455,"Duke Energy Florida, LLC",A,Bundled,O,FL,Investor Owned,FPC,3665224.1,22042842,1793067,1936988.4,15801970,214726,318169.2,3286894,1671,0,0,0,5920381.7,41131706,2009464,States,423
+2024,6457,Florida Public Utilities Co,A,Bundled,O,FL,Investor Owned,JEA,55947,310576,25560,47641,305971,4459,4625,77249,2,.,.,.,108213,693796,30021,States,424
+2024,6616,Fort Pierce Utilities Authority,A,Bundled,O,FL,Municipal,FMPP,32351,256414,24444,39273,329191,5233,.,.,.,.,.,.,71624,585605,29677,States,437
+2024,6909,Gainesville Regional Utilities,A,Bundled,O,FL,Municipal,GVL,129307.3,869643,92968,128812,789062,11529,22523,176908,12,.,.,.,280642.3,1835613,104509,States,455
+2024,7264,"Glades Electric Coop, Inc",A,Bundled,O,FL,Cooperative,SEC,31637,190738,14456,8847,42709,3557,15161,110139,519,.,.,.,55645,343586,18532,States,470
+2024,7785,"Gulf Coast Electric Coop, Inc",A,Bundled,O,FL,Cooperative,SOCO,44571.7,303810,21220,9623.7,74653,1548,.,.,.,.,.,.,54195.4,378463,22768,States,515
+2024,8795,City of Homestead - (FL),A,Bundled,O,FL,Municipal,HST,49731.3,404627,26052,7434.6,66945,2133,12669.4,165753,610,.,.,.,69835.3,637325,28795,States,555
+2024,9616,Beaches Energy Services,A,Bundled,O,FL,Municipal,FPL,54832,442908,30358,38357,289604,5618,.,.,.,.,.,.,93189,732512,35976,States,594
+2024,9617,JEA,A,Bundled,O,FL,Municipal,JEA,748256,6021884,470564,437728.1,4156854,61115,213552,2690679,203,351.9,3848,1,1399888,12873265,531883,States,595
+2024,10226,"Utility Board of the City of Key West, F",A,Bundled,O,FL,Municipal,FMPP,55404,394917,27264,51965,346391,4609,.,.,.,.,.,.,107369,741308,31873,States,635
+2024,10376,Kissimmee Utility Authority,A,Bundled,O,FL,Municipal,FMPP,141365,1069507,79281,76210.9,601873,12232,16633.4,150994,48,0,0,0,234209.3,1822374,91561,States,640
+2024,10620,City of Lake Worth Beach - (FL),A,Bundled,O,FL,Municipal,FMPP,38018.9,301807,24475,24065,177571,3367,0,0,0,0,0,0,62083.9,479378,27842,States,658
+2024,10623,City of Lakeland - (FL),A,Bundled,O,FL,Municipal,FMPP,195448,1714227,121604,85758,905593,14851,51547,701589,88,0,0,0,332753,3321409,136543,States,659
+2024,10857,"Lee County Electric Coop, Inc - (FL)",A,Bundled,O,FL,Cooperative,FPL,441966.2,3264831,231142,148052.9,1293951,26489,.,.,.,.,.,.,590019.1,4558782,257631,States,675
+2024,10868,City of Leesburg - (FL),A,Bundled,O,FL,Municipal,FPC,36733.8,284182,24482,25682.9,218812,4416,1107.3,8245,1,.,.,.,63524,511239,28899,States,676
+2024,13485,New Smyrna Beach City of,A,Bundled,O,FL,Municipal,FPL,34872,319280,27879,15571,143474,3611,.,.,.,.,.,.,50443,462754,31490,States,881
+2024,13955,City of Ocala,A,Bundled,O,FL,Municipal,FMPP,68469.2,565310,45171,25586.1,215595,10888,54207.8,580635,976,0,0,0,148263.1,1361540,57035,States,934
+2024,14606,"Peace River Electric Coop, Inc",A,Bundled,O,FL,Cooperative,SEC,100621,814932,57589,38529,359883,8626,169,738,18,0,0,0,139319,1175553,66233,States,1000
+2024,14610,Orlando Utilities Comm,A,Bundled,O,FL,Municipal,FMPP,447347.4,2935918,248683,377196.1,4392622,33499,.,.,.,.,.,.,824543.5,7328540,282182,States,1001
+2024,15776,Central Florida Tourism Oversight District,A,Bundled,O,FL,Municipal,FPC,14,122,9,109292,1163344,1554,.,.,.,.,.,.,109306,1163466,1563,States,1075
+2024,18304,"Sumter Electric Coop, Inc",A,Bundled,O,FL,Cooperative,SEC,367528.6,2808084,228855,44819.3,304004,22092,92054.8,1033135,1420,.,.,.,504402.7,4145223,252367,States,1279
+2024,18360,Suwannee Valley Elec Coop Inc,A,Bundled,O,FL,Cooperative,SEC,51648,344357,25934,15403,116808,3450,7948,102096,8,.,.,.,74999,563261,29392,States,1284
+2024,18445,City of Tallahassee - (FL),A,Bundled,O,FL,Municipal,TAL,161682.8,1189213,106946,157399.3,1596371,13274,.,.,.,.,.,.,319082.1,2785584,120220,States,1288
+2024,18449,"Talquin Electric Coop, Inc",A,Bundled,O,FL,Cooperative,SEC,108056.2,727858,53881,20865.2,166373,3376,9758,113188,4,.,.,.,138679.4,1007419,57261,States,1290
+2024,18454,Tampa Electric Co,A,Bundled,O,FL,Investor Owned,TEC,1506555.8,10269013,757280,901203.7,8413896,91286,162399.7,2018713,1310,0,0,0,2570159.2,20701622,849876,States,1291
+2024,19161,"Tri-County Electric Coop, Inc (FL)",A,Bundled,O,FL,Cooperative,SEC,33198.3,188475,18028,9251.6,54985,1625,10381.7,139571,298,0,0,0,52831.6,383031,19951,States,1351
+2024,20371,"West Florida El Coop Assn, Inc",A,Bundled,O,FL,Cooperative,SOCO,55465,339027,26357,10479,71363,3325,8701,119487,202,.,.,.,74645,529877,29884,States,1439
+2024,20885,Withlacoochee River Elec Coop,A,Bundled,O,FL,Cooperative,SEC,416094.5,3369193,229375,117991.2,1083177,28558,16810.6,309972,1706,.,.,.,550896.3,4762342,259639,States,1473
+2024,31833,Okefenoke Rural El Member Corp,A,Bundled,O,FL,Cooperative,SOCO,23803.6,170669,11088,2116.1,15583,591,0,0,0,.,.,.,25919.7,186252,11679,States,1544
+2024,57313,Tesla Inc.,A,Bundled,O,FL,Behind the Meter,FPL,3.1,35,10,0,0,0,0,0,0,0,0,0,3.1,35,10,States,1775
+2024,57313,Tesla Inc.,A,Bundled,O,FL,Behind the Meter,FPC,128,3009,436,0,0,0,0,0,0,0,0,0,128,3009,436,States,1776
+2024,57313,Tesla Inc.,A,Bundled,O,FL,Behind the Meter,SOCO,0,0,0,226.2,2310,267,0,0,0,0,0,0,226.2,2310,267,States,1777
+2024,57313,Tesla Inc.,A,Bundled,O,FL,Behind the Meter,SEC,40.5,617,245,0,0,0,0,0,0,0,0,0,40.5,617,245,States,1778
+2024,57313,Tesla Inc.,A,Bundled,O,FL,Behind the Meter,FMPP,3,43,12,0,0,0,0,0,0,0,0,0,3,43,12,States,1779
+2024,58124,City of Winter Park - (FL),A,Bundled,O,FL,Municipal,FPC,26182,192053,12137,23549,246081,2606,.,.,.,.,.,.,49731,438134,14743,States,1824
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,FPL,17333.2,81153,9848,.,.,.,.,.,.,.,.,.,17333.2,81153,9848,States,2023
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,FPC,9096.1,42587,4093,.,.,.,.,.,.,.,.,.,9096.1,42587,4093,States,2024
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,GVL,42.2,198,19,.,.,.,.,.,.,.,.,.,42.2,198,19,States,2025
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,HST,536.9,2513,242,.,.,.,.,.,.,.,.,.,536.9,2513,242,States,2026
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,JEA,269.3,1261,121,.,.,.,.,.,.,.,.,.,269.3,1261,121,States,2027
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,TEC,2802,13119,1261,.,.,.,.,.,.,.,.,.,2802,13119,1261,States,2028
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,SEC,1800.6,8430,810,.,.,.,.,.,.,.,.,.,1800.6,8430,810,States,2029
+2024,59579,Sunnova,A,Bundled,O,FL,Behind the Meter,FMPP,81,379,36,.,.,.,.,.,.,.,.,.,81,379,36,States,2030
+2024,59647,Sunrun Inc.,A,Bundled,O,FL,Behind the Meter,FPL,2221,17189,1513,.,.,.,.,.,.,.,.,.,2221,17189,1513,States,2150
+2024,59647,Sunrun Inc.,A,Bundled,O,FL,Behind the Meter,FPC,24317.3,137097,10651,.,.,.,.,.,.,.,.,.,24317.3,137097,10651,States,2151
+2024,59647,Sunrun Inc.,A,Bundled,O,FL,Behind the Meter,TEC,5259.9,31175,2233,.,.,.,.,.,.,.,.,.,5259.9,31175,2233,States,2152
+2024,60025,Greenbacker Renewable Energy Corporation,A,Bundled,O,FL,Behind the Meter,GVL,0,0,0,87,458,1,0,0,0,0,0,0,87,458,1,States,2279
+2024,60981,"TerraForm US Energy Services, LLC",A,Bundled,O,FL,Behind the Meter,FPC,0,0,0,195,679,3,0,0,0,0,0,0,195,679,3,States,2332
+2024,61823,"Greenskies Renewable Energy, LLC",A,Bundled,O,FL,Behind the Meter,GVL,.,.,.,784.3,2340,1,.,.,.,.,.,.,784.3,2340,1,States,2386
+2024,66026,"Palmetto Solar, LLC",A,Bundled,O,FL,Behind the Meter,FPL,340,2635,40,.,.,.,.,.,.,.,.,.,340,2635,40,States,2564
+2024,66026,"Palmetto Solar, LLC",A,Bundled,O,FL,Behind the Meter,FPC,311.5,2414,36,.,.,.,.,.,.,.,.,.,311.5,2414,36,States,2565
+2024,66026,"Palmetto Solar, LLC",A,Bundled,O,FL,Behind the Meter,TEC,1346.6,10436,157,.,.,.,.,.,.,.,.,.,1346.6,10436,157,States,2566
+2024,66026,"Palmetto Solar, LLC",A,Bundled,O,FL,Behind the Meter,FMPP,978,7580,114,.,.,.,.,.,.,.,.,.,978,7580,114,States,2567
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,FPL,4042.7,32447,-8273,6291.7,49738,896,0,0,0,0,0,0,10334.4,82185,-7377,States,2675
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,FPC,41892.2,342123,14456,40115,398246,5965,5612.1,39979,154,0,0,0,87619.3,780348,20575,States,2676
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,GVL,0,0,-19,0,0,-2,0,0,0,0,0,0,0,0,-21,States,2677
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,HST,0,0,-242,0,0,0,0,0,0,0,0,0,0,0,-242,States,2678
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,JEA,0,0,-121,0,0,0,0,0,0,0,0,0,0,0,-121,States,2679
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,SOCO,1573.9,10412,994,2979.1,19927,58,0,0,0,0,0,0,4553,30339,1052,States,2680
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,TEC,0,0,-3651,450,2373,1,0,0,0,0,0,0,450,2373,-3650,States,2681
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,SEC,0,0,-1055,0,0,0,0,0,0,0,0,0,0,0,-1055,States,2682
+2024,99999,Adjustment 2024,A,Bundled,I,FL,,FMPP,6272.4,51648,3619,7236.6,58473,785,0,0,0,0,0,0,13509,110121,4404,States,2683

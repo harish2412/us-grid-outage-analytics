@@ -1,0 +1,2 @@
+event_month,date_began,time_began,date_restored,time_restored,area_affected,nerc_region,alert_criteria,event_type,demand_loss_mw,customers_affected,source_row
+December,12/22/2022,0.37777777777777777,12/25/2022,0,Tennessee: Alabama: Mississippi: Kentucky:,SERC,Firm load shedding of 100 Megawatts or more implemented under emergency operational policy.,Transmission Interruption,3200,Unknown,363

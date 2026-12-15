@@ -1,0 +1,36 @@
+data_year,utility_number,utility_name,state,ownership,ieee_saidi_with_med,ieee_saifi_with_med,ieee_caidi_with_med,ieee_saidi_without_med,ieee_saifi_without_med,ieee_caidi_without_med,ieee_saidi_los_removed,ieee_saifi_los_removed,ieee_caidi_los_removed,ieee_customers,ieee_highest_voltage,ieee_recorded_automatically,other_saidi_with_med,other_saifi_with_med,other_caidi_with_med,other_saidi_without_med,other_saifi_without_med,other_caidi_without_med,other_customers,other_inactive_accounts,other_momentary_interruptions,other_highest_voltage,other_recorded_automatically,sheet,source_row
+2024,1300,City of Bartow - (FL),FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,66.89,0.59,113.37288,66.89,0.59,113.37288,13199,N,L,35,N,Reliability_States,48
+2024,3245,"Central Florida Elec Coop, Inc",FL,Cooperative,4439.851,4.767,931.37214,158.301,1.812,87.362583,4439.846,4.505,985.5374,36795,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,104
+2024,3502,"Choctawhatche Elec Coop, Inc",FL,Cooperative,278.328,1.596,174.39098,65.732,0.762,86.262467,238.798,1.241,192.42385,65293,12.5,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,127
+2024,3757,"Clay Electric Cooperative, Inc - (FL)",FL,Cooperative,2142,5.3,404.15094,174,2.8,62.142857,2076,4.6,451.30435,193326,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,142
+2024,6443,"Florida Keys El Coop Assn, Inc",FL,Cooperative,50.447,0.784,64.345663,23.268,0.526,44.235741,50.447,0.784,64.345663,34724,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,266
+2024,6452,Florida Power & Light Co,FL,Investor Owned,702.08,1.04,675.07692,45.69,0.44,103.84091,702.08,1.04,675.07692,5976022,24.9,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,267
+2024,6455,"Duke Energy Florida, LLC",FL,Investor Owned,2499.54,2.206,1133.0644,83.51,0.955,87.445026,2481.19,2.112,1174.8059,2016207,13,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,268
+2024,6457,Florida Public Utilities Co,FL,Investor Owned,.,.,.,.,.,.,.,.,.,.,.,,776.82,2.79,278.43011,204.78,1.58,129.60759,30199,N,L,12.5,N,Reliability_States,269
+2024,6616,Fort Pierce Utilities Authority,FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,44.6,0.87,51.264368,44.6,0.87,51.264368,29725,Y,F,15,Y,Reliability_States,274
+2024,6909,Gainesville Regional Utilities,FL,Municipal,743.98,2.127,349.77903,56.12,1.236,45.404531,743.98,2.127,349.77903,101488,12.5,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,286
+2024,7264,"Glades Electric Coop, Inc",FL,Cooperative,2250.2,5.74,392.02091,448.6,3.72,120.5914,1353.1,5.21,259.71209,18558,24.9,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,298
+2024,7785,"Gulf Coast Electric Coop, Inc",FL,Cooperative,828.147,4.851,170.71676,422.535,3.41,123.91056,.,.,.,21784,25,N,.,.,.,.,.,.,.,,,.,,Reliability_States,318
+2024,8795,City of Homestead - (FL),FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,70,0.564,124.11348,70,0.564,124.11348,26961,N,F,13.2,N,Reliability_States,347
+2024,9616,Beaches Energy Services,FL,Municipal,50.073,0.659,75.983308,.,.,.,.,.,.,35976,27,N,.,.,.,.,.,.,.,,,.,,Reliability_States,378
+2024,9617,JEA,FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,74.84,.,.,74.84,0.96,77.958333,527140,N,L,26,Y,Reliability_States,379
+2024,10226,"Utility Board of the City of Key West, F",FL,Municipal,43.33,1.3,33.330769,.,.,.,.,.,.,33782,13.8,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,407
+2024,10376,Kissimmee Utility Authority,FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,26.07,0.552,47.228261,26.07,0.552,47.228261,95461,N,L,13.2,Y,Reliability_States,411
+2024,10620,City of Lake Worth Beach - (FL),FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,418.859,5.065,82.696742,48.913,0.845,57.885207,27842,Y,L,26.4,N,Reliability_States,422
+2024,10623,City of Lakeland - (FL),FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,77.92,1.29,60.403101,64,1.09,58.715596,137077,N,L,12.5,N,Reliability_States,423
+2024,10857,"Lee County Electric Coop, Inc - (FL)",FL,Cooperative,.,.,.,.,.,.,.,.,.,.,.,,1711.43,2.387,716.97947,69.677,0.973,71.610483,257631,N,F,24.9,Y,Reliability_States,434
+2024,10868,City of Leesburg - (FL),FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,.,.,.,80.744,0.949,85.083246,28899,N,L,12.5,Y,Reliability_States,435
+2024,13485,New Smyrna Beach City of,FL,Municipal,2858,2.32,1231.8966,73.6,1.01,72.871287,2858,2.32,1231.8966,30584,23,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,557
+2024,13955,City of Ocala,FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,541.713,2.208,245.34103,72.631,0.097,748.7732,58768,N,L,12.5,Y,Reliability_States,593
+2024,14606,"Peace River Electric Coop, Inc",FL,Cooperative,1460.4,5.83,250.49743,90,1.13,79.646018,1443.17,3.67,393.23433,68796,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,637
+2024,14610,Orlando Utilities Comm,FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,54.8,0.79,69.367089,37.6,0.61,61.639344,284937,N,L,34.5,Y,Reliability_States,638
+2024,18304,"Sumter Electric Coop, Inc",FL,Cooperative,.,.,.,.,.,.,.,.,.,.,.,,965.07,1.95,494.90769,70.35,1.07,65.747664,252543,N,L,25,Y,Reliability_States,801
+2024,18360,Suwannee Valley Elec Coop Inc,FL,Cooperative,7274.8,9.204,790.39548,291.182,4.169,69.844567,6895.3,8.384,822.43559,28695,24.9,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,806
+2024,18445,City of Tallahassee - (FL),FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,149.04,2.14,69.64486,.,.,.,127141,N,F,12.5,Y,Reliability_States,808
+2024,18449,"Talquin Electric Coop, Inc",FL,Cooperative,2516.72,5.826,431.98078,236.437,3.393,69.683761,2247.07,5.129,438.11074,55496,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,810
+2024,18454,Tampa Electric Co,FL,Investor Owned,4239.69,3.56,1190.9242,70.14,1.03,68.097087,4239.69,3.56,1190.9242,869995,13.2,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,811
+2024,19161,"Tri-County Electric Coop, Inc (FL)",FL,Cooperative,8347.26,7.6,1098.3237,1369.9,3.48,393.64943,6973.7,7.56,922.44709,19948.3,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,829
+2024,20371,"West Florida El Coop Assn, Inc",FL,Cooperative,568.48,3.152,180.35533,184.12,2.384,77.231544,367.51,2.801,131.20671,29314,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,889
+2024,20885,Withlacoochee River Elec Coop,FL,Cooperative,1322.73,2.79,474.09677,78.7,1.18,66.694915,1306.4,2.53,516.36364,260730,25,N,.,.,.,.,.,.,.,,,.,,Reliability_States,909
+2024,31833,Okefenoke Rural El Member Corp,FL,Cooperative,1406.485,4.865,289.10277,234.331,2.827,82.890343,1406.485,4.865,289.10277,11921,25,Y,.,.,.,.,.,.,.,,,.,,Reliability_States,946
+2024,58124,City of Winter Park - (FL),FL,Municipal,.,.,.,.,.,.,.,.,.,.,.,,25.91,.,.,25.7,.,.,15018,Y,L,12.5,N,Reliability_States,966

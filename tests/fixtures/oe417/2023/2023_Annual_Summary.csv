@@ -1,0 +1,2 @@
+event_month,date_began,time_began,date_restored,time_restored,area_affected,nerc_region,alert_criteria,event_type,demand_loss_mw,customers_affected,source_row
+December,45275,0.5784722222222222,45275,0.5951388888888889,LUMA Energy,N/A,Firm load shedding of 100 Megawatts or more implemented under emergency operational policy,- Generator loss or failure,120,126197,333
