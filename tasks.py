@@ -7,13 +7,15 @@ Targets run in the order given and the run stops at the first failure.
     setup     check the locked environment and that .env exists
     download  download every raw source into data/raw/ and skip files already there
     profile   refresh the data profiles in docs/
-    test      run the synthetic tests. With --real, also rebuild and check the DuckDB test database
+    test      run ruff, sqlfluff and the fast pytest suite, as CI does. With --real, also make the
+              Parquet copies and run the slow tests that rebuild the DuckDB test database
     quality   run the quality gates on the DuckDB test database
     pipeline  run the pipeline on Databricks with its quality gates and compare step
     export    write the Power BI exports (not built yet)
     dbt       build and test the dbt models (not built yet)
     all       setup, download, test, pipeline, export and dbt
-    clean     delete git-ignored build outputs. With --raw, also delete data/raw/ and every download
+    clean     delete git-ignored caches. With --raw, also delete data/raw/, which holds every
+              download, the Parquet copies and the DuckDB test database
 """
 
 from __future__ import annotations
@@ -41,13 +43,6 @@ NOT_BUILT = {
     "dbt": "The dbt project is not built yet, so there is nothing to run.",
 }
 SOURCES = ["eaglei", "noaa_storms", "nws_zones", "eia861", "oe417"]
-# Each test script and the flag that runs it on the real data, in build order.
-TESTS = {
-    "test_silver_duckdb.py": "--all-years",
-    "test_gold_events_duckdb.py": "--real",
-    "test_sources_duckdb.py": "--real",
-    "test_gold_storms_reliability_duckdb.py": "--real",
-}
 MB = 1_000_000
 
 
@@ -55,8 +50,14 @@ def script(name: str, *args: str) -> list[str]:
     return [sys.executable, str(SCRIPTS / name), *args]
 
 
+def module(name: str, *args: str) -> list[str]:
+    return [sys.executable, "-m", name, *args]
+
+
 # The Parquet copies feed the source profile and the real tests, as well as Databricks.
 CONVERT = script("run_databricks.py", "--steps", "convert")
+# The same checks as .github/workflows/ci.yml.
+LINT = [module("ruff", "check", "."), module("sqlfluff", "lint", "sql/databricks")]
 
 
 def commands(target: str, real: bool) -> list[list[str]]:
@@ -67,15 +68,17 @@ def commands(target: str, real: bool) -> list[list[str]]:
     if target == "profile":
         return [script("profile_eaglei.py"), CONVERT, script("profile_sources.py")]
     if target == "test" and real:
-        return [CONVERT, *(script(name, flag) for name, flag in TESTS.items())]
+        return [CONVERT, *LINT, module("pytest")]
     if target == "test":
-        return [script(name) for name in TESTS]
+        return [*LINT, module("pytest", "-m", "not slow")]
     if target == "quality":
         return [script("quality.py")]
     return [script("run_databricks.py")]
 
 
 def command_name(command: list[str]) -> str:
+    if command[0] == sys.executable and command[1] == "-m":
+        return " ".join(command[2:])
     if command[0] == sys.executable:
         return " ".join([Path(command[1]).name, *command[2:]])
     return " ".join(command)
@@ -113,25 +116,28 @@ def check_env(log: RunLog) -> None:
 
 
 def build_outputs(raw: bool) -> list[Path]:
-    cfg = load_config()
     names = [
         ".pytest_cache",
         ".ruff_cache",
         "dbt/target",
         "dbt/dbt_packages",
+        "__pycache__",
         "scripts/__pycache__",
         "tests/__pycache__",
     ]
     paths = [PROJECT_ROOT / name for name in names]
-    paths += [
-        PROJECT_ROOT / cfg["duckdb"]["temp_directory"],
-        PROJECT_ROOT / cfg["databricks"]["parquet_dir"],
-        PROJECT_ROOT / cfg["databricks"]["eia861_parquet_dir"],
-        PROJECT_ROOT / cfg["databricks"]["oe417_parquet_dir"],
-    ]
+    # The Parquet copies and the DuckDB test database take minutes to rebuild, so they go
+    # only with --raw, together with the downloads.
     if raw:
+        cfg = load_config()
         raw_dir = PROJECT_ROOT / "data" / "raw"
-        paths = [path for path in paths if not path.is_relative_to(raw_dir)] + [raw_dir]
+        rebuilt = [
+            PROJECT_ROOT / cfg["duckdb"]["temp_directory"],
+            PROJECT_ROOT / cfg["databricks"]["parquet_dir"],
+            PROJECT_ROOT / cfg["databricks"]["eia861_parquet_dir"],
+            PROJECT_ROOT / cfg["databricks"]["oe417_parquet_dir"],
+        ]
+        paths += [path for path in rebuilt if not path.is_relative_to(raw_dir)] + [raw_dir]
     return [path for path in paths if path.exists()]
 
 
@@ -184,10 +190,12 @@ def main() -> int:
     )
     parser.add_argument("targets", nargs="+", choices=TARGETS, metavar="target")
     parser.add_argument(
-        "--real", action="store_true", help="test: also rebuild and check the DuckDB test database"
+        "--real", action="store_true", help="test: also run the slow tests on the full data"
     )
     parser.add_argument(
-        "--raw", action="store_true", help="clean: also delete data/raw/ and every download"
+        "--raw",
+        action="store_true",
+        help="clean: also delete data/raw/, the Parquet copies and the DuckDB test database",
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="clean: list what would go and delete nothing"

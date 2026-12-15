@@ -1,5 +1,7 @@
 # US Grid Outage Analytics
 
+[![CI](https://github.com/harish2412/us-grid-outage-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/harish2412/us-grid-outage-analytics/actions/workflows/ci.yml)
+
 ## Overview
 
 ## Questions Answered
@@ -35,17 +37,17 @@ uv run python tasks.py <target> [<target> ...]
 | `setup` | Checks the locked environment and that `.env` exists |
 | `download` | Downloads EAGLE-I, NOAA Storm Events, the NWS zone files, EIA-861 and OE-417 into `data/raw/`. Files already there are skipped. |
 | `profile` | Refreshes the tables in `docs/data_profile.md` and `docs/data_profile_sources.md` |
-| `test` | Runs the synthetic tests for every SQL layer and a one-month silver sample. With `--real` it also rebuilds the DuckDB test database from all three years and checks it. |
+| `test` | Runs ruff, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all three years and check it. |
 | `quality` | Runs the quality gates on the DuckDB test database |
 | `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB |
 | `export` | Writes the Power BI exports (not built yet) |
 | `dbt` | Builds and tests the dbt models (not built yet) |
 | `all` | Runs setup, download, test, pipeline, export and dbt in that order |
-| `clean` | Deletes git-ignored build outputs. With `--raw` it also deletes `data/raw/` and every download. With `--dry-run` it only lists them. |
+| `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
 
 Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
 
-`clean` never deletes the downloads unless I pass `--raw`. It asks git about each path first and keeps anything git does not ignore. It never touches `logs/` or `.venv/`.
+`clean` keeps the downloads, the Parquet copies and the DuckDB test database unless I pass `--raw`, because they take minutes to rebuild. It asks git about each path first and keeps anything git does not ignore. It never touches `logs/` or `.venv/`.
 
 ## Data Quality
 
@@ -59,6 +61,16 @@ The pipeline builds one layer at a time. Bronze comes first, then silver, then g
 - Every reading that qualifies for an event sits in exactly one outage event, and each event's customer-hours equal the sum of its readings.
 
 Every result goes to `gold_quality_results` with the time of the run, so the table keeps a history of every run. The same table holds the counts behind the footnotes in my findings, like the NOAA events filed in marine zones. `uv run python tasks.py quality` runs the same checks on the local DuckDB copy. The cleaning decisions behind each rule are in `docs/decisions.md`.
+
+## Testing
+
+The tests run the real SQL files in DuckDB, which stands in for Databricks.
+
+- `tests/test_synthetic.py` runs the synthetic cases in `scripts/test_*_duckdb.py`. Every made-up reading there has a known answer.
+- `tests/test_fixture_pipeline.py` builds every layer from a small cut of the real data in `tests/fixtures/`, with the quality gates in between. It checks each cleaning rule, event, storm match and ranking exactly. `tests/fixtures/README.md` lists the cases and credits the sources.
+- `tests/test_full_data.py` rebuilds the test database from all the downloads and checks every table against `config/pipeline.yml`. It is marked slow and runs only with `tasks.py test --real`.
+
+GitHub Actions runs ruff, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.
 
 ## Key Findings
 
