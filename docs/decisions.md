@@ -1392,3 +1392,49 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Why:** One formatter means no style choices in review, and a diff only shows real changes. The format commit stands alone so it is easy to skip in `git blame`.
 - **Check:** `ruff check .` and all 27 fast tests pass after the format.
 - **Rows affected:** none.
+
+## D-097: The pipeline runs as a Databricks job from an Asset Bundle
+
+- **What:** `databricks.yml` defines a Databricks Asset Bundle with one job, `us-grid-outage-pipeline`. It has seven SQL tasks on the Serverless Starter Warehouse, each waiting for the one before. They are bronze, the bronze gate, silver (02 and 04), the silver gate, gold events (03), gold storms and reliability (05) and the gold gate. `docs/runbook.md` explains how to deploy it, run it and repair a run.
+  - **Rendered SQL.** The SQL files hold `${name}` placeholders, so the job cannot run them as they are. `scripts/build_job_sql.py` renders them from config into `build/databricks/`, which git ignores, and the bundle uploads only that folder. Each file holds the same statements the local runner sends, and the script refuses a statement on any object outside `workspace.outages`, with the same check as `run_databricks.py`.
+  - **Config stays the one source.** Retries, timeout and schedule live in `config/pipeline.yml` under `databricks.job`. The build script writes them into `.databricks/bundle/dev/variable-overrides.json`, which the CLI reads on deploy, so `databricks.yml` repeats no value. The warehouse is looked up by name, so no ID is committed.
+  - **Sign-in.** The bundle uses my existing CLI profile, named in config, which signs in with OAuth. It needs no token from `.env`. `databricks.yml` names no host either, because the repo is public.
+  - **Settings.** Each task retries once after 60 seconds and fails after 3,600 seconds. Only one run may go at a time. The schedule is daily at 06:00 UTC and starts paused. The dev target runs in development mode, which puts my user name in front of the job name and keeps schedules paused.
+  - **Targets.** `tasks.py job-deploy` builds, validates with `--strict` and deploys. `tasks.py job-run` starts one run through `scripts/run_job.py`, prints each task with its result, attempt and duration, then runs the compare step.
+- **Why:** A job gives me retries, a run history, a schedule and a repair button on the platform, without my laptop staying on. SQL tasks on the warehouse match how the pipeline already runs, and the bundle keeps the job definition in git next to the SQL.
+- **Free Edition:** it allowed the bundle, the job and SQL tasks with no change. `tasks.py pipeline` stays as the local runner and does the upload, which the job does not.
+- **Rows affected:** none.
+
+## D-098: How the job's quality gates stop a run
+
+- **What:** each gate task runs one rendered file. It holds the setup section of `90_quality_checks.sql` for bronze only, a delete of this run's rows for the layer, that layer's checks, and a last statement from `91_job_gate.sql`. That statement calls `RAISE_ERROR` when the layer has no results or any failed check. The error fails the task, so the job stops before the next layer.
+  - Every job task runs in its own session, so the three gates cannot share a time from Python as the local runner does. Each gate task gets the parameter `run_started_at` with the value `{{job.start_time.iso_datetime}}`, the job's start time in UTC. It reaches the SQL as the named marker `:run_started_at`.
+  - A marker cannot sit inside a quoted literal, so `${run_started_at}` in `90_quality_checks.sql` now stands for a whole timestamp expression. `quality.sections()` fills `TIMESTAMP '<time>'` for the local runners, and the build script fills `CAST(:run_started_at AS TIMESTAMP)`. The local rendered SQL is the same as before.
+  - A retried or repaired gate writes its checks again. The delete first removes this run's rows for that layer, so each check keeps one row.
+- **Why:** a gate must fail the task itself, or the job would carry on past bad data. One time stamp for the whole run keeps the compare step and `tests/test_full_data.py` working, since both read the latest run as one set of rows.
+- **Check:** with a run time that has no rows, the check statement failed with `USER_RAISED_EXCEPTION` and the message "No quality results were written for the silver layer". Running the whole silver gate a second time for the first job run left 29 silver rows, not 58. The start time carries milliseconds, like 00:29:21.430. My first try of that test passed the time without them and wrote 29 silver rows under a separate time stamp. I deleted exactly those rows by their time stamp and layer.
+- **Rows affected:** none in the pipeline tables.
+
+## D-099: Databricks matches DuckDB after the SQL lint fixes
+
+- **What:** I ran `uv run python tasks.py pipeline` after the D-093 lint fixes and the D-095 defaults, which had not run on Databricks before.
+- **Result:** all three gates passed, with 30, 29 and 79 checks (49 with limits) and none failed. All 229 rows of the compare step match DuckDB. The whole run took 316 seconds, against 287 in D-089.
+- **Rows affected:** none.
+
+## D-100: The first job run
+
+- **What:** I deployed the job with `tasks.py job-deploy` and started one run with `tasks.py job-run`. Run 672795030911924 finished with SUCCESS in 233 seconds. Every task passed on its first attempt, so no retry was needed.
+
+| Task | Seconds |
+|---|---|
+| bronze | 54.5 |
+| bronze_gate | 9.3 |
+| silver | 111.0 |
+| silver_gate | 9.0 |
+| gold_events | 11.9 |
+| gold_storms_reliability | 16.6 |
+| gold_gate | 19.0 |
+
+- **Comparison:** the compare step after the run matched all 229 rows. The latest run in `gold_quality_results` has 30 bronze, 29 silver and 79 gold rows under one time stamp, so all three gates shared the job's start time.
+- **Speed:** the job took 233 seconds. In the D-099 run, the SQL step of the local runner took 282 seconds, from the first bronze table to the end of the gold gate. I think most of the gap is the runner's extra work, with one round trip per statement and a row count after every table.
+- **Rows affected:** none beyond the new history rows in `gold_quality_results`.

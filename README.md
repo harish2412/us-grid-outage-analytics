@@ -37,9 +37,11 @@ uv run python tasks.py <target> [<target> ...]
 | `setup` | Checks the locked environment and that `.env` exists |
 | `download` | Downloads EAGLE-I, NOAA Storm Events, the NWS zone files, EIA-861 and OE-417 into `data/raw/`. Files already there are skipped. |
 | `profile` | Refreshes the tables in `docs/data_profile.md` and `docs/data_profile_sources.md` |
-| `test` | Runs ruff, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all three years and check it. |
+| `test` | Runs the ruff lint and format checks, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all three years and check it. |
 | `quality` | Runs the quality gates on the DuckDB test database |
 | `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB |
+| `job-deploy` | Renders the SQL from config and deploys the Databricks job in `databricks.yml` |
+| `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB |
 | `export` | Writes the Power BI exports (not built yet) |
 | `dbt` | Builds and tests the dbt models (not built yet) |
 | `all` | Runs setup, download, test, pipeline, export and dbt in that order |
@@ -48,6 +50,8 @@ uv run python tasks.py <target> [<target> ...]
 Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
 
 `clean` keeps the downloads, the Parquet copies and the DuckDB test database unless I pass `--raw`, because they take minutes to rebuild. It asks git about each path first and keeps anything git does not ignore. It never touches `logs/` or `.venv/`.
+
+On Databricks the pipeline also runs as a job, defined as a Databricks Asset Bundle in `databricks.yml`. It has one SQL task per layer step and a quality gate task after each layer. Its daily schedule starts paused. `docs/runbook.md` explains how to deploy it, run it, repair a failed run and handle a failed quality gate.
 
 ## Data Quality
 
@@ -70,7 +74,7 @@ The tests run the real SQL files in DuckDB, which stands in for Databricks.
 - `tests/test_fixture_pipeline.py` builds every layer from a small cut of the real data in `tests/fixtures/`, with the quality gates in between. It checks each cleaning rule, event, storm match and ranking exactly. `tests/fixtures/README.md` lists the cases and credits the sources.
 - `tests/test_full_data.py` rebuilds the test database from all the downloads and checks every table against `config/pipeline.yml`. It is marked slow and runs only with `tasks.py test --real`.
 
-GitHub Actions runs ruff, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.
+GitHub Actions runs the ruff checks, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.
 
 ## Key Findings
 
