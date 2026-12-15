@@ -13,7 +13,9 @@ from forecast_restoration import (
     design,
     design_spec,
     export_models,
+    group_shifts,
     prepare,
+    row_shifts,
 )
 
 CFG = {
@@ -133,6 +135,27 @@ def test_calibrated_quantiles_never_cross() -> None:
     out = calibrated(raw, (1.5, -1.5))
     assert (out[:, 0] <= out[:, 1]).all() and (out[:, 1] <= out[:, 2]).all()
     assert out[0].tolist() == [2.0, 2.0, 2.0]
+
+
+def test_group_shifts_cover_each_storm_type() -> None:
+    rng = np.random.default_rng(2)
+    # Wind events run longer than the raw p90 promises, rain events shorter. One shift for both
+    # would cover the pair but neither type.
+    y = np.concatenate([rng.normal(1.0, 1, 500), rng.normal(-1.0, 1, 500), rng.normal(0, 1, 20)])
+    storms = np.array(["wind"] * 500 + ["rain"] * 500 + ["hail"] * 20)
+    raw = np.tile([-1.0, 0.0, 1.0], (len(y), 1))
+    groups = group_shifts(y, raw, storms, 0.9, 100)
+    assert set(groups) == {"rain", "wind"}
+    assert groups["wind"][2] == 500
+    overall = (-9.0, 9.0)
+    per_row = row_shifts(storms, overall, groups)
+    out = calibrated(raw, per_row)
+    for storm in ("wind", "rain"):
+        rows = storms == storm
+        assert np.mean(y[rows] <= out[rows, 2]) >= 0.9
+        assert np.mean(y[rows] >= out[rows, 0]) >= 0.9
+    # Hail has too few events, so it falls back to the overall shifts.
+    assert (per_row[storms == "hail"] == overall).all()
 
 
 def test_onnx_export_matches_lightgbm(tmp_path, monkeypatch) -> None:

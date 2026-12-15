@@ -61,10 +61,12 @@ SELECT
     e.actual_remaining_hours * m.factor AS remaining_p50,
     e.actual_remaining_hours * m.factor * 1.5 AS remaining_p90,
     e.actual_remaining_hours * m.factor * 1.5 AS remaining_p90_raw,
+    e.actual_remaining_hours * m.factor * 1.5 AS remaining_p90_single_shift,
     e.actual_hours_to_t90 * m.factor / 2 AS t90_p10,
     e.actual_hours_to_t90 * m.factor AS t90_p50,
     e.actual_hours_to_t90 * m.factor * 1.5 AS t90_p90,
-    e.actual_hours_to_t90 * m.factor * 1.5 AS t90_p90_raw
+    e.actual_hours_to_t90 * m.factor * 1.5 AS t90_p90_raw,
+    e.actual_hours_to_t90 * m.factor * 1.5 AS t90_p90_single_shift
 FROM events AS e
 CROSS JOIN (VALUES ('baseline', 2.0), ('lightgbm', 1.0)) AS m (model, factor)
 """

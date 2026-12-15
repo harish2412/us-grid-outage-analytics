@@ -420,6 +420,9 @@ forecast:
   # p90 should cover this share of real outages after the conformal shift, and p10 lie under
   # one minus it.
   coverage: 0.9
+  # A storm type with at least this many calibration events gets its own conformal shifts. Thinner
+  # types take the shifts of all calibration events (D-140).
+  mondrian_min_events: 100
   seed: 2025
   # Storm types with fewer training events than this share one level, so no level is too thin
   # to learn from.
@@ -450,3 +453,9 @@ forecast:
     max_depth: 6
     num_boost_round: 3000
     early_stopping_rounds: 100
+
+powerbi:
+  # scripts/export_gold.py writes the Power BI files here (D-142). Summary CSVs go to summary/ and
+  # are committed. The large tables are Parquet files that git ignores, and manifest.json holds
+  # their rows and SHA-256 so a rebuild can be checked.
+  export_dir: data/gold_exports

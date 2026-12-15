@@ -196,8 +196,65 @@
           "pr_region"
         ]
       },
-      "conformal_shift_p10": -0.005578196189830464,
-      "conformal_shift_p90": 0.05220050097374429,
+      "conformal_shift_p10": -0.03019153682133724,
+      "conformal_shift_p90": 0.05440103904182969,
+      "storm_type_shifts": {
+        "Flash Flood": {
+          "p10": -0.17750138027680906,
+          "p90": 0.004617335876155426,
+          "calibration_events": 215
+        },
+        "Flood": {
+          "p10": -0.42856169566903046,
+          "p90": 0.0017721268102182108,
+          "calibration_events": 135
+        },
+        "Hail": {
+          "p10": -0.046691434315621394,
+          "p90": -0.11199954482318653,
+          "calibration_events": 110
+        },
+        "Heavy Snow": {
+          "p10": 0.052973525222950346,
+          "p90": -0.3345100904494589,
+          "calibration_events": 185
+        },
+        "High Wind": {
+          "p10": -0.12596105640057131,
+          "p90": 0.6084644485264934,
+          "calibration_events": 358
+        },
+        "Strong Wind": {
+          "p10": -0.02010361041037545,
+          "p90": -0.2325942751527692,
+          "calibration_events": 190
+        },
+        "Thunderstorm Wind": {
+          "p10": 0.010086709623476131,
+          "p90": 0.13320242208257227,
+          "calibration_events": 1624
+        },
+        "Tornado": {
+          "p10": 0.47697153654169,
+          "p90": 0.5491147622637191,
+          "calibration_events": 122
+        },
+        "Winter Storm": {
+          "p10": 0.0023205318335778324,
+          "p90": 0.6829462666522654,
+          "calibration_events": 369
+        },
+        "Winter Weather": {
+          "p10": -0.18723532731890868,
+          "p90": 0.37311366454329464,
+          "calibration_events": 148
+        },
+        "none": {
+          "p10": -0.02925634409848399,
+          "p90": 0.0320050929840221,
+          "calibration_events": 26079
+        }
+      },
       "models": [
         "lightgbm_remaining_p10.onnx",
         "lightgbm_remaining_p50.onnx",
@@ -398,8 +455,60 @@
           "pr_region"
         ]
       },
-      "conformal_shift_p10": -0.06766383712504609,
-      "conformal_shift_p90": 0.0428968572560513,
+      "conformal_shift_p10": -0.05826982237789946,
+      "conformal_shift_p90": 0.04509786315881037,
+      "storm_type_shifts": {
+        "Flash Flood": {
+          "p10": -0.07516649214829307,
+          "p90": 0.011552311468435494,
+          "calibration_events": 192
+        },
+        "Flood": {
+          "p10": -0.3800787678853144,
+          "p90": 0.299876433756078,
+          "calibration_events": 114
+        },
+        "Heavy Snow": {
+          "p10": -0.08887747416428826,
+          "p90": -0.3449508908839425,
+          "calibration_events": 173
+        },
+        "High Wind": {
+          "p10": 0.0259659462811086,
+          "p90": 0.4338524543296223,
+          "calibration_events": 342
+        },
+        "Strong Wind": {
+          "p10": 0.0009533243897128507,
+          "p90": -0.213326465072333,
+          "calibration_events": 179
+        },
+        "Thunderstorm Wind": {
+          "p10": 0.016437160970774745,
+          "p90": 0.09853854056391942,
+          "calibration_events": 1527
+        },
+        "Tornado": {
+          "p10": 0.27311945942416394,
+          "p90": 0.5107248846475545,
+          "calibration_events": 119
+        },
+        "Winter Storm": {
+          "p10": 0.20796978240794808,
+          "p90": 0.5172373704044189,
+          "calibration_events": 333
+        },
+        "Winter Weather": {
+          "p10": -0.21859285046969013,
+          "p90": 0.3070814839462397,
+          "calibration_events": 141
+        },
+        "none": {
+          "p10": -0.06162497589025406,
+          "p90": 0.03119407731682644,
+          "calibration_events": 24536
+        }
+      },
       "models": [
         "lightgbm_t90_p10.onnx",
         "lightgbm_t90_p50.onnx",
@@ -407,5 +516,6 @@
       ]
     }
   },
-  "inputs": "see numeric_features in scripts/forecast_restoration.py, missing values as NaN"
+  "inputs": "see numeric_features in scripts/forecast_restoration.py, missing values as NaN",
+  "shifts": "storm_type_so_far picks its storm type shifts, any other type the overall ones"
 }

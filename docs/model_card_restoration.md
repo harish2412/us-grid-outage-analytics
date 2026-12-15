@@ -55,7 +55,7 @@ All five models predict the natural log of the hours, and all get the same calib
 - **LightGBM.** The main model. Three quantile models give p10, p50 and p90 directly, each with its own number of leaves and early stopping.
 - **XGBoost AFT.** A survival model on hours after the moment, as if every event had already lasted two hours. It uses the censored events as lower bounds, and its quantiles come from its fitted distribution.
 
-Calibration is one-sided split conformal on the log scale. On the calibration weeks, p90 moves up or down until it covers 90% of the events, and p10 until 90% of the events sit at or above it. p50 is not shifted.
+Calibration is one-sided split conformal on the log scale. On the calibration weeks, p90 moves up or down until it covers 90% of the events, and p10 until 90% of the events sit at or above it. p50 is not shifted. Each storm type so far with at least 100 calibration events gets its own pair of shifts, worked out on its own events. This is called Mondrian conformal. Thinner types take the shifts of all calibration events (D-140).
 
 The LightGBM models export to ONNX for a website later (D-139). `docs/forecast/model_spec.json` lists their inputs in order.
 
@@ -63,18 +63,19 @@ The LightGBM models export to ONNX for a website later (D-139). `docs/forecast/m
 
 The full tables are in [forecast_results.md](forecast_results.md). These are the clean 2025 events.
 
-- **Remaining hours.** LightGBM misses by a median 1.31 hours, with a mean absolute log error of 0.858 against the baseline's 0.960. Its p10 to p90 range has a median width of 7.03 hours, against 8.50 for the baseline. XGBoost AFT matches it on log error at 0.857 with narrower ranges, 6.64 hours.
+- **Remaining hours.** LightGBM misses by a median 1.30 hours, with a mean absolute log error of 0.858 against the baseline's 0.960. Its p10 to p90 range has a median width of 6.90 hours, against 8.30 for the baseline. XGBoost AFT matches it on log error at 0.857 with narrower ranges, 6.58 hours.
 - **Hours to T90.** LightGBM misses by a median 1.56 hours against the baseline's 1.75, with a log error of 0.829 against 0.923.
-- **Coverage.** p90 covers 92.0% of remaining hours and 91.6% of hours to T90 for LightGBM, a little above the 90% it aims for. p10 to p90 holds 81.5% and 81.1%, close to the 80% that two one-sided bounds give.
-- **Where it helps.** The gain is largest where the stakes are. For Thunderstorm Wind events the median miss on remaining hours falls from 4.75 hours with the baseline to 3.24, and for peaks of 10,000 or more customers from 6.50 to 4.34. For events with no storm, which are most of them, it barely moves, 1.25 to 1.21.
+- **Coverage.** p90 covers 92.0% of remaining hours and 91.6% of hours to T90 for LightGBM, a little above the 90% it aims for. p10 to p90 holds 81.3% and 81.0%, close to the 80% that two one-sided bounds give.
+- **Coverage by storm type.** The shift per storm type lifts the worst covered types. For remaining hours High Wind goes from 87.7% to 95.1%, Winter Storm from 86.7% to 93.9% and Tornado from 86.8% to 93.8%. Their ranges get wider in return.
+- **Where it helps.** The gain is largest where the stakes are. For Thunderstorm Wind events the median miss on remaining hours falls from 4.75 hours with the baseline to 3.30, and for peaks of 10,000 or more customers from 6.50 to 4.43. For events with no storm, which are most of them, it barely moves, 1.25 to 1.20.
 - **What it relies on.** Customers out at the last slot and the number of other counties out in the state matter most, followed by customers out at the start, the hour of day and the storms so far. The storm type itself adds little once those are known.
 - **The baseline in hours.** On clean events the baseline's median miss is 1.25 hours for remaining hours, lower than every model's. The hours move in 15-minute steps and the baseline's guesses sit on those steps, so its median miss lands on a step. The log error, which weighs every event, puts it last.
 
 ## Limits
 
 - It is tested on one year, 2025. That year also holds the empty slots of the new EAGLE-I file, which make 948 of its events suspect.
-- Coverage holds over all events, not inside every group. For Winter Storm and Tornado events p90 covers only 86.1% and 85.0% of remaining hours. For blizzards LightGBM misses by more than the baseline, 5.40 hours against 4.25, on 143 events.
-- The misses grow with the outage. For peaks of 10,000 or more customers the p10 to p90 range has a median width of 20.57 hours.
+- Coverage holds over all events, not inside every group. The shifts per storm type help the worst types but not all. Heavy Snow drops to 89.3% for remaining hours and 86.9% for hours to T90. A storm type's calibration events come from a few storms, so its shift is noisy. For blizzards LightGBM misses by more than the baseline, 5.56 hours against 4.25, on 143 events.
+- The misses grow with the outage. For peaks of 10,000 or more customers the p10 to p90 range has a median width of 21.52 hours.
 - Events that never reach T90 have no actual T90, so they drop out of the T90 scores. That is 2,575 events in 2025, and they are likely the slow ones.
 - The storm features come from NOAA records that are filed after the event. The model assumes a storm is known from its begin time, which a real forecaster would only know from warnings and reports.
 - The county's past events come from the cleaned pipeline, whose dropout rule can look up to eight hours ahead. The county customer count is fixed from 2024 (D-021).
@@ -101,9 +102,10 @@ The full tables are in [forecast_results.md](forecast_results.md). These are the
 | model | baseline, ridge, random_forest, lightgbm or xgboost_aft |
 | is_suspect | possible frozen feed or any empty slot |
 | storm_type_so_far, census_region, peak_so_far, size_band | inputs used to slice the results. The size band uses the peak so far |
-| remaining_p10, remaining_p50, remaining_p90 | calibrated remaining hours |
+| remaining_p10, remaining_p50, remaining_p90 | calibrated remaining hours, with the shifts of the event's storm type |
 | remaining_p10_raw, remaining_p90_raw | the same before the conformal shift |
+| remaining_p10_single_shift, remaining_p90_single_shift | the same with one shift for all events, as before D-140 |
 | actual_remaining_hours, remaining_observed | what happened. Not observed means cut off by the end of the data, so the value is a lower bound |
 | t90_in_scope | false when T90 came at or before the moment. The T90 columns are then empty |
-| t90_p10, t90_p50, t90_p90, t90_p10_raw, t90_p90_raw | the same for hours to T90 |
+| t90_p10, t90_p50, t90_p90, t90_p10_raw, t90_p90_raw, t90_p10_single_shift, t90_p90_single_shift | the same for hours to T90 |
 | actual_hours_to_t90, t90_observed | what happened. Not observed means T90 never came, so the value is a lower bound |

@@ -1,8 +1,10 @@
 -- Forecast results on the test year (D-138). Every model is scored the same way on the same
 -- events. The errors use p50 against the actual hours after the prediction moment. Coverage is
--- the share of events at or under p90, and inside p10 to p90, after the conformal shift. Raw p90
--- coverage is the same share before the shift. Events cut off by the end of the data, and events
--- that never reached T90, have no actual hours, so they are left out here.
+-- the share of events at or under p90, and inside p10 to p90, after the conformal shift of the
+-- event's storm type (D-140). Single shift p90 coverage is the same share with one shift for all
+-- events, as before D-140, and raw p90 coverage the share before any shift. Events cut off by the
+-- end of the data, and events that never reached T90, have no actual hours, so they are left out
+-- here.
 --
 -- all holds every test event. clean leaves out possible frozen feeds and events holding empty
 -- slots (D-136). The storm and size parts show LightGBM, the main model, on clean events next to
@@ -21,7 +23,8 @@ WITH scored AS (
         remaining_p10 AS p10,
         remaining_p50 AS p50,
         remaining_p90 AS p90,
-        remaining_p90_raw AS p90_raw
+        remaining_p90_raw AS p90_raw,
+        remaining_p90_single_shift AS p90_single
     FROM workspace.outages_marts.fct_restoration_predictions
     WHERE remaining_observed
     UNION ALL
@@ -36,7 +39,8 @@ WITH scored AS (
         t90_p10 AS p10,
         t90_p50 AS p50,
         t90_p90 AS p90,
-        t90_p90_raw AS p90_raw
+        t90_p90_raw AS p90_raw,
+        t90_p90_single_shift AS p90_single
     FROM workspace.outages_marts.fct_restoration_predictions
     WHERE t90_in_scope AND t90_observed
 ),
@@ -55,6 +59,7 @@ measured AS (
         CASE WHEN actual_hours <= p90 THEN 1.0 ELSE 0.0 END AS under_p90,
         CASE WHEN actual_hours BETWEEN p10 AND p90 THEN 1.0 ELSE 0.0 END AS inside,
         CASE WHEN actual_hours <= p90_raw THEN 1.0 ELSE 0.0 END AS under_raw_p90,
+        CASE WHEN actual_hours <= p90_single THEN 1.0 ELSE 0.0 END AS under_single_p90,
         CASE model
             WHEN 'baseline' THEN 1
             WHEN 'ridge' THEN 2
@@ -88,6 +93,7 @@ overall AS (
         MEDIAN(abs_error) AS median_abs_error,
         AVG(abs_log_error) AS mean_abs_log_error,
         100 * AVG(under_p90) AS p90_coverage,
+        100 * AVG(under_single_p90) AS single_p90_coverage,
         100 * AVG(inside) AS interval_coverage,
         MEDIAN(width) AS median_width,
         100 * AVG(under_raw_p90) AS raw_p90_coverage
@@ -117,6 +123,7 @@ typed AS (
         c.abs_log_error,
         c.width,
         c.under_p90,
+        c.under_single_p90,
         c.inside,
         COALESCE(t.storm_type_so_far, 'Other storm types') AS storm_type
     FROM clean AS c
@@ -132,6 +139,7 @@ by_storm AS (
         MEDIAN(CASE WHEN model = 'lightgbm' THEN abs_error END) AS median_abs_error,
         AVG(CASE WHEN model = 'lightgbm' THEN abs_log_error END) AS mean_abs_log_error,
         100 * AVG(CASE WHEN model = 'lightgbm' THEN under_p90 END) AS p90_coverage,
+        100 * AVG(CASE WHEN model = 'lightgbm' THEN under_single_p90 END) AS single_p90_coverage,
         100 * AVG(CASE WHEN model = 'lightgbm' THEN inside END) AS interval_coverage,
         MEDIAN(CASE WHEN model = 'lightgbm' THEN width END) AS median_width,
         MEDIAN(CASE WHEN model = 'baseline' THEN abs_error END) AS baseline_median_abs_error
@@ -148,6 +156,7 @@ by_size AS (
         MEDIAN(CASE WHEN model = 'lightgbm' THEN abs_error END) AS median_abs_error,
         AVG(CASE WHEN model = 'lightgbm' THEN abs_log_error END) AS mean_abs_log_error,
         100 * AVG(CASE WHEN model = 'lightgbm' THEN under_p90 END) AS p90_coverage,
+        100 * AVG(CASE WHEN model = 'lightgbm' THEN under_single_p90 END) AS single_p90_coverage,
         100 * AVG(CASE WHEN model = 'lightgbm' THEN inside END) AS interval_coverage,
         MEDIAN(CASE WHEN model = 'lightgbm' THEN width END) AS median_width,
         MEDIAN(CASE WHEN model = 'baseline' THEN abs_error END) AS baseline_median_abs_error
@@ -167,6 +176,7 @@ SELECT
     CAST(median_abs_error AS DECIMAL(10, 2)) AS median_abs_error_hours,
     CAST(mean_abs_log_error AS DECIMAL(10, 3)) AS mean_abs_log_error,
     CAST(p90_coverage AS DECIMAL(10, 1)) AS p90_coverage_pct,
+    CAST(single_p90_coverage AS DECIMAL(10, 1)) AS single_shift_p90_coverage_pct,
     CAST(interval_coverage AS DECIMAL(10, 1)) AS p10_p90_coverage_pct,
     CAST(median_width AS DECIMAL(10, 2)) AS median_width_hours,
     CAST(raw_p90_coverage AS DECIMAL(10, 1)) AS raw_p90_coverage_pct,
@@ -186,6 +196,7 @@ SELECT
     CAST(median_abs_error AS DECIMAL(10, 2)) AS median_abs_error_hours,
     CAST(mean_abs_log_error AS DECIMAL(10, 3)) AS mean_abs_log_error,
     CAST(p90_coverage AS DECIMAL(10, 1)) AS p90_coverage_pct,
+    CAST(single_p90_coverage AS DECIMAL(10, 1)) AS single_shift_p90_coverage_pct,
     CAST(interval_coverage AS DECIMAL(10, 1)) AS p10_p90_coverage_pct,
     CAST(median_width AS DECIMAL(10, 2)) AS median_width_hours,
     NULL AS raw_p90_coverage_pct,
@@ -204,6 +215,7 @@ SELECT
     CAST(median_abs_error AS DECIMAL(10, 2)) AS median_abs_error_hours,
     CAST(mean_abs_log_error AS DECIMAL(10, 3)) AS mean_abs_log_error,
     CAST(p90_coverage AS DECIMAL(10, 1)) AS p90_coverage_pct,
+    CAST(single_p90_coverage AS DECIMAL(10, 1)) AS single_shift_p90_coverage_pct,
     CAST(interval_coverage AS DECIMAL(10, 1)) AS p10_p90_coverage_pct,
     CAST(median_width AS DECIMAL(10, 2)) AS median_width_hours,
     NULL AS raw_p90_coverage_pct,

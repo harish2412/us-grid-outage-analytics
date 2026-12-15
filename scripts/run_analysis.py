@@ -47,6 +47,7 @@ TABLE_DOCS = [FINDINGS, FORECAST_RESULTS]
 FORECAST_FILES = {
     "importance": PROJECT_ROOT / "docs" / "forecast" / "permutation_importance.csv",
     "training": PROJECT_ROOT / "docs" / "forecast" / "training_summary.csv",
+    "groups": PROJECT_ROOT / "docs" / "forecast" / "group_shifts.csv",
 }
 PUBLIC_REPORTS = PROJECT_ROOT / "data" / "reference" / "public_reports.csv"
 # Only these README sections report findings. The rest describe how the project runs.
@@ -397,6 +398,7 @@ def fixed_numbers(cfg: dict) -> set[Decimal]:
         95,
         cfg["forecast"]["prediction_hours"],
         cfg["forecast"]["min_type_events"],
+        cfg["forecast"]["mondrian_min_events"],
         cfg["forecast"]["baseline_min_events"],
         cfg["forecast"]["permutation_repeats"],
         *cfg["forecast"]["size_bands"],

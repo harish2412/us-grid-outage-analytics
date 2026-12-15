@@ -1,0 +1,106 @@
+predicts,model,storm_type,calibration_events,p10_factor,p90_factor
+remaining,baseline,none,26079,1.000,1.103
+remaining,baseline,Thunderstorm Wind,1624,1.000,1.295
+remaining,baseline,Winter Storm,369,1.250,1.626
+remaining,baseline,High Wind,358,0.667,0.765
+remaining,baseline,Flash Flood,215,1.000,1.199
+remaining,baseline,Strong Wind,190,1.000,1.047
+remaining,baseline,Heavy Snow,185,1.500,0.645
+remaining,baseline,Winter Weather,148,1.000,0.940
+remaining,baseline,Flood,135,1.000,1.809
+remaining,baseline,Tornado,122,0.833,1.130
+remaining,baseline,Hail,110,1.000,1.016
+remaining,ridge,none,26079,0.935,0.964
+remaining,ridge,Thunderstorm Wind,1624,1.073,0.821
+remaining,ridge,Winter Storm,369,0.685,1.992
+remaining,ridge,High Wind,358,0.706,1.393
+remaining,ridge,Flash Flood,215,0.813,1.245
+remaining,ridge,Strong Wind,190,0.856,0.809
+remaining,ridge,Heavy Snow,185,0.724,0.737
+remaining,ridge,Winter Weather,148,0.909,1.662
+remaining,ridge,Flood,135,0.992,1.107
+remaining,ridge,Tornado,122,1.001,1.299
+remaining,ridge,Hail,110,0.907,1.060
+remaining,random_forest,none,26079,0.970,1.020
+remaining,random_forest,Thunderstorm Wind,1624,1.312,0.840
+remaining,random_forest,Winter Storm,369,0.809,2.005
+remaining,random_forest,High Wind,358,1.021,1.583
+remaining,random_forest,Flash Flood,215,0.804,1.099
+remaining,random_forest,Strong Wind,190,0.866,0.871
+remaining,random_forest,Heavy Snow,185,0.943,0.931
+remaining,random_forest,Winter Weather,148,0.799,1.520
+remaining,random_forest,Flood,135,0.748,0.835
+remaining,random_forest,Tornado,122,1.711,1.547
+remaining,random_forest,Hail,110,0.993,0.843
+remaining,lightgbm,none,26079,0.971,1.033
+remaining,lightgbm,Thunderstorm Wind,1624,1.010,1.142
+remaining,lightgbm,Winter Storm,369,1.002,1.980
+remaining,lightgbm,High Wind,358,0.882,1.838
+remaining,lightgbm,Flash Flood,215,0.837,1.005
+remaining,lightgbm,Strong Wind,190,0.980,0.792
+remaining,lightgbm,Heavy Snow,185,1.054,0.716
+remaining,lightgbm,Winter Weather,148,0.829,1.452
+remaining,lightgbm,Flood,135,0.651,1.002
+remaining,lightgbm,Tornado,122,1.611,1.732
+remaining,lightgbm,Hail,110,0.954,0.894
+remaining,xgboost_aft,none,26079,0.969,0.803
+remaining,xgboost_aft,Thunderstorm Wind,1624,1.385,0.696
+remaining,xgboost_aft,Winter Storm,369,0.780,1.537
+remaining,xgboost_aft,High Wind,358,0.798,1.245
+remaining,xgboost_aft,Flash Flood,215,0.916,0.965
+remaining,xgboost_aft,Strong Wind,190,0.967,0.684
+remaining,xgboost_aft,Heavy Snow,185,0.728,0.689
+remaining,xgboost_aft,Winter Weather,148,0.960,1.466
+remaining,xgboost_aft,Flood,135,0.924,0.828
+remaining,xgboost_aft,Tornado,122,1.824,1.096
+remaining,xgboost_aft,Hail,110,1.056,0.737
+t90,baseline,none,24536,1.000,1.061
+t90,baseline,Thunderstorm Wind,1527,1.000,1.099
+t90,baseline,High Wind,342,0.857,0.840
+t90,baseline,Winter Storm,333,1.000,1.920
+t90,baseline,Flash Flood,192,1.333,1.113
+t90,baseline,Strong Wind,179,1.167,1.118
+t90,baseline,Heavy Snow,173,1.333,0.656
+t90,baseline,Winter Weather,141,0.750,1.107
+t90,baseline,Tornado,119,1.000,1.216
+t90,baseline,Flood,114,1.000,1.638
+t90,ridge,none,24536,0.916,0.963
+t90,ridge,Thunderstorm Wind,1527,1.089,0.902
+t90,ridge,High Wind,342,0.851,1.241
+t90,ridge,Winter Storm,333,0.879,1.971
+t90,ridge,Flash Flood,192,1.042,1.034
+t90,ridge,Strong Wind,179,1.070,0.922
+t90,ridge,Heavy Snow,173,0.699,0.770
+t90,ridge,Winter Weather,141,1.046,1.158
+t90,ridge,Tornado,119,1.195,1.201
+t90,ridge,Flood,114,0.918,1.216
+t90,random_forest,none,24536,0.935,0.999
+t90,random_forest,Thunderstorm Wind,1527,1.335,0.887
+t90,random_forest,High Wind,342,1.041,1.303
+t90,random_forest,Winter Storm,333,1.192,1.763
+t90,random_forest,Flash Flood,192,1.111,0.869
+t90,random_forest,Strong Wind,179,1.028,0.752
+t90,random_forest,Heavy Snow,173,0.899,0.896
+t90,random_forest,Winter Weather,141,0.802,1.070
+t90,random_forest,Tornado,119,1.805,1.391
+t90,random_forest,Flood,114,0.653,0.893
+t90,lightgbm,none,24536,0.940,1.032
+t90,lightgbm,Thunderstorm Wind,1527,1.017,1.104
+t90,lightgbm,High Wind,342,1.026,1.543
+t90,lightgbm,Winter Storm,333,1.231,1.677
+t90,lightgbm,Flash Flood,192,0.928,1.012
+t90,lightgbm,Strong Wind,179,1.001,0.808
+t90,lightgbm,Heavy Snow,173,0.915,0.708
+t90,lightgbm,Winter Weather,141,0.804,1.359
+t90,lightgbm,Tornado,119,1.314,1.666
+t90,lightgbm,Flood,114,0.684,1.350
+t90,xgboost_aft,none,24536,0.732,0.931
+t90,xgboost_aft,Thunderstorm Wind,1527,1.038,0.844
+t90,xgboost_aft,High Wind,342,0.804,1.246
+t90,xgboost_aft,Winter Storm,333,0.880,1.562
+t90,xgboost_aft,Flash Flood,192,0.901,0.844
+t90,xgboost_aft,Strong Wind,179,0.788,0.724
+t90,xgboost_aft,Heavy Snow,173,0.719,0.762
+t90,xgboost_aft,Winter Weather,141,0.657,1.117
+t90,xgboost_aft,Tornado,119,1.413,1.235
+t90,xgboost_aft,Flood,114,0.691,1.063

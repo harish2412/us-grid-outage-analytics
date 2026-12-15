@@ -6,10 +6,12 @@ fct_restoration_features mart, which holds only what was known at that moment (D
 
 Without --final the run trains on the training years, tunes on the odd ISO weeks of the
 calibration year, calibrates on its even weeks and reports on the tuning weeks. It never reads
-the test year. --final also scores the test year and writes these.
+the test year. Each storm type with enough calibration events gets its own conformal shift, the
+rest take the shift of all events (D-140). --final also scores the test year and writes these.
   workspace.outages_marts.fct_restoration_predictions  one row per test event and model
   docs/forecast/permutation_importance.csv             what the LightGBM p50 models rely on
   docs/forecast/training_summary.csv                   rows, chosen settings and conformal shifts
+  docs/forecast/group_shifts.csv                       conformal shifts per storm type
   docs/forecast/model_spec.json                        inputs of the exported models
   build/forecast/                                      LightGBM text and ONNX models, not committed
 
@@ -115,6 +117,7 @@ FROM {marts}.fct_restoration_features AS f
 INNER JOIN {marts}.fct_outage_events AS o
     ON f.event_id = o.event_id
 WHERE o.duration_hours > {hours} AND f.county_customers IS NOT NULL AND f.year IN ({years})
+ORDER BY f.event_id
 """
 
 
@@ -124,6 +127,8 @@ def connect():
 
 
 def load_events(cursor, cfg: dict, years: list[int]) -> tuple[pd.DataFrame, pd.Timestamp]:
+    # The boosted models depend on row order, and a rebuilt table can return its rows in a new
+    # order, so the query sorts them (D-140).
     cursor.execute("SET TIME ZONE 'UTC'")
     cursor.execute(
         LOAD_SQL.format(
@@ -477,9 +482,30 @@ def conformal_shifts(y: np.ndarray, q10: np.ndarray, q90: np.ndarray, coverage: 
     return low, high
 
 
-def calibrated(raw: np.ndarray, shifts: tuple[float, float]) -> np.ndarray:
-    p10 = np.minimum(raw[:, 0] + shifts[0], raw[:, 1])
-    p90 = np.maximum(raw[:, 2] + shifts[1], raw[:, 1])
+def group_shifts(
+    y: np.ndarray, raw: np.ndarray, storms: np.ndarray, coverage: float, min_events: int
+) -> dict[str, tuple[float, float, int]]:
+    """Mondrian conformal shifts, one pair per storm type with at least min_events calibration
+    events, and how many events set them."""
+    shifts = {}
+    for storm in sorted(set(storms)):
+        rows = storms == storm
+        if rows.sum() >= min_events:
+            low, high = conformal_shifts(y[rows], raw[rows, 0], raw[rows, 2], coverage)
+            shifts[storm] = (low, high, int(rows.sum()))
+    return shifts
+
+
+def row_shifts(storms: np.ndarray, overall: tuple[float, float], groups: dict) -> np.ndarray:
+    """The p10 and p90 shift of each event, its storm type's when it has one."""
+    return np.array([groups[s][:2] if s in groups else overall for s in storms], dtype=float)
+
+
+def calibrated(raw: np.ndarray, shifts) -> np.ndarray:
+    """shifts is one (p10, p90) pair for every row, or one pair per row."""
+    low, high = np.asarray(shifts, dtype=float).T
+    p10 = np.minimum(raw[:, 0] + low, raw[:, 1])
+    p90 = np.maximum(raw[:, 2] + high, raw[:, 1])
     return np.column_stack([p10, raw[:, 1], p90])
 
 
@@ -545,12 +571,36 @@ def train_target(df: pd.DataFrame, name: str, cfg: dict, log: RunLog) -> dict:
         step.rows = int(rows["train"].sum())
 
     coverage = cfg["forecast"]["coverage"]
-    shifts = {}
+    storms = {s: df.loc[known[s], "storm_type_so_far"].to_numpy() for s in ("tune", "calibrate")}
+    shifts, groups, single_tune, by_storm = {}, {}, {}, []
     for model in MODELS:
         shifts[model] = conformal_shifts(
             y["calibrate"], raw_cal[model][:, 0], raw_cal[model][:, 2], coverage
         )
-        tune_errors[model] = scores(np.exp(y["tune"]), calibrated(raw_tune[model], shifts[model]))
+        groups[model] = group_shifts(
+            y["calibrate"],
+            raw_cal[model],
+            storms["calibrate"],
+            coverage,
+            cfg["forecast"]["mondrian_min_events"],
+        )
+        single = calibrated(raw_tune[model], shifts[model])
+        mondrian = calibrated(
+            raw_tune[model], row_shifts(storms["tune"], shifts[model], groups[model])
+        )
+        tune_errors[model] = scores(np.exp(y["tune"]), mondrian)
+        single_tune[model] = scores(np.exp(y["tune"]), single)
+        if model == "lightgbm":
+            for storm in groups[model]:
+                group = storms["tune"] == storm
+                by_storm.append(
+                    (
+                        storm,
+                        int(group.sum()),
+                        f"{np.mean(y['tune'][group] <= single[group, 2]):.3f}",
+                        f"{np.mean(y['tune'][group] <= mondrian[group, 2]):.3f}",
+                    )
+                )
     counts = {s: int(rows[s].sum()) for s in rows}
     counts.update({f"{s}_observed": int(known[s].sum()) for s in rows})
     return {
@@ -558,7 +608,10 @@ def train_target(df: pd.DataFrame, name: str, cfg: dict, log: RunLog) -> dict:
         "fitted": fitted,
         "settings": settings,
         "shifts": shifts,
+        "groups": groups,
         "tune": tune_errors,
+        "single_tune": single_tune,
+        "tune_by_storm": by_storm,
         "counts": counts,
     }
 
@@ -611,13 +664,20 @@ def prediction_rows(test: pd.DataFrame, trained: dict, cfg: dict) -> pd.DataFram
         frame.insert(6, "model", model)
         for name in TARGETS:
             raw = predict(trained[name], model, test)
-            final = np.exp(calibrated(raw, trained[name]["shifts"][model]))
+            overall = trained[name]["shifts"][model]
+            per_event = row_shifts(
+                test["storm_type_so_far"].to_numpy(), overall, trained[name]["groups"][model]
+            )
+            final = np.exp(calibrated(raw, per_event))
+            single = np.exp(calibrated(raw, overall))
             keep = np.ones(len(test), dtype=bool) if name == "remaining" else test["t90_in_scope"]
             prefix = "remaining" if name == "remaining" else "t90"
             for i, q in enumerate(("p10", "p50", "p90")):
                 frame[f"{prefix}_{q}"] = np.where(keep, final[:, i], np.nan)
             frame[f"{prefix}_p10_raw"] = np.where(keep, np.exp(raw[:, 0]), np.nan)
             frame[f"{prefix}_p90_raw"] = np.where(keep, np.exp(raw[:, 2]), np.nan)
+            frame[f"{prefix}_p10_single_shift"] = np.where(keep, single[:, 0], np.nan)
+            frame[f"{prefix}_p90_single_shift"] = np.where(keep, single[:, 2], np.nan)
         frames.append(frame)
     return pd.concat(frames, ignore_index=True)
 
@@ -706,6 +766,18 @@ def write_predictions(predictions: pd.DataFrame, cfg: dict, cursor, log: RunLog)
     log.info(f"fct_restoration_predictions has {cursor.fetchone()[0]:,} rows")
 
 
+def group_rows(trained: dict) -> list[tuple]:
+    rows = []
+    for name in TARGETS:
+        for model in MODELS:
+            groups = trained[name]["groups"][model]
+            for storm, (low, high, n) in sorted(groups.items(), key=lambda g: (-g[1][2], g[0])):
+                rows.append(
+                    (name, model, storm, n, f"{math.exp(low):.3f}", f"{math.exp(high):.3f}")
+                )
+    return rows
+
+
 def export_models(trained: dict, test: pd.DataFrame, cfg: dict, log: RunLog) -> dict:
     """Save the LightGBM models as text and ONNX, and check ONNX gives the same predictions."""
     # The ONNX packages are development dependencies, only this export needs them.
@@ -747,11 +819,16 @@ def model_spec(trained: dict, cfg: dict) -> dict:
                 "levels": trained[name]["spec"]["levels"],
                 "conformal_shift_p10": trained[name]["shifts"]["lightgbm"][0],
                 "conformal_shift_p90": trained[name]["shifts"]["lightgbm"][1],
+                "storm_type_shifts": {
+                    storm: {"p10": low, "p90": high, "calibration_events": n}
+                    for storm, (low, high, n) in trained[name]["groups"]["lightgbm"].items()
+                },
                 "models": [f"lightgbm_{name}_{q}.onnx" for q in ("p10", "p50", "p90")],
             }
             for name in TARGETS
         },
         "inputs": "see numeric_features in scripts/forecast_restoration.py, missing values as NaN",
+        "shifts": "storm_type_so_far picks its storm type shifts, any other type the overall ones",
     }
 
 
@@ -783,6 +860,7 @@ def report(trained: dict, log: RunLog) -> None:
                     trained[name]["settings"][model],
                     f"{s['median_abs_error_hours']:.2f}",
                     f"{s['mean_abs_log_error']:.3f}",
+                    f"{trained[name]['single_tune'][model]['p90_coverage']:.3f}",
                     f"{s['p90_coverage']:.3f}",
                     f"{s['interval_coverage']:.3f}",
                     f"{s['median_width_hours']:.2f}",
@@ -791,20 +869,28 @@ def report(trained: dict, log: RunLog) -> None:
                 )
             )
         log.info(
-            "Tuning weeks after the conformal shift\n"
+            "Tuning weeks after the conformal shifts\n"
             + format_table(
                 [
                     "model",
                     "setting",
                     "median abs error h",
                     "abs log error",
-                    "p90 coverage",
+                    "p90 coverage one shift",
+                    "p90 coverage by storm",
                     "p10-p90 coverage",
                     "median width h",
                     "p10 factor",
                     "p90 factor",
                 ],
                 rows,
+            )
+        )
+        log.info(
+            "LightGBM p90 coverage on the tuning weeks, storm types with their own shift\n"
+            + format_table(
+                ["storm type", "tune events", "one shift", "by storm"],
+                trained[name]["tune_by_storm"],
             )
         )
 
@@ -865,6 +951,11 @@ def main() -> int:
                 "p90_factor",
             ],
             training_rows(trained),
+        )
+        write_csv(
+            FORECAST_DOCS / "group_shifts.csv",
+            ["predicts", "model", "storm_type", "calibration_events", "p10_factor", "p90_factor"],
+            group_rows(trained),
         )
         with log.step("export LightGBM to ONNX") as step:
             export_models(trained, test, cfg, log)
