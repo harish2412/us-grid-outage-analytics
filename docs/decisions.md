@@ -331,7 +331,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 - **What:** If two rows share a county and a 15-minute slot after flooring (D-020), silver keeps one. It keeps the row with the later raw timestamp, then the larger `customers_out`, then the later source file, so the choice is always the same on every rerun. Exact duplicate rows collapse to one.
 - **Why:** A later run in the same slot replaced the earlier one, as the 20:31 run did on 2023-03-22. Keeping both would double the customer-hours for that slot.
 - **Rows affected:** 0 in 2022-2024. The rule protects later years such as 2025, and the synthetic tests cover it.
-- **Later changes:** 2025 has 121 collisions, all in Los Angeles in September. The rule keeps an off-grid reading of 10 over the on-grid one, with no effect on events (D-103). Whether the on-grid row should win is still open.
+- **Later changes:** 2025 has 121 collisions, all in Los Angeles in September (D-103). D-111 now lets the on-grid reading win, then the later raw timestamp as before. No event changed.
 
 ## D-033: Layout of dim_county_customers
 
@@ -1320,6 +1320,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - `all` runs setup, download, test, pipeline, export and dbt. It leaves out `profile`, because profiling rewrites tables in `docs/` that my findings quote.
 - **Why:** The project runs on Windows locally and Linux in CI. A Makefile needs make, which Windows does not have, and its shell lines differ between the two. A Python runner needs nothing beyond uv. Each target calls the same scripts I run by hand, so the runner adds no logic of its own. Asking git before a delete means a wrong path in config can never remove tracked work.
 - **Rows affected:** none.
+- **Later changes:** `dbt-build` and `dbt-docs` replaced the `dbt` target, and `setup` also syncs the dbt environment (D-112, D-117). `all` ends with `dbt-build`. `clean` also deletes `dbt/logs`.
 
 ## D-088: The gates stop a run that breaks a rule
 
@@ -1380,6 +1381,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Linux run:** the first run passed every step in 25 seconds, with no fix needed for Linux. GitHub warned that `actions/checkout@v4` and `astral-sh/setup-uv@v6` still target Node.js 20, which runners are retiring, so I moved them to `actions/checkout@v7` and `astral-sh/setup-uv@v10.4.2`. My first try used `setup-uv@v10` and failed in 6 seconds, because setup-uv publishes only full version tags. A full tag also cannot move under me.
 - **Why:** CI proves the code works on a clean Linux machine, not only on my Windows laptop. It uses no secrets and never calls Databricks, so it costs nothing and cannot leak credentials. `--locked` fails the build if `uv.lock` is out of date.
 - **Rows affected:** none.
+- **Later changes:** CI also syncs the dbt environment, and the fast tests build the dbt marts on the fixture with dbt-duckdb (D-118).
 
 ## D-095: Every COUNT_IF in the quality checks defaults to 0
 
@@ -1485,7 +1487,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Why:** An empty value is not a zero. Treating it as zero would end real outages, and carrying the last value forward would invent customer-hours. Leaving it out treats it like any other missing slot under D-025.
 - **Other changes in the file:**
   - Connecticut's nine planning regions start on 2025-05-29 (D-105). Clark, Ford, Kiowa and Meade KS, Johnson TN and Sabine TX are new counties (D-106). Klickitat WA has 732 rows, all empty, so it never reaches silver. Bristol VA (51520) has no 2025 rows.
-  - Los Angeles (06037) has 121 off-grid rows from 2025-09-06 21:00:44 to 2025-09-09 16:00:55. Each reads 10 customers out and each falls in a slot that already has an on-grid reading between 7 and 2,766. D-032 keeps the later raw time, so silver keeps the 10 in those 121 slots. Los Angeles's event threshold is 7,600, so no event changes. Whether the on-grid row should win instead is still open, and D-032 stays as it is until I decide.
+  - Los Angeles (06037) has 121 off-grid rows from 2025-09-06 21:00:44 to 2025-09-09 16:00:55. Each reads 10 customers out and each falls in a slot that already has an on-grid reading between 7 and 2,766. D-032 first kept the later raw time, so silver kept the 10 in those 121 slots. D-111 now keeps the on-grid reading. Los Angeles's event threshold is 7,600, so no event changes either way.
   - One nationwide gap of 12 slots, from 2025-03-20 20:30 to 23:30.
 - **Check:** the silver gate checks that `silver_empty_slots` has no empty keys and that no empty slot also holds a reading (D-109).
 - **Rows affected:** 1,972,650 rows go to `silver_empty_slots`. 121 rows collapse under D-032. Silver 2025 has 28,509,370 readings, which is 30,482,141 minus both.
@@ -1635,3 +1637,138 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What was reprocessed:** bronze EAGLE-I 2025 (30,482,141 rows) and OE-417 2025 (426), the 2025 files in the shared NOAA, NWS and EIA-861 tables and the small lookup tables. In silver the stage held 28,581,825 readings, 2025 and the 24 hours before it. Silver rewrote 2025 and the last 12 hours of 2024, added 15 counties to the dimension and rebuilt `04_silver_sources.sql`. Gold rebuilt every table. The 79,598,850 earlier bronze EAGLE-I rows and the 79,555,271 earlier silver readings before the window were not touched.
 - **Why the saving is smaller than the data share:** 2025 is about a quarter of the readings, but the incremental job takes 59% of the full job's time. Gold, the gates and `04_silver_sources.sql` run in full either way, and each SQL task has a fixed start-up cost on the warehouse. Bronze and silver alone took 155.5 seconds against 336.1, which is 46%.
 - **Rows affected:** none beyond D-102 to D-109. Databricks matches DuckDB for every 2025 count.
+
+## Follow-ups and the dbt star schema (Prompt 14)
+
+## D-111: An on-grid reading wins a slot over an off-grid one (**Decided**)
+
+- **What:** D-032 now sorts the rows of one county and slot by whether the raw time sits exactly on the 15-minute mark first. The on-grid row wins. Among the rest the later raw time still wins, then the larger `customers_out`, then the later source file. The synthetic case in `scripts/test_silver_duckdb.py` flips, so the on-grid 20:45:00 reading of 9 now beats the off-grid 20:46 reading of 11. A new case puts two off-grid readings in one slot, and the later one still wins.
+- **Why:** The 121 Los Angeles collisions of 2025 each pair an on-grid reading with an off-grid one seconds later, like 21:00:44. Every off-grid reading is exactly 10, while the on-grid readings range from 7 to 2,766. A run that reports the same value in 121 slots looks like a stray. The on-grid run is the regular collection that every other slot comes from.
+- **Check on DuckDB:** I saved every gold table before the change, rebuilt the test database with `tasks.py test --real` (43 tests passed) and compared the tables row by row in both directions.
+
+| table | rows | rows only before | rows only after |
+|---|---|---|---|
+| gold_outage_events | 635,418 | 0 | 0 |
+| gold_event_storm_match | 635,418 | 0 | 0 |
+| gold_county_reliability | 12,211 | 0 | 0 |
+| gold_state_reliability | 212 | 0 | 0 |
+| gold_year_totals | 8 | 0 | 0 |
+| gold_utility_reliability | 3,878 | 0 | 0 |
+| gold_oe417_check | 2,009 | 0 | 0 |
+| gold_collection_runs | 140,256 | 0 | 0 |
+| gold_event_thresholds | 3,079 | 0 | 0 |
+| dim_county_customers | 3,079 | 0 | 0 |
+
+  - In silver only the 121 Los Angeles slots changed, from 2025-09-06 21:00 to 2025-09-09 16:00 UTC. Their readings went from 10 each to the on-grid values, 1,210 to 74,995 customers out in all. Los Angeles's threshold is 7,600, so none of them qualifies for an event.
+  - Silver 2025 still has 28,509,370 readings, with 20,992 dropout, 5 spike, 161 implausible and 3,446 overcount flags.
+- **Check on Databricks:** I deployed the jobs again and ran the incremental job, run 776234826731180, in 320 seconds. Every earlier part of bronze and silver kept its row count and hash, no denominator changed, and the compare step matched DuckDB on every check. In the Los Angeles window both engines hold 269 readings adding up to 226,088, and none of them reads 10.
+- **Rows affected:** 121 silver readings change value. No flag and no event changes.
+
+## D-112: dbt runs in its own uv environment
+
+- **What:** `dbt/pyproject.toml` and `dbt/uv.lock` hold dbt-core 1.12.7, dbt-databricks 1.13.1 and dbt-duckdb 1.12.0, with duckdb pinned at 2.0.1. dbt runs as `uv run --directory dbt dbt ...`. `scripts/run_dbt.py` does that for `tasks.py`. It fills the Databricks connection from `.env` with the same function as `run_databricks.py`, and it copies `dbt/profiles.yml.example` to `dbt/profiles.yml` on the first run. The profile reads the host, HTTP path and token from environment variables, so it holds no secret, and git ignores it anyway. Anonymous usage stats are off in `dbt_project.yml`.
+- **Why:** Every dbt-databricks release from 1.11 to 1.13 needs databricks-sdk below 0.158. `run_databricks.py` uses databricks-sdk 0.169 to upload to the volume. With both in one environment, uv fell back to dbt-databricks 1.5.1 from 2023. Downgrading the SDK would change tested upload code, and 2.0.0rc1 is a pre-release. Two environments keep both current. dbt-databricks also caps dbt-core, so uv picked 1.12.7 over 1.12.8.
+- **duckdb in both:** the pipeline tests and dbt open the same database files, so both lock duckdb 2.0.1. A test in `tests/test_dbt.py` fails if the two locks differ.
+- **Rows affected:** none.
+
+## D-113: The marts live in workspace.outages_marts
+
+- **What:** dbt writes the 11 marts to their own schema in the workspace catalog. dbt created it on the first build. On DuckDB the marts go to a schema of the same name inside `workspace.duckdb`.
+- **Why:** The compare step of `run_databricks.py` expects every table in `workspace.outages` to be listed in config, so marts there would fail it. A schema of their own also means a model can never replace a pipeline table, and the marts can be dropped and rebuilt without touching the pipeline. After the dbt build the compare step still found exactly the 34 pipeline tables in `workspace.outages`.
+- **Rows affected:** none in `workspace.outages`.
+
+## D-114: The star schema
+
+- **What:** six facts and five dimensions, all built as tables from the pipeline tables.
+
+| model | grain | built from | rows on Databricks |
+|---|---|---|---|
+| fct_outage_events | one outage event | gold_outage_events | 635,418 |
+| fct_event_storm | one outage event and its storm | gold_event_storm_match, gold_outage_events | 635,418 |
+| fct_county_year | one county and year | gold_county_reliability | 12,211 |
+| fct_state_year | one state and year | gold_state_reliability | 212 |
+| fct_year_totals | one year and county set | gold_year_totals | 8 |
+| fct_utility_reliability | one utility, state and year | gold_utility_reliability | 3,878 |
+| dim_county | one county code | gold_county_reliability, dim_county_customers, bronze_ct_planning_regions, dim_state | 3,078 |
+| dim_state | one state | bronze_state_regions | 53 |
+| dim_date | one UTC day | gold_outage_events | 1,826 |
+| dim_event_type | one storm type | gold_event_storm_match | 28 |
+| dim_utility | one EIA utility number | gold_utility_reliability | 934 |
+
+  - **Keys.** I use the natural keys, the FIPS code, `state_abbr`, `event_id`, the date, the storm type and the EIA utility number. They are stable, unique and readable in Power BI. A hashed surrogate key would need a package and would add nothing here.
+  - **Facts** keep gold's column names, so the reconciliation can use one expression on both sides. They drop the names and regions that live in the dimensions, and keep `state_abbr` next to `fips_code` so one state slicer filters every fact. `fct_outage_events` adds the UTC start and end dates and `possible_frozen_feed`, which is true when `flat_reading_hours` is above 24 (D-044). It keeps every event flag for footnotes. `fct_event_storm` adds the event's start date, so it can be filtered by date without going through the other fact.
+  - **fct_state_year** is a sixth fact beyond the five I first planned. Puerto Rico's state figure is capped at the island total (D-073) and Connecticut's 2025 customers count once (D-105), so summing county rows would give wrong state numbers.
+  - **dim_county** takes each county's name and state from its latest year and its denominator from silver. The Puerto Rico island total under 72000 is a state denominator, so it stays out. `geography_type` is `county`, `pr_region` or `ct_planning_region`. `ct_linked_fips` lists the planning regions an old Connecticut county overlaps, or the old counties a region overlaps. `ranking_eligible` is the static half of D-042 and `in_fixed_cohort` comes from gold. 3,062 rows are counties, 9 are Connecticut regions and 7 are Puerto Rico regions.
+  - **dim_date** covers whole calendar years from the first event start to the last event end, because Power BI wants whole years in a date table. The last event ends on 2026-01-01, so it runs to 2026-12-31. It is built from a spine of digits, with no package. The ISO weekday is counted from Monday 2000-01-03, because DuckDB and Databricks number weekdays differently.
+  - **dim_event_type** holds the 27 storm types that explain an event plus `unmatched`. Types left out of matching (D-069) never reach a fact.
+  - **dim_utility** takes each utility's latest name. 47 of the 934 utilities changed their name between years. No utility changed its ownership type.
+  - **No staging layer.** Gold is already cleaned and typed, so staging models would only rename columns.
+  - **Portable SQL.** The models use dbt's cross-database macros for date math, `bool_or` and the string type. One macro of my own, `sorted_list`, joins a sorted list, because `dbt.listagg` ignores the order on Databricks. The same models run on DuckDB in CI with no change.
+- **Why:** a star schema is what Power BI models best. Each fact joins its dimensions on one key, so a slicer on a dimension filters every fact. Tables rather than views keep the marts fixed between builds, so the reconciliation checks exactly what the dashboards read.
+- **Rows affected:** none in the pipeline. The table above lists the mart rows.
+
+## D-115: Two config values are copied into dbt_project.yml
+
+- **What:** `dbt_project.yml` has two vars, `ranking_min_customers` (1,000, D-023) and `flat_reading_flag_hours` (24, D-044). A fast test in `tests/test_dbt.py` fails if either differs from `config/pipeline.yml`.
+- **Why:** dbt cannot read the config file. Passing the values on the command line would make a plain `dbt build` fail. A copy with a test keeps dbt runnable on its own and still lets config have the last word.
+- **Rows affected:** none.
+
+## D-116: dbt tests, with the gold gate mirrored
+
+- **What:** 106 data tests run with every build. There are 57 `not_null`, 16 `relationships`, 9 `unique`, 9 `accepted_values`, 8 `expression_is_true`, 4 `unique_combination_of_columns` and 3 singular tests. The last two generic tests are small files in `dbt/tests/generic/`, so the project needs no package.
+  - Every key is unique and not null. Composite keys use `unique_combination_of_columns`.
+  - Every foreign key in a fact has a relationship test to its dimension. Events and storm rows test each other both ways, so they are one to one.
+  - Accepted values cover the geography type, the denominator source, census and FEMA regions, the weekday, the geography change, the county set, the reporting standard and the size band.
+  - The expression tests and singular tests carry the names of the gold gate checks they mirror.
+
+| gold gate check | dbt test |
+|---|---|
+| not_after_start | fct_outage_events_not_after_start |
+| hours_outside_raw | fct_outage_events_hours_outside_raw |
+| peak_below_threshold | fct_outage_events_peak_below_threshold |
+| empty_hours_outside_event | fct_outage_events_empty_hours_outside_event |
+| empty_matches | fct_event_storm_empty_matches |
+| negative_rates | fct_county_year_negative_rates, fct_state_year_negative_rates |
+| ranked_not_eligible | fct_county_year_ranked_not_eligible |
+| cohort_not_comparable | fixed_cohort_comparable |
+| cohort_sizes | fixed_cohort_one_size |
+| null_keys, duplicate_keys | not_null and unique on every key |
+| county_not_in_dim, state_not_in_regions, event_not_in_events | relationships |
+
+  - One singular test has no gate twin. `fixed_cohort_totals_match_counties` checks that each year's fixed cohort row adds up from the cohort's county rows, so the two facts agree in a dashboard.
+- **Why:** the gate checks gold before the marts exist. The dbt tests check the marts themselves, so a mistake in a model fails the build even when gold is right.
+- **Rows affected:** none.
+
+## D-117: The marts are reconciled with gold after every build
+
+- **What:** `scripts/reconcile_marts.py` runs after `dbt build` in `tasks.py dbt-build`. For each mart it counts rows and adds up key totals on the mart and on its gold table, grouped by year, or by year and county set for the year totals. Every value must be equal. If one is not, it lists the totals that differ and exits with 1.
+  - Float columns are summed as `DECIMAL(38, 6)`. A decimal sum is exact whatever order the engine adds the rows in. A double sum on Databricks can change in its last digits between two runs, so it could only be compared within a tolerance.
+  - The table names come from dbt's `manifest.json`, so the script checks the tables dbt built and read, on the engine it ran on, with no schema name written twice.
+  - `dim_county` is compared with `dim_county_customers` without the 72000 row, `dim_utility` and `dim_event_type` with the distinct keys of their gold table. `dim_date` is a day spine, not a copy of gold, so its relationship tests cover it instead.
+  - A model without a check stops the script, so a new mart cannot skip the reconciliation.
+- **Why:** dbt tests check rules inside the marts. They cannot see a mart that silently drops or doubles gold rows while every rule still holds. The reconciliation closes that gap.
+- **Rows affected:** none.
+
+## D-118: CI builds the marts with dbt-duckdb on the fixture
+
+- **What:** `tests/test_dbt.py` builds the fixture database of D-090 into a file named `workspace.duckdb`. dbt-duckdb names the catalog after the file, so the sources resolve to `workspace.outages`, as on Databricks. The test runs `dbt build` through `run_dbt.py`, then checks that every dbt test passed, the rows of each mart and the reconciliation. CI syncs the dbt environment before the fast tests.
+- **Models changed for DuckDB:** none. I wrote them portable from the start (D-114).
+- **Result:** dbt builds 11 models and runs 106 tests on the fixture in about 2 seconds, and the whole test file takes about 11 with the dbt start-up. The 45 fast tests now take 13 seconds, up from about 2.5. The 3 slow tests passed on the rebuild for D-111, so all 48 pass.
+- **Why:** every push now runs the models and their tests without Databricks, without secrets and at no cost.
+- **Rows affected:** none.
+
+## D-119: The first dbt build on Databricks
+
+- **What:** `tasks.py dbt-build` built the 11 marts and ran the 106 tests in 57.8 seconds. All passed. The reconciliation matched every mart with gold in 6.8 seconds.
+
+| year | events | customer-hours lost | county rows | utility rows |
+|---|---|---|---|---|
+| 2022 | 158,546 | 1,087,322,286.75 | 3,057 | 961 |
+| 2023 | 153,106 | 894,239,754.50 | 3,058 | 968 |
+| 2024 | 159,970 | 1,707,359,585.00 | 3,061 | 972 |
+| 2025 | 163,796 | 710,054,826.50 | 3,035 | 977 |
+
+  - `persist_docs` wrote every model description and all 121 column descriptions to Unity Catalog as comments, so they also show in the Databricks catalog.
+  - `tasks.py dbt-docs` wrote the static docs site in 10.3 seconds. `docs/images/dbt_lineage.png` is a screenshot of its lineage graph, from headless Chrome on `static_index.html#!/overview?g_v=1`.
+  - Spot checks against earlier records hold. Frozen feeds are 74 / 82 / 95 / 82 events, the cohort is 3,001 counties, and 2024-07-08, Beryl's landfall, is a Monday in `dim_date`.
+- **Rows affected:** none in `workspace.outages`.

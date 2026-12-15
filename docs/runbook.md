@@ -125,6 +125,45 @@ I never loosen a limit only to make a gate pass. A changed limit needs a decisio
 
 The schedule is paused on purpose. To turn it on, I set `schedule_pause_status: UNPAUSED` in config and deploy a target without development mode, because development mode keeps every schedule paused. Free Edition has a daily compute quota, so a daily full rebuild only makes sense once new data arrives each day.
 
+## dbt marts
+
+The marts for Power BI are a dbt project in `dbt/` (D-112 to D-118). dbt reads the gold tables in `workspace.outages` and writes the star schema to `workspace.outages_marts`. It never writes to the pipeline schema.
+
+### Build
+
+Run it after a pipeline run or a job run, so the marts read the latest gold tables.
+
+```
+uv run python tasks.py dbt-build
+```
+
+1. `scripts/run_dbt.py build` runs `dbt build` from the dbt environment. It builds the 11 marts and runs every dbt test. A failed test stops the build and dbt names the test.
+2. `scripts/reconcile_marts.py` compares each mart with its gold table, row counts and totals per year. Every line must say `true`. If one does not, the run ends with exit code 1 and lists the totals that differ.
+
+The first run copies `dbt/profiles.yml.example` to `dbt/profiles.yml`. The connection comes from `.env`, the same three values the pipeline uses, so the profile holds no secret. Git ignores `dbt/profiles.yml` anyway.
+
+### Docs
+
+```
+uv run python tasks.py dbt-docs
+```
+
+This writes `dbt/target/static_index.html`. It opens straight from disk and shows every model and column with its description, the tests and the lineage graph. To show only the graph, open it with `#!/overview?g_v=1` at the end of the address.
+
+### A failed dbt test
+
+1. Find the test in the dbt output. Its name says the model, the column and the rule, like `not_null_fct_outage_events_fips_code`.
+2. Run its SQL to see the rows. dbt writes it under `dbt/target/compiled/us_grid_outage_analytics/models/` or `dbt/target/compiled/us_grid_outage_analytics/tests/`.
+3. Most tests mirror a check in the gold gate. If the gate passed and the dbt test failed, the mart changed the data, so the fix is in the model. If both failed, the fix is in the pipeline.
+
+### Run dbt by hand
+
+```
+uv run --directory dbt dbt build --target databricks
+```
+
+This needs the three `DATABRICKS_` variables in the shell. `run_dbt.py` sets them from `.env`, so I use it unless I need a dbt option it does not pass, like `--select`.
+
 ## Local runner
 
 `uv run python tasks.py pipeline` still runs the same SQL from my laptop, with the upload and compare steps. It is the fallback when the job cannot run.

@@ -22,7 +22,7 @@ I use uv for the Python environment. Python 3.12 and every package version are p
 uv run python tasks.py setup
 ```
 
-This checks that the environment matches the lock file and that `.env` exists. The pipeline target reads the Databricks connection from `.env`. To create it, copy `.env.example` to `.env` and fill in the three values. Git ignores the file.
+This checks that both environments match their lock files and that `.env` exists. dbt has its own environment in `dbt/` with its own `uv.lock`, because dbt-databricks needs an older Databricks SDK than the pipeline scripts use. The pipeline target reads the Databricks connection from `.env`. To create it, copy `.env.example` to `.env` and fill in the three values. Git ignores the file.
 
 ## Running the Pipeline
 
@@ -43,8 +43,9 @@ uv run python tasks.py <target> [<target> ...]
 | `job-deploy` | Renders the SQL from config and deploys the Databricks job in `databricks.yml` |
 | `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB. With `--incremental` it runs the incremental job and proves the earlier years did not change. |
 | `export` | Writes the Power BI exports (not built yet) |
-| `dbt` | Builds and tests the dbt models (not built yet) |
-| `all` | Runs setup, download, test, pipeline, export and dbt in that order |
+| `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
+| `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html` |
+| `all` | Runs setup, download, test, pipeline, export and dbt-build in that order |
 | `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
 
 Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
@@ -54,6 +55,10 @@ Targets run in the order given, and the run stops at the first failure. For exam
 On Databricks the pipeline also runs as a job, defined as a Databricks Asset Bundle in `databricks.yml`. It has one SQL task per layer step and a quality gate task after each layer. Its daily schedule starts paused. `docs/runbook.md` explains how to deploy it, run it, repair a failed run and handle a failed quality gate.
 
 A second job loads a new year without touching the years before it. Bronze and silver write only the new year with `REPLACE WHERE`, and silver starts 12 hours before New Year so an outage that crosses it stays one event. Gold is rebuilt in full. Before and after the load the runner compares a row count and a hash of every earlier year, and it stops if any of them changed. `docs/decisions.md` records the design in D-107.
+
+The dashboards read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has six facts (outage events, their storm, county years, state years, year totals and utility reliability) and five dimensions (county, state, date, storm type and utility). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
+
+![dbt lineage graph](docs/images/dbt_lineage.png)
 
 ## Data Quality
 
@@ -77,6 +82,7 @@ The tests run the real SQL files in DuckDB, which stands in for Databricks.
 - `tests/test_synthetic.py` runs the synthetic cases in `scripts/test_*_duckdb.py`. Every made-up reading there has a known answer.
 - `tests/test_fixture_pipeline.py` builds every layer from a small cut of the real data in `tests/fixtures/`, with the quality gates in between. It checks each cleaning rule, event, storm match and ranking exactly. `tests/fixtures/README.md` lists the cases and credits the sources.
 - `tests/test_incremental.py` loads three synthetic counties both ways, all years at once and then one new year on top. The tables must come out the same, and an outage across New Year must stay one event.
+- `tests/test_dbt.py` builds the dbt marts with dbt-duckdb on the same fixture, runs every dbt test and reconciles the marts with gold. The models need no change to run on DuckDB.
 - `tests/test_full_data.py` rebuilds the test database from all the downloads and checks every table against `config/pipeline.yml`. It is marked slow and runs only with `tasks.py test --real`.
 
 GitHub Actions runs the ruff checks, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.
