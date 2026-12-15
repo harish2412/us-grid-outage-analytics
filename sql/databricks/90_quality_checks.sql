@@ -449,6 +449,11 @@ match_keys AS (
     FROM workspace.outages.gold_event_storm_match
     GROUP BY event_id
 ),
+restoration_keys AS (
+    SELECT event_id, COUNT(*) AS n
+    FROM workspace.outages.gold_event_restoration
+    GROUP BY event_id
+),
 county_year_keys AS (
     SELECT year, fips_code, COUNT(*) AS n
     FROM workspace.outages.gold_county_reliability
@@ -485,6 +490,8 @@ duplicate_keys AS (
     UNION ALL
     SELECT 'gold_event_storm_match', 'event_id', COALESCE(SUM(n - 1), 0) FROM match_keys
     UNION ALL
+    SELECT 'gold_event_restoration', 'event_id', COALESCE(SUM(n - 1), 0) FROM restoration_keys
+    UNION ALL
     SELECT 'gold_county_reliability', 'year, fips_code', COALESCE(SUM(n - 1), 0) FROM county_year_keys
     UNION ALL
     SELECT 'gold_state_reliability', 'year, state_abbr', COALESCE(SUM(n - 1), 0) FROM state_year_keys
@@ -519,6 +526,18 @@ event_stats AS (
         COALESCE(COUNT_IF(year NOT IN (${study_years})), 0) AS outside_years,
         COALESCE(COUNT_IF(empty_hours < 0 OR empty_hours >= duration_hours), 0) AS empty_hours_outside
     FROM workspace.outages.gold_outage_events
+),
+-- D-131: the peak sits inside its event, and the restored point comes after the peak and before
+-- the search stopped.
+restoration_stats AS (
+    SELECT
+        COALESCE(COUNT_IF(r.event_id IS NULL OR r.peak_at IS NULL OR r.search_end IS NULL), 0) AS null_keys,
+        COALESCE(COUNT_IF(r.peak_at < e.event_start OR r.peak_at >= e.event_end), 0) AS peak_outside_event,
+        COALESCE(COUNT_IF(r.restored_at <= r.peak_at OR r.t90_hours <= 0), 0) AS not_after_peak,
+        COALESCE(COUNT_IF(r.restored_at >= r.search_end), 0) AS after_search_end
+    FROM workspace.outages.gold_event_restoration AS r
+    INNER JOIN workspace.outages.gold_outage_events AS e
+        ON r.event_id = e.event_id
 ),
 match_stats AS (
     SELECT
@@ -590,6 +609,13 @@ orphans AS (
         ON m.event_id = e.event_id
     WHERE e.event_id IS NULL
     UNION ALL
+    SELECT 'gold_event_restoration', 'event_not_in_events',
+           'Restoration rows whose event is not in gold_outage_events', COUNT(*)
+    FROM workspace.outages.gold_event_restoration AS r
+    LEFT JOIN workspace.outages.gold_outage_events AS e
+        ON r.event_id = e.event_id
+    WHERE e.event_id IS NULL
+    UNION ALL
     SELECT 'gold_event_storm_match', 'storm_not_in_storms',
            'Matched storms that are not in silver_storm_events', COUNT(*)
     FROM workspace.outages.gold_event_storm_match AS m
@@ -656,6 +682,10 @@ checks AS (
            'Events with an empty event_id, fips_code, state_abbr, year, event_start or event_end'
     FROM event_stats
     UNION ALL
+    SELECT 'not_null', 'null_keys', 'gold_event_restoration', null_keys, NULL, 0,
+           'Restoration rows with an empty event_id, peak_at or search_end'
+    FROM restoration_stats
+    UNION ALL
     SELECT 'not_null', 'null_keys', 'gold_event_storm_match', null_keys, NULL, 0,
            'Match rows with an empty event_id or storm_event_type'
     FROM match_stats
@@ -703,6 +733,18 @@ checks AS (
     SELECT 'valid_range', 'empty_hours_outside_event', 'gold_outage_events', empty_hours_outside, NULL, 0,
            'Events whose empty hours are below 0 or not below their duration (D-104)'
     FROM event_stats
+    UNION ALL
+    SELECT 'valid_range', 'peak_outside_event', 'gold_event_restoration', peak_outside_event, NULL, 0,
+           'Restoration rows whose peak is not inside the event (D-131)'
+    FROM restoration_stats
+    UNION ALL
+    SELECT 'valid_range', 'not_after_peak', 'gold_event_restoration', not_after_peak, NULL, 0,
+           'Restoration rows restored at or before the peak (D-131)'
+    FROM restoration_stats
+    UNION ALL
+    SELECT 'valid_range', 'after_search_end', 'gold_event_restoration', after_search_end, NULL, 0,
+           'Restoration rows restored at or after the next event or the end of the data (D-131)'
+    FROM restoration_stats
     UNION ALL
     SELECT 'valid_range', 'empty_matches', 'gold_event_storm_match', empty_matches, NULL, 0,
            'Matched events with no overlap hours or no candidate storm'
@@ -869,6 +911,11 @@ empty_counts AS (
     FROM workspace.outages.gold_outage_events
     GROUP BY year
 ),
+t90_counts AS (
+    SELECT year, COALESCE(COUNT_IF(NOT t90_reached), 0) AS not_reached
+    FROM workspace.outages.gold_event_restoration
+    GROUP BY year
+),
 county_counts AS (
     SELECT
         year,
@@ -933,6 +980,10 @@ footnotes AS (
     SELECT 'outage_events_with_empty_slots', 'gold_outage_events', year, events_with_empty_slots, NULL,
            'Outage events that bridge empty slots, which add no customer-hours (D-104)'
     FROM empty_counts
+    UNION ALL
+    SELECT 'outage_events_t90_not_reached', 'gold_event_restoration', year, not_reached, NULL,
+           'Outage events that never get 90% of the peak back before the next event or the end of the data (D-131)'
+    FROM t90_counts
     UNION ALL
     SELECT 'county_rows_geography_change', 'gold_county_reliability', year, geography_change_rows, NULL,
            'Connecticut county and region rows of the switch year, left out of the ranks (D-105)'

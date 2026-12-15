@@ -318,7 +318,7 @@ OE417_CHECK_YEARS = [
     (2025, 83, 66, 447, 78, 86, 17, 369, 49_214_512),
 ]
 # DuckDB results from scripts/quality.py on the test database (D-085).
-QUALITY_LAYERS = [("bronze", 42, 42, 0), ("gold", 107, 55, 0), ("silver", 34, 34, 0)]
+QUALITY_LAYERS = [("bronze", 42, 42, 0), ("gold", 118, 62, 0), ("silver", 34, 34, 0)]
 QUALITY_FOOTNOTES = [
     ("county_rows_geography_change", 0, 0, 0, 17),
     ("fixed_cohort_counties", 3_001, 3_001, 3_001, 3_001),
@@ -326,6 +326,7 @@ QUALITY_FOOTNOTES = [
     ("oe417_major_no_start", 0, 11, 0, 0),
     ("oe417_major_no_state", 0, 1, 0, 0),
     ("outage_events_matched_approximate", 35, 0, 0, 48),
+    ("outage_events_t90_not_reached", 5_708, 5_722, 6_197, 6_529),
     ("outage_events_with_empty_slots", 0, 0, 6, 1_085),
     ("storm_events_marine_zone", 2_989, 2_994, 2_561, 2_418),
     ("storm_events_outside_eaglei_area", 47, 53, 80, 126),
@@ -471,6 +472,24 @@ CHECKS = [
         ORDER BY year
         """,
         [(2022, 1.5, 10.5), (2023, 1.5, 11.0), (2024, 1.5, 11.75), (2025, 1.5, 10.5)],
+    ),
+    (
+        "T90 per start year (D-131)",
+        ["year", "events", "reached", "by a missing slot", "T90 hours", "median", "p90"],
+        """
+        SELECT year, COUNT(*), COUNT_IF(t90_reached), COUNT_IF(restored_by = 'no_reading'),
+               CAST(ROUND(SUM(t90_hours)) AS BIGINT), MEDIAN(t90_hours),
+               PERCENTILE(t90_hours, 0.9)
+        FROM {schema}.gold_event_restoration
+        GROUP BY year
+        ORDER BY year
+        """,
+        [
+            (2022, 158_546, 152_838, 48_575, 434_710, 1.5, 6.0),
+            (2023, 153_106, 147_384, 47_028, 441_232, 1.5, 6.25),
+            (2024, 159_970, 153_773, 48_565, 490_061, 1.5, 6.5),
+            (2025, 163_796, 157_267, 48_032, 469_044, 1.5, 6.25),
+        ],
     ),
     (
         "10 largest events by customer-hours lost (D-049)",

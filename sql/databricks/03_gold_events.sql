@@ -272,3 +272,155 @@ INNER JOIN longest_flat AS f
 
 COMMENT ON TABLE workspace.outages.gold_outage_events IS
     'County outage events (D-040 to D-044, D-104). Times are UTC, event_end is exclusive. Customer-hours count valid qualifying readings only, capped at the county denominator. empty_hours counts the bridged empty slots inside the event, which add no customer-hours.';
+
+-- D-131: T90, the hours from an event's peak until 90% of the peak is back. Each county row
+-- belongs to the latest event that started in its county, so the search for the restored point
+-- stops at the county's next event. A valid reading at or below the remaining share of the peak
+-- counts anywhere after the peak. A collected slot with no row counts as zero customers out, but
+-- only once the event has ended, because inside an event a missing slot is a gap (D-040).
+-- Flagged readings, empty slots and feed gaps never count.
+CREATE OR REPLACE TABLE workspace.outages.gold_event_restoration AS
+WITH collected AS (
+    SELECT slot_time, slot_number, run_index
+    FROM workspace.outages.gold_collection_runs
+    WHERE NOT is_feed_gap
+),
+data_end AS (
+    SELECT MAX(slot_time) + INTERVAL '${interval_minutes}' MINUTE AS last_end
+    FROM workspace.outages.gold_collection_runs
+),
+county_rows AS (
+    SELECT
+        fips_code,
+        reading_time,
+        customers_out,
+        NOT is_dropout AND NOT is_spike AND NOT is_implausible AS is_valid
+    FROM workspace.outages.silver_outages
+    UNION ALL
+    SELECT fips_code, reading_time, CAST(NULL AS INT), FALSE
+    FROM workspace.outages.silver_empty_slots
+),
+stream AS (
+    SELECT
+        c.fips_code,
+        c.reading_time,
+        c.customers_out,
+        c.is_valid,
+        r.slot_number,
+        r.run_index,
+        LEAD(r.run_index) OVER (PARTITION BY c.fips_code ORDER BY c.reading_time) AS next_run_index
+    FROM county_rows AS c
+    INNER JOIN collected AS r
+        ON c.reading_time = r.slot_time
+),
+events AS (
+    SELECT
+        event_id,
+        fips_code,
+        year,
+        event_start,
+        event_end,
+        peak_customers_out,
+        LEAD(event_start) OVER (PARTITION BY fips_code ORDER BY event_start) AS next_event_start
+    FROM workspace.outages.gold_outage_events
+),
+-- An event start sorts before a row at the same time, so that row belongs to the new event.
+marked AS (
+    SELECT
+        fips_code,
+        reading_time,
+        customers_out,
+        is_valid,
+        slot_number,
+        run_index,
+        next_run_index,
+        CAST(NULL AS TIMESTAMP) AS started,
+        1 AS row_kind
+    FROM stream
+    UNION ALL
+    SELECT
+        fips_code,
+        event_start AS reading_time,
+        CAST(NULL AS INT),
+        FALSE,
+        CAST(NULL AS BIGINT),
+        CAST(NULL AS BIGINT),
+        CAST(NULL AS BIGINT),
+        event_start AS started,
+        0
+    FROM events
+),
+assigned AS (
+    SELECT
+        *,
+        MAX(started) OVER (
+            PARTITION BY fips_code ORDER BY reading_time, row_kind ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS event_start
+    FROM marked
+),
+event_rows AS (
+    SELECT
+        e.event_id,
+        e.event_end,
+        e.peak_customers_out,
+        a.reading_time,
+        a.customers_out,
+        a.is_valid,
+        a.slot_number,
+        a.run_index,
+        a.next_run_index
+    FROM assigned AS a
+    INNER JOIN events AS e
+        ON a.fips_code = e.fips_code AND a.event_start = e.event_start
+    WHERE a.row_kind = 1
+),
+peaks AS (
+    SELECT event_id, MIN(slot_number) AS peak_slot
+    FROM event_rows
+    WHERE is_valid AND customers_out = peak_customers_out AND reading_time < event_end
+    GROUP BY event_id
+),
+restored AS (
+    SELECT event_id, slot_number, 'low_reading' AS restored_by
+    FROM event_rows
+    WHERE is_valid AND customers_out <= ${t90_remaining_share} * peak_customers_out
+    UNION ALL
+    SELECT i.event_id, r.slot_number, 'no_reading'
+    FROM event_rows AS i
+    INNER JOIN collected AS r
+        ON i.run_index + 1 = r.run_index
+    WHERE (i.next_run_index IS NULL OR i.next_run_index > i.run_index + 1)
+      AND r.slot_time >= i.event_end
+),
+first_restored AS (
+    SELECT
+        p.event_id,
+        p.peak_slot,
+        c.slot_number AS restored_slot,
+        c.restored_by
+    FROM peaks AS p
+    LEFT JOIN restored AS c
+        ON p.event_id = c.event_id AND p.peak_slot < c.slot_number
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY p.event_id ORDER BY c.slot_number ASC, c.restored_by ASC) = 1
+)
+SELECT
+    e.event_id,
+    e.fips_code,
+    e.year,
+    p.slot_time AS peak_at,
+    r.slot_time AS restored_at,
+    CAST((f.restored_slot - f.peak_slot) * ${interval_minutes} / 60.0 AS DOUBLE) AS t90_hours,
+    f.restored_slot IS NOT NULL AS t90_reached,
+    f.restored_by,
+    COALESCE(e.next_event_start, d.last_end) AS search_end
+FROM events AS e
+INNER JOIN first_restored AS f
+    ON e.event_id = f.event_id
+INNER JOIN workspace.outages.gold_collection_runs AS p
+    ON f.peak_slot = p.slot_number
+LEFT JOIN workspace.outages.gold_collection_runs AS r
+    ON f.restored_slot = r.slot_number
+CROSS JOIN data_end AS d;
+
+COMMENT ON TABLE workspace.outages.gold_event_restoration IS
+    'T90 per outage event (D-131). peak_at is the first slot at the peak, restored_at the first later slot where the share in t90_restored_share is back, by a low valid reading or, after the event, a collected slot with no row. search_end is the next event in the county or the end of the data, and t90_reached is false when nothing qualified before it.';

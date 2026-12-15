@@ -138,6 +138,9 @@ eaglei:
     # D-104: a county's run of empty readings up to this long is skipped like a feed gap, so an
     # outage on both sides stays one event. Longer runs count as missing slots.
     max_bridged_empty_hours: 24
+    # D-131: T90 runs from an event's peak to the first time this share of the peak is back,
+    # searched up to the county's next event.
+    t90_restored_share: 0.9
 
   # D-107: an incremental load builds bronze and silver for the newest year in years only.
   # Silver is rewritten from lookback_hours before that year starts, because a late reading's
@@ -386,6 +389,7 @@ quality:
       gold_event_thresholds: 3079       # one row per dim_county_customers row
       gold_outage_events: 635418        # D-078, D-104
       gold_event_storm_match: 635418    # D-071, one row per event
+      gold_event_restoration: 635418    # D-131, one row per event
       gold_county_reliability: 12211    # D-072, one row per county and year it reports
       gold_state_reliability: 212       # D-073, 53 states and territories a year
       gold_year_totals: 8               # D-108, two rows a year

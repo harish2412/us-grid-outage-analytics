@@ -38,7 +38,7 @@ def test_quality_gates_pass(fixture_db) -> None:
         ORDER BY layer
         """,
     )
-    assert rows == [("bronze", 42, 42, 0), ("gold", 100, 54, 0), ("silver", 34, 34, 0)]
+    assert rows == [("bronze", 42, 42, 0), ("gold", 111, 61, 0), ("silver", 34, 34, 0)]
 
 
 # fips, readings, dropout, spike, implausible, overcount
@@ -409,6 +409,61 @@ def test_events(fixture_db) -> None:
     assert rows == EVENTS
 
 
+def test_restoration(fixture_db) -> None:
+    # D-131: Beryl and Milton get 90% of the peak back days before the event ends. The second
+    # Harris event never gets below a tenth of its peak before the county's next event, and the
+    # San Juan blackout event is restored 28 hours after its peak but lasts 40.5.
+    rows = query(
+        fixture_db,
+        f"""
+        SELECT event_id, CAST(peak_at AS VARCHAR), CAST(restored_at AS VARCHAR), t90_hours,
+               restored_by, t90_reached, CAST(search_end AS VARCHAR)
+        FROM {SCHEMA}.gold_event_restoration
+        WHERE event_id IN ('48201-202407081415', '48201-202407191130', '12057-202410091600',
+                           '72127-202504161645')
+        ORDER BY event_id
+        """,
+    )
+    assert rows == [
+        (
+            "12057-202410091600",
+            "2024-10-10 19:45:00",
+            "2024-10-16 05:30:00",
+            129.75,
+            "low_reading",
+            True,
+            "2024-10-19 15:45:00",
+        ),
+        (
+            "48201-202407081415",
+            "2024-07-08 19:15:00",
+            "2024-07-15 23:45:00",
+            172.5,
+            "low_reading",
+            True,
+            "2024-07-19 07:15:00",
+        ),
+        (
+            "48201-202407191130",
+            "2024-07-19 15:00:00",
+            None,
+            None,
+            None,
+            False,
+            "2024-07-19 22:30:00",
+        ),
+        (
+            "72127-202504161645",
+            "2025-04-16 22:15:00",
+            "2025-04-18 02:15:00",
+            28.0,
+            "low_reading",
+            True,
+            "2025-05-30 06:00:00",
+        ),
+    ]
+
+
 def test_event_across_new_year_2025(fixture_db) -> None:
     """Monongalia's outage runs from New Year's Eve into 2025 as one event of 2024 (D-107)."""
     rows = query(
@@ -739,6 +794,8 @@ def test_footnotes(fixture_db) -> None:
         ("fixed_cohort_counties", 2024, 1),
         ("fixed_cohort_counties", 2025, 1),
         ("oe417_major_incidents", 2024, 5),
+        ("outage_events_t90_not_reached", 2024, 2),
+        ("outage_events_t90_not_reached", 2025, 7),
         ("outage_events_with_empty_slots", 2025, 6),
         ("storm_events_marine_zone", 2024, 1),
     ]

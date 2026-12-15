@@ -87,6 +87,8 @@ COUNTIES = {
     "48037": ("Empty run bridged", "Texas", "TX", "South", 6, 200000),
     "48039": ("Empty run too long", "Texas", "TX", "South", 6, 200000),
     "48041": ("Empty slots plus 4 missing slots", "Texas", "TX", "South", 6, 200000),
+    "48043": ("Restored after the event ends", "Texas", "TX", "South", 6, 200000),
+    "48045": ("T90 not reached before the next event", "Texas", "TX", "South", 6, 200000),
     "02063": ("No denominator", "Alaska", "AK", "West", 10, None),
     "72127": ("San Juan", "Puerto Rico", "PR", "Territory", 2, 800000),
 }
@@ -160,6 +162,14 @@ READINGS = [
     ("48039", "18:30", 1000, None),
     ("48041", "19:00", 1000, None),
     ("48041", "20:45", 1000, None),
+    ("48043", "20:00", 2000, None),
+    ("48043", "20:15", 1000, None),
+    ("48043", "20:30", 400, None),
+    ("48043", "20:45", 300, None),
+    ("48043", "21:00", 150, None),
+    ("48045", "21:00", 2000, None),
+    *[("48045", t, 400, None) for t in ("21:15", "21:30", "21:45", "22:00", "22:15")],
+    ("48045", "22:30", 2000, None),
     ("02063", "10:00", 300, None),
     ("72127", "10:00", 5000, None),
 ]
@@ -207,12 +217,36 @@ EXPECTED_EVENTS = {
         ("18:30", "18:45", 0.25, 1000, 250.0, 250.0, False, False, False),
     ],
     "48041": [("19:00", "21:00", 2.0, 1000, 500.0, 500.0, False, False, False)],
+    "48043": [("20:00", "20:30", 0.5, 2000, 750.0, 750.0, False, False, False)],
+    "48045": [
+        ("21:00", "21:15", 0.25, 2000, 500.0, 500.0, False, False, False),
+        ("22:30", "22:45", 0.25, 2000, 500.0, 500.0, False, False, False),
+    ],
     "02063": [("10:00", "10:15", 0.25, 300, 75.0, 75.0, False, False, False)],
     "72127": [("10:00", "10:15", 0.25, 5000, 1250.0, 1250.0, False, False, False)],
 }
 
 # Bridged empty hours per event. Every other event has none.
 EXPECTED_EMPTY_HOURS = {"48037": [1.0], "48039": [0.0, 0.0], "48041": [0.5]}
+
+# Peak, restored time, hours and restored_by of each event (D-131). A missing slot inside an
+# event is a gap (48005, 48041), flagged readings and empty slots never count (48013, 48021,
+# 48039), and the search stops at the county's next event (48039, 48045).
+EXPECTED_T90 = {
+    "48001": [("00:30", "01:00", 0.5, "no_reading")],
+    "48005": [("02:00", "03:30", 1.5, "no_reading")],
+    "48011": [("02:00", "02:15", 0.25, "low_reading"), ("02:30", "02:45", 0.25, "no_reading")],
+    "48013": [("02:00", "02:45", 0.75, "no_reading")],
+    "48015": [("11:00", "14:15", 3.25, "no_reading")],
+    "48021": [("06:00", "07:45", 1.75, "no_reading")],
+    "48035": [("16:30", "23:00", 6.5, "no_reading")],
+    "48039": [("17:00", None, None, None), ("18:30", "18:45", 0.25, "no_reading")],
+    "48041": [("19:00", "21:00", 2.0, "no_reading")],
+    "48043": [("20:00", "21:00", 1.0, "low_reading")],
+    "48045": [("21:00", None, None, None), ("22:30", "22:45", 0.25, "no_reading")],
+}
+# Where the search stopped for the events that never reach T90.
+EXPECTED_SEARCH_END = {"48039-202403011700": "18:30", "48045-202403012100": "22:30"}
 
 EXPECTED_THRESHOLDS = {
     "01001": 100,
@@ -339,6 +373,37 @@ def check_collection_runs(con: duckdb.DuckDBPyConnection) -> list[str]:
     return failures
 
 
+def check_restoration(con: duckdb.DuckDBPyConnection) -> list[str]:
+    failures = []
+    rows = con.execute(
+        f"""
+        SELECT e.fips_code, e.event_id, r.event_id IS NULL, strftime(r.peak_at, '%H:%M'),
+               strftime(r.restored_at, '%H:%M'), r.t90_hours, r.restored_by, r.t90_reached,
+               strftime(r.search_end, '%H:%M')
+        FROM {SCHEMA}.gold_outage_events AS e
+        LEFT JOIN {SCHEMA}.gold_event_restoration AS r
+            ON e.event_id = r.event_id
+        ORDER BY e.fips_code, e.event_start
+        """
+    ).fetchall()
+    actual: dict[str, list[tuple]] = {}
+    for fips, event_id, missing, peak, restored, hours, by, reached, search_end in rows:
+        if missing:
+            failures.append(f"event {event_id} has no restoration row")
+            continue
+        if reached != (restored is not None):
+            failures.append(f"event {event_id}: t90_reached {reached} with restored_at {restored}")
+        if event_id in EXPECTED_SEARCH_END and search_end != EXPECTED_SEARCH_END[event_id]:
+            failures.append(f"event {event_id}: search_end {search_end}")
+        actual.setdefault(fips, []).append((peak, restored, hours, by))
+    for fips, want in EXPECTED_T90.items():
+        if actual.get(fips) != want:
+            failures.append(
+                f"T90 {fips} {COUNTIES[fips][0]}: got {actual.get(fips)}, expected {want}"
+            )
+    return failures
+
+
 def run_synthetic(cfg: dict) -> bool:
     print("== Synthetic tests ==")
     test_cfg = copy.deepcopy(cfg)
@@ -413,6 +478,8 @@ def run_synthetic(cfg: dict) -> bool:
         if hours != want:
             failures.append(f"empty hours {fips} {COUNTIES[fips][0]}: {hours}, expected {want}")
 
+    failures += check_restoration(con)
+
     event_id = con.execute(
         f"SELECT event_id FROM {SCHEMA}.gold_outage_events WHERE fips_code = '48005'"
     ).fetchone()[0]
@@ -432,8 +499,8 @@ def run_synthetic(cfg: dict) -> bool:
         events = sum(len(v) for v in EXPECTED_EVENTS.values())
         print(
             f"  passed: {len(EXPECTED_EVENTS)} counties, {events} events, "
-            f"{len(EXPECTED_THRESHOLDS)} thresholds, {len(EXPECTED_FLAT)} flat runs "
-            "and the collection runs as expected"
+            f"{len(EXPECTED_THRESHOLDS)} thresholds, {len(EXPECTED_FLAT)} flat runs, "
+            f"T90 in {len(EXPECTED_T90)} counties and the collection runs as expected"
         )
     print()
     con.close()

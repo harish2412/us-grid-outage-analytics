@@ -191,6 +191,9 @@ def sql_params(cfg: dict) -> dict[str, str]:
     empty_minutes = events["max_bridged_empty_hours"] * 60
     if empty_minutes % interval:
         raise ValueError("max_bridged_empty_hours must be a whole number of intervals")
+    restored_share = events["t90_restored_share"]
+    if not 0 < restored_share < 1:
+        raise ValueError("t90_restored_share must lie between 0 and 1")
     criterion = oe417_check["major_criterion"]
     # The text goes inside a LIKE pattern on LOWER(alert_criteria).
     if criterion != criterion.lower() or any(c in criterion for c in "'%_"):
@@ -215,6 +218,9 @@ def sql_params(cfg: dict) -> dict[str, str]:
         "max_bridged_empty_slots": str(int(empty_minutes // interval)),
         "event_min_customers": str(events["min_customers"]),
         "event_threshold_share": str(events["threshold_share"]),
+        # Rounded, because 1 - 0.9 is 0.09999999999999998 in floating point and would miss a
+        # reading of exactly a tenth of the peak.
+        "t90_remaining_share": str(round(1 - restored_share, 6)),
         "storm_event_types": storm_type_rows(cfg),
         "storm_lead_hours": str(int(storm_match["lead_hours"])),
         "storm_lag_hours": str(int(storm_match["lag_hours"])),

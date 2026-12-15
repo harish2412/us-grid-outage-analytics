@@ -633,6 +633,11 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
         "customer_hours_lost DOUBLE, county_customers INTEGER, empty_hours DOUBLE",
         events,
     )
+    # The footnotes read T90 (D-131), which this synthetic run does not build.
+    con.execute(
+        f"CREATE OR REPLACE TABLE {SCHEMA}.gold_event_restoration "
+        "(event_id VARCHAR, year INTEGER, t90_reached BOOLEAN)"
+    )
     load_reference_bronze(con, None)
 
     starts = [(fips, start, peak, None) for fips, start, _, peak, _ in EVENTS if fips[:2] != "72"]

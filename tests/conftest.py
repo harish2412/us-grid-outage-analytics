@@ -68,6 +68,7 @@ FIXTURE_ROWS = {
         "gold_event_thresholds": 33,
         "gold_outage_events": 52,
         "gold_event_storm_match": 52,
+        "gold_event_restoration": 52,
         "gold_county_reliability": 52,
         "gold_state_reliability": 18,
         "gold_year_totals": 8,
