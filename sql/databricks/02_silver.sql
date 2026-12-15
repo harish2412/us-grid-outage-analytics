@@ -113,7 +113,8 @@ WHERE file_year = ${load_year};
 -- Stage 1: normalized readings, one per county and slot, with the readings before and after
 -- them. Dropouts (D-026) and spikes (D-027) both work from these neighbours. D-103: an empty
 -- customers_out value carries no reading, so it is left out here like a missing slot.
--- D-032: when two rows share a county and slot, the later collection run wins.
+-- D-032: when two rows share a county and slot, a reading taken on the 15-minute mark wins over
+-- an off-grid one (D-111). Among the rest the later collection run wins.
 CREATE OR REPLACE TABLE workspace.outages.silver_readings_stage AS
 WITH deduped AS (
     SELECT *
@@ -121,7 +122,7 @@ WITH deduped AS (
     WHERE customers_out IS NOT NULL
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY fips_code, reading_time
-        ORDER BY raw_time DESC, customers_out DESC, source_file DESC
+        ORDER BY (raw_time = reading_time) DESC, raw_time DESC, customers_out DESC, source_file DESC
     ) = 1
 )
 SELECT

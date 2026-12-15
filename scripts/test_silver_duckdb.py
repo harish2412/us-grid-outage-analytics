@@ -299,14 +299,17 @@ EIA_SALES_ROWS = [
 ]
 
 READINGS = [
-    # D-020 flooring and D-032 dedup, in the 2023 file ("sum" column).
+    # D-020 flooring and D-032 dedup, in the 2023 file ("sum" column). An on-grid reading
+    # beats a later off-grid one (D-111). Two off-grid readings keep the later one.
     ("01001", "2022-12-31 23:45:00", 3, None),
     ("01001", "2023-03-22 20:15:00", 5, None),
     ("01001", "2023-03-22 20:31:00", 7, None),
-    ("01001", "2023-03-22 20:45:00", 9, "removed"),
-    ("01001", "2023-03-22 20:46:00", 11, None),
+    ("01001", "2023-03-22 20:45:00", 9, None),
+    ("01001", "2023-03-22 20:46:00", 11, "removed"),
     ("01001", "2023-03-22 21:00:00", 4, None),
     ("01001", "2023-03-22 21:00:00", 4, "removed"),
+    ("01001", "2023-03-22 21:16:00", 6, "removed"),
+    ("01001", "2023-03-22 21:17:00", 8, None),
     # Harris Beryl peak: clean evidence that the 2024 value is too small (D-021).
     ("48201", "2024-07-08 19:00:00", 1650000, None),
     ("48201", "2024-07-08 19:15:00", 1660703, None),
