@@ -45,7 +45,7 @@ storms AS (
         BOOL_OR(r.eaglei_match_approximate) AS match_approximate
     FROM storm_rows AS r
     INNER JOIN storm_types AS t
-        ON t.event_type = r.event_type
+        ON r.event_type = t.event_type
     WHERE t.match_rule = 'match'
     GROUP BY r.event_id, r.episode_id, r.event_type, t.severity_rank, r.begin_utc, r.end_utc, r.fips_code
 ),
@@ -59,19 +59,19 @@ candidates AS (
         s.begin_utc,
         s.end_utc,
         s.match_approximate,
-        unix_seconds(LEAST(e.event_end, s.window_end))
-            - unix_seconds(GREATEST(e.event_start, s.window_start)) AS overlap_seconds
+        UNIX_SECONDS(LEAST(e.event_end, s.window_end))
+            - UNIX_SECONDS(GREATEST(e.event_start, s.window_start)) AS overlap_seconds
     FROM workspace.outages.gold_outage_events AS e
     INNER JOIN storms AS s
-        ON s.fips_code = e.fips_code
-       AND s.window_start < e.event_end
-       AND s.window_end > e.event_start
+        ON e.fips_code = s.fips_code
+       AND e.event_end > s.window_start
+       AND e.event_start < s.window_end
 ),
 best AS (
     SELECT *, COUNT(*) OVER (PARTITION BY event_id) AS candidate_storms
     FROM candidates
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY event_id ORDER BY severity_rank, overlap_seconds DESC, storm_event_id
+        PARTITION BY event_id ORDER BY severity_rank ASC, overlap_seconds DESC, storm_event_id ASC
     ) = 1
 )
 SELECT
@@ -90,7 +90,7 @@ SELECT
     COALESCE(b.match_approximate, FALSE) AS match_approximate
 FROM workspace.outages.gold_outage_events AS e
 LEFT JOIN best AS b
-    ON b.event_id = e.event_id;
+    ON e.event_id = b.event_id;
 
 COMMENT ON TABLE workspace.outages.gold_event_storm_match IS
     'One row per outage event with the NOAA storm that best explains it, or unmatched (D-068 to D-071). overlap_hours is the overlap of the event with the storm window, which runs from begin to end plus the lag.';
@@ -134,9 +134,9 @@ measured AS (
         COALESCE(d.customers >= ${ranking_min_customers}, FALSE) AND c.pr_region IS NULL AS ranking_eligible
     FROM county_years AS c
     LEFT JOIN workspace.outages.dim_county_customers AS d
-        ON d.fips_code = c.fips_code
+        ON c.fips_code = d.fips_code
     LEFT JOIN county_events AS e
-        ON e.year = c.year AND e.fips_code = c.fips_code
+        ON c.year = e.year AND c.fips_code = e.fips_code
 )
 SELECT
     *,
@@ -163,9 +163,9 @@ pr_slots AS (
     SELECT e.year, s.reading_time, SUM(s.customers_out) AS customers_out
     FROM workspace.outages.silver_outages AS s
     INNER JOIN workspace.outages.gold_event_thresholds AS t
-        ON t.fips_code = s.fips_code
+        ON s.fips_code = t.fips_code
     INNER JOIN workspace.outages.gold_outage_events AS e
-        ON e.fips_code = s.fips_code
+        ON s.fips_code = e.fips_code
        AND s.reading_time >= e.event_start
        AND s.reading_time < e.event_end
     WHERE s.state_abbr = 'PR'
@@ -218,7 +218,7 @@ measured AS (
     LEFT JOIN pr_island AS i
         ON s.state_abbr = 'PR'
     LEFT JOIN pr_hours AS h
-        ON h.year = s.year AND s.state_abbr = 'PR'
+        ON s.year = h.year AND s.state_abbr = 'PR'
 ),
 per_1000 AS (
     SELECT *, ROUND(customer_hours_lost * 1000 / customers, 3) AS customer_hours_per_1000
@@ -279,7 +279,7 @@ CREATE OR REPLACE TABLE workspace.outages.gold_oe417_check AS
 WITH oe417_days AS (
     SELECT
         state_abbr,
-        date_trunc('DAY', start_utc) AS day_start,
+        DATE_TRUNC('DAY', start_utc) AS day_start,
         COUNT(*) AS oe417_incidents,
         MIN(incident_id) AS oe417_first_incident,
         MAX(customers_affected) AS oe417_max_customers,
@@ -288,7 +288,7 @@ WITH oe417_days AS (
     WHERE LOWER(alert_criteria) LIKE '%${oe417_major_criterion}%'
       AND state_abbr IS NOT NULL
       AND start_utc IS NOT NULL
-    GROUP BY state_abbr, date_trunc('DAY', start_utc)
+    GROUP BY state_abbr, DATE_TRUNC('DAY', start_utc)
 ),
 pr_island AS (
     SELECT customers
@@ -298,7 +298,7 @@ pr_island AS (
 event_days AS (
     SELECT
         state_abbr,
-        date_trunc('DAY', event_start) AS day_start,
+        DATE_TRUNC('DAY', event_start) AS day_start,
         fips_code,
         event_id,
         LEAST(peak_customers_out, COALESCE(county_customers, peak_customers_out)) AS peak
@@ -318,7 +318,7 @@ state_days AS (
 top_events AS (
     SELECT state_abbr, day_start, event_id
     FROM event_days
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY state_abbr, day_start ORDER BY peak DESC, event_id) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY state_abbr, day_start ORDER BY peak DESC, event_id ASC) = 1
 ),
 eaglei_days AS (
     SELECT
@@ -329,7 +329,7 @@ eaglei_days AS (
         t.event_id AS eaglei_top_event_id
     FROM state_days AS s
     INNER JOIN top_events AS t
-        ON t.state_abbr = s.state_abbr AND t.day_start = s.day_start
+        ON s.state_abbr = t.state_abbr AND s.day_start = t.day_start
     LEFT JOIN pr_island AS i
         ON s.state_abbr = 'PR'
 ),
@@ -342,7 +342,7 @@ confirmed AS (
     SELECT DISTINCT o.state_abbr, o.day_start
     FROM oe417_days AS o
     INNER JOIN large_days AS g
-        ON g.state_abbr = o.state_abbr
+        ON o.state_abbr = g.state_abbr
        AND g.day_start BETWEEN o.day_start - INTERVAL '${oe417_tolerance_days}' DAY
                            AND o.day_start + INTERVAL '${oe417_tolerance_days}' DAY
 ),
@@ -350,13 +350,13 @@ reported AS (
     SELECT DISTINCT g.state_abbr, g.day_start
     FROM large_days AS g
     INNER JOIN oe417_days AS o
-        ON o.state_abbr = g.state_abbr
+        ON g.state_abbr = o.state_abbr
        AND o.day_start BETWEEN g.day_start - INTERVAL '${oe417_tolerance_days}' DAY
                            AND g.day_start + INTERVAL '${oe417_tolerance_days}' DAY
 ),
 day_keys AS (
     SELECT state_abbr, day_start FROM oe417_days
-    UNION
+    UNION DISTINCT
     SELECT state_abbr, day_start FROM large_days
 )
 SELECT
@@ -381,13 +381,13 @@ SELECT
     END AS agreement
 FROM day_keys AS k
 LEFT JOIN oe417_days AS o
-    ON o.state_abbr = k.state_abbr AND o.day_start = k.day_start
+    ON k.state_abbr = o.state_abbr AND k.day_start = o.day_start
 LEFT JOIN eaglei_days AS g
-    ON g.state_abbr = k.state_abbr AND g.day_start = k.day_start
+    ON k.state_abbr = g.state_abbr AND k.day_start = g.day_start
 LEFT JOIN confirmed AS c
-    ON c.state_abbr = k.state_abbr AND c.day_start = k.day_start
+    ON k.state_abbr = c.state_abbr AND k.day_start = c.day_start
 LEFT JOIN reported AS r
-    ON r.state_abbr = k.state_abbr AND r.day_start = k.day_start;
+    ON k.state_abbr = r.state_abbr AND k.day_start = r.day_start;
 
 COMMENT ON TABLE workspace.outages.gold_oe417_check IS
     'OE-417 major incidents and large EAGLE-I days by state and UTC day, with how the two sources agree (D-075). OE-417 customers are per incident, so a multi-state incident repeats its count in each state.';

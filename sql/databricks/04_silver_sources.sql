@@ -24,7 +24,7 @@ WITH typed AS (
         cz_name,
         cz_timezone,
         -- BEGIN_DATE_TIME has a two-digit year, so the time is built from the parts.
-        make_timestamp(
+        MAKE_TIMESTAMP(
             CAST(SUBSTR(begin_yearmonth, 1, 4) AS INT),
             CAST(SUBSTR(begin_yearmonth, 5, 2) AS INT),
             CAST(begin_day AS INT),
@@ -32,7 +32,7 @@ WITH typed AS (
             CAST(SUBSTR(LPAD(begin_time, 4, '0'), 3, 2) AS INT),
             0
         ) AS begin_local,
-        make_timestamp(
+        MAKE_TIMESTAMP(
             CAST(SUBSTR(end_yearmonth, 1, 4) AS INT),
             CAST(SUBSTR(end_yearmonth, 5, 2) AS INT),
             CAST(end_day AS INT),
@@ -41,7 +41,7 @@ WITH typed AS (
             0
         ) AS end_local,
         -- D-061: CZ_TIMEZONE ends in the offset from UTC that the office used, like CST-6.
-        CAST(regexp_extract(cz_timezone, '(-?[0-9]+)$$', 1) AS INT) AS utc_offset_hours,
+        CAST(REGEXP_EXTRACT(cz_timezone, '(-?[0-9]+)$$', 1) AS INT) AS utc_offset_hours,
         damage_property,
         damage_crops,
         CASE UPPER(RIGHT(damage_property, 1))
@@ -101,7 +101,7 @@ SELECT
     t.source_file
 FROM mapped AS t
 LEFT JOIN workspace.outages.bronze_state_regions AS r
-    ON r.state_fips = t.state_fips;
+    ON t.state_fips = r.state_fips;
 
 -- One row per NOAA event per county (D-061, D-062). Marine areas, Samoa and Guam have no row
 -- in state_regions, so they stop here and go to silver_storm_events_excluded.
@@ -137,7 +137,7 @@ dated_matches AS (
         ON z.begin_date >= v.valid_from
        AND (v.valid_to IS NULL OR z.begin_date < v.valid_to)
     INNER JOIN zone_counties AS c
-        ON c.zone_version = v.zone_version AND c.zone_code = z.zone_code
+        ON v.zone_version = c.zone_version AND z.zone_code = c.zone_code
 ),
 dated_events AS (
     SELECT DISTINCT event_id
@@ -148,18 +148,18 @@ newest_zone_versions AS (
     SELECT c.zone_code, MAX_BY(c.zone_version, v.valid_from) AS zone_version
     FROM zone_counties AS c
     INNER JOIN zone_versions AS v
-        ON v.zone_version = c.zone_version
+        ON c.zone_version = v.zone_version
     GROUP BY c.zone_code
 ),
 fallback_matches AS (
     SELECT z.event_id, z.zone_code, n.zone_version, c.fips_code
     FROM zone_events AS z
     LEFT JOIN dated_events AS d
-        ON d.event_id = z.event_id
+        ON z.event_id = d.event_id
     INNER JOIN newest_zone_versions AS n
-        ON n.zone_code = z.zone_code
+        ON z.zone_code = n.zone_code
     INNER JOIN zone_counties AS c
-        ON c.zone_version = n.zone_version AND c.zone_code = z.zone_code
+        ON n.zone_version = c.zone_version AND z.zone_code = c.zone_code
     WHERE d.event_id IS NULL
 ),
 event_counties AS (
@@ -217,9 +217,9 @@ SELECT
     s.source_file
 FROM event_counties AS c
 INNER JOIN workspace.outages.silver_storm_events_stage AS s
-    ON s.event_id = c.event_id
+    ON c.event_id = s.event_id
 LEFT JOIN workspace.outages.bronze_pr_municipio_regions AS p
-    ON p.municipio_fips = c.fips_code
+    ON c.fips_code = p.municipio_fips
 LEFT JOIN eaglei_counties AS k
     ON k.fips_code = COALESCE(p.region_fips, c.fips_code);
 
@@ -250,7 +250,7 @@ SELECT
     s.source_file
 FROM workspace.outages.silver_storm_events_stage AS s
 LEFT JOIN placed AS p
-    ON p.event_id = s.event_id
+    ON s.event_id = p.event_id
 WHERE p.event_id IS NULL;
 
 COMMENT ON TABLE workspace.outages.silver_storm_events_excluded IS
@@ -303,11 +303,21 @@ picked AS (
         state_abbr,
         ownership,
         reporting_standard,
-        CASE reporting_standard WHEN 'IEEE' THEN ieee_saidi_with_med ELSE other_saidi_with_med END AS saidi_with_med,
-        CASE reporting_standard WHEN 'IEEE' THEN ieee_saifi_with_med ELSE other_saifi_with_med END AS saifi_with_med,
-        CASE reporting_standard WHEN 'IEEE' THEN ieee_saidi_without_med ELSE other_saidi_without_med END AS saidi_without_med,
-        CASE reporting_standard WHEN 'IEEE' THEN ieee_saifi_without_med ELSE other_saifi_without_med END AS saifi_without_med,
-        CASE reporting_standard WHEN 'IEEE' THEN ieee_customers ELSE other_customers END AS customers,
+        CASE reporting_standard
+            WHEN 'IEEE' THEN ieee_saidi_with_med ELSE other_saidi_with_med
+        END AS saidi_with_med,
+        CASE reporting_standard
+            WHEN 'IEEE' THEN ieee_saifi_with_med ELSE other_saifi_with_med
+        END AS saifi_with_med,
+        CASE reporting_standard
+            WHEN 'IEEE' THEN ieee_saidi_without_med ELSE other_saidi_without_med
+        END AS saidi_without_med,
+        CASE reporting_standard
+            WHEN 'IEEE' THEN ieee_saifi_without_med ELSE other_saifi_without_med
+        END AS saifi_without_med,
+        CASE reporting_standard
+            WHEN 'IEEE' THEN ieee_customers ELSE other_customers
+        END AS customers,
         source_file
     FROM standards
 ),
@@ -334,7 +344,7 @@ SELECT
     p.source_file
 FROM picked AS p
 INNER JOIN workspace.outages.bronze_state_regions AS r
-    ON r.state_abbr = p.state_abbr
+    ON p.state_abbr = r.state_abbr
 LEFT JOIN size_bands AS b
     ON p.customers >= b.min_customers
    AND (b.max_customers IS NULL OR p.customers < b.max_customers);
@@ -385,18 +395,18 @@ parsed_stamps AS (
         stamp,
         CASE
             WHEN date_text LIKE '%/%/%' THEN TRY_CAST(CONCAT(
-                split_part(date_text, '/', 3), '-',
-                LPAD(split_part(date_text, '/', 1), 2, '0'), '-',
-                LPAD(split_part(date_text, '/', 2), 2, '0')) AS DATE)
+                SPLIT_PART(date_text, '/', 3), '-',
+                LPAD(SPLIT_PART(date_text, '/', 1), 2, '0'), '-',
+                LPAD(SPLIT_PART(date_text, '/', 2), 2, '0')) AS DATE)
             WHEN TRY_CAST(date_text AS INT) IS NOT NULL THEN DATE '1899-12-30' + TRY_CAST(date_text AS INT)
         END AS stamp_date,
         CASE
             WHEN time_text LIKE '%:%' THEN
                 CASE
-                    WHEN UPPER(time_text) LIKE '%PM' THEN TRY_CAST(split_part(time_text, ':', 1) AS INT) % 12 + 12
-                    WHEN UPPER(time_text) LIKE '%AM' THEN TRY_CAST(split_part(time_text, ':', 1) AS INT) % 12
-                    ELSE TRY_CAST(split_part(time_text, ':', 1) AS INT)
-                END * 60 + TRY_CAST(SUBSTR(split_part(time_text, ':', 2), 1, 2) AS INT)
+                    WHEN UPPER(time_text) LIKE '%PM' THEN TRY_CAST(SPLIT_PART(time_text, ':', 1) AS INT) % 12 + 12
+                    WHEN UPPER(time_text) LIKE '%AM' THEN TRY_CAST(SPLIT_PART(time_text, ':', 1) AS INT) % 12
+                    ELSE TRY_CAST(SPLIT_PART(time_text, ':', 1) AS INT)
+                END * 60 + TRY_CAST(SUBSTR(SPLIT_PART(time_text, ':', 2), 1, 2) AS INT)
             WHEN TRY_CAST(time_text AS DOUBLE) IS NOT NULL THEN CAST(ROUND(TRY_CAST(time_text AS DOUBLE) * 1440) AS INT)
         END AS stamp_minutes
     FROM stamps
@@ -404,8 +414,12 @@ parsed_stamps AS (
 local_times AS (
     SELECT
         incident_id,
-        MAX(CASE WHEN stamp = 'began' THEN CAST(stamp_date AS TIMESTAMP) + INTERVAL '1' MINUTE * stamp_minutes END) AS start_local,
-        MAX(CASE WHEN stamp = 'restored' THEN CAST(stamp_date AS TIMESTAMP) + INTERVAL '1' MINUTE * stamp_minutes END) AS restore_local
+        MAX(
+            CASE WHEN stamp = 'began' THEN CAST(stamp_date AS TIMESTAMP) + INTERVAL '1' MINUTE * stamp_minutes END
+        ) AS start_local,
+        MAX(
+            CASE WHEN stamp = 'restored' THEN CAST(stamp_date AS TIMESTAMP) + INTERVAL '1' MINUTE * stamp_minutes END
+        ) AS restore_local
     FROM parsed_stamps
     GROUP BY incident_id
 ),
@@ -439,15 +453,19 @@ utility_keys AS (
     SELECT REPLACE(REPLACE(LOWER(u.utility), ' ', ''), '.', '') AS utility_key, s.state_fips, s.state_abbr
     FROM workspace.outages.bronze_oe417_utility_states AS u
     INNER JOIN workspace.outages.bronze_state_regions AS s
-        ON s.state_abbr = u.state_abbr
+        ON u.state_abbr = s.state_abbr
 ),
 utility_matches AS (
-    SELECT a.incident_id, u.state_fips, u.state_abbr, MIN(INSTR(a.area_key, CONCAT('|', u.utility_key, '|'))) AS position
+    SELECT
+        a.incident_id,
+        u.state_fips,
+        u.state_abbr,
+        MIN(INSTR(a.area_key, CONCAT('|', u.utility_key, '|'))) AS position
     FROM area_keys AS a
     INNER JOIN utility_keys AS u
         ON INSTR(a.area_key, CONCAT('|', u.utility_key, '|')) > 0
     LEFT JOIN named_incidents AS n
-        ON n.incident_id = a.incident_id
+        ON a.incident_id = n.incident_id
     WHERE n.incident_id IS NULL
     GROUP BY a.incident_id, u.state_fips, u.state_abbr
 ),
@@ -486,7 +504,7 @@ zone_lines AS (
         END AS time_zone
     FROM workspace.outages.bronze_nws_zone_counties AS z
     INNER JOIN newest_zone_file AS f
-        ON f.source_file = z.source_file
+        ON z.source_file = f.source_file
 ),
 state_time_zones AS (
     SELECT state_abbr, time_zone, COUNT(*) AS lines
@@ -497,14 +515,14 @@ state_time_zones AS (
 main_time_zones AS (
     SELECT state_abbr, time_zone
     FROM state_time_zones
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY state_abbr ORDER BY lines DESC, time_zone) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY state_abbr ORDER BY lines DESC, time_zone ASC) = 1
 ),
 -- Times count as approximate when the states named span more than one zone.
 incident_zones AS (
     SELECT s.incident_id, COUNT(DISTINCT t.time_zone) AS zone_count
     FROM incident_states AS s
     INNER JOIN state_time_zones AS t
-        ON t.state_abbr = s.state_abbr
+        ON s.state_abbr = t.state_abbr
     GROUP BY s.incident_id
 ),
 -- D-065: event types become one cause through data/reference/oe417_event_types.csv. A report
@@ -532,8 +550,8 @@ SELECT
     k.year,
     t.start_local,
     t.restore_local,
-    to_utc_timestamp(t.start_local, z.time_zone) AS start_utc,
-    to_utc_timestamp(t.restore_local, z.time_zone) AS restore_utc,
+    TO_UTC_TIMESTAMP(t.start_local, z.time_zone) AS start_utc,
+    TO_UTC_TIMESTAMP(t.restore_local, z.time_zone) AS restore_utc,
     z.time_zone AS assumed_time_zone,
     CASE WHEN z.time_zone IS NOT NULL THEN iz.zone_count > 1 END AS times_approximate,
     t.restore_local IS NOT NULL AS restore_known,
@@ -551,17 +569,17 @@ SELECT
     k.source_file
 FROM keyed AS k
 LEFT JOIN local_times AS t
-    ON t.incident_id = k.incident_id
+    ON k.incident_id = t.incident_id
 LEFT JOIN incident_states AS s
-    ON s.incident_id = k.incident_id
+    ON k.incident_id = s.incident_id
 LEFT JOIN first_states AS f
-    ON f.incident_id = k.incident_id
+    ON k.incident_id = f.incident_id
 LEFT JOIN main_time_zones AS z
-    ON z.state_abbr = f.first_state_abbr
+    ON f.first_state_abbr = z.state_abbr
 LEFT JOIN incident_zones AS iz
-    ON iz.incident_id = k.incident_id
+    ON k.incident_id = iz.incident_id
 LEFT JOIN causes AS c
-    ON c.incident_id = k.incident_id;
+    ON k.incident_id = c.incident_id;
 
 COMMENT ON TABLE workspace.outages.silver_oe417 IS
     'DOE-417 incidents, one row per incident and state (D-064). customers_affected and demand_loss_mw are per incident and repeat on each state row, so never add them across rows of one incident. UTC times assume the main zone of the first state named.';

@@ -35,7 +35,7 @@ SELECT
     END AS run_index
 FROM slots AS s
 LEFT JOIN reported AS r
-    ON r.reading_time = s.slot_time;
+    ON s.slot_time = r.reading_time;
 
 COMMENT ON TABLE workspace.outages.gold_collection_runs IS
     'Every 15-minute slot (UTC) with nationwide feed gaps marked. run_index numbers the collected slots (D-038).';
@@ -74,9 +74,9 @@ WITH readings AS (
         t.event_threshold
     FROM workspace.outages.silver_outages AS s
     INNER JOIN workspace.outages.gold_collection_runs AS r
-        ON r.slot_time = s.reading_time
+        ON s.reading_time = r.slot_time
     INNER JOIN workspace.outages.gold_event_thresholds AS t
-        ON t.fips_code = s.fips_code
+        ON s.fips_code = t.fips_code
 ),
 marked AS (
     SELECT
@@ -214,7 +214,9 @@ SELECT
     e.customer_hours_lost,
     e.customer_hours_lost_raw,
     e.county_customers,
-    ROUND(CAST(LEAST(e.peak_customers_out, e.county_customers) AS DOUBLE) * 1000 / e.county_customers, 3) AS peak_out_per_1000,
+    ROUND(
+        CAST(LEAST(e.peak_customers_out, e.county_customers) AS DOUBLE) * 1000 / e.county_customers, 3
+    ) AS peak_out_per_1000,
     ROUND(e.customer_hours_lost * 1000 / e.county_customers, 3) AS customer_hours_per_1000,
     COALESCE(e.county_customers >= ${ranking_min_customers}, FALSE) AND c.pr_region IS NULL AS ranking_eligible,
     e.spans_feed_gap,
@@ -224,9 +226,9 @@ SELECT
     e.event_threshold
 FROM events AS e
 INNER JOIN counties AS c
-    ON c.fips_code = e.fips_code
+    ON e.fips_code = c.fips_code
 INNER JOIN longest_flat AS f
-    ON f.fips_code = e.fips_code AND f.event_number = e.event_number;
+    ON e.fips_code = f.fips_code AND e.event_number = f.event_number;
 
 COMMENT ON TABLE workspace.outages.gold_outage_events IS
     'County outage events (D-040 to D-044). Times are UTC, event_end is exclusive. Customer-hours count valid qualifying readings only, capped at the county denominator.';

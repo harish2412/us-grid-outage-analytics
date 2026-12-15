@@ -107,7 +107,7 @@ dropout_window AS (
     SELECT w.fips_code, w.start_time, w.pre_drop, r.reading_time, r.customers_out
     FROM dropout_slots AS w
     INNER JOIN workspace.outages.silver_readings_stage AS r
-        ON r.fips_code = w.fips_code AND r.reading_time = w.slot_time
+        ON w.fips_code = r.fips_code AND w.slot_time = r.reading_time
 ),
 -- The low period runs until the first reading back at 50% of the pre-drop value.
 dropout_recovery AS (
@@ -121,7 +121,7 @@ dropout_lows AS (
     SELECT w.fips_code, w.start_time, w.pre_drop, w.reading_time, w.customers_out, r.recovery_time
     FROM dropout_window AS w
     INNER JOIN dropout_recovery AS r
-        ON r.fips_code = w.fips_code AND r.start_time = w.start_time
+        ON w.fips_code = r.fips_code AND w.start_time = r.start_time
     WHERE w.reading_time < r.recovery_time
 ),
 -- The recovery must come in the slot right after the last low. A low period longer than the
@@ -140,7 +140,7 @@ valid_dropouts AS (
 SELECT DISTINCT l.fips_code, l.reading_time
 FROM dropout_lows AS l
 INNER JOIN valid_dropouts AS v
-    ON v.fips_code = l.fips_code AND v.start_time = l.start_time;
+    ON l.fips_code = v.fips_code AND l.start_time = v.start_time;
 
 -- Stage 3: readings plus the flags that do not depend on a denominator, the dropout flag and
 -- the "10x both adjacent neighbours" half of the spike rule (D-027). The denominator pre-pass
@@ -171,11 +171,11 @@ SELECT
     ) AS is_jump
 FROM workspace.outages.silver_readings_stage AS r
 LEFT JOIN workspace.outages.silver_dropouts_stage AS d
-    ON d.fips_code = r.fips_code AND d.reading_time = r.reading_time
+    ON r.fips_code = d.fips_code AND r.reading_time = d.reading_time
 LEFT JOIN workspace.outages.silver_dropouts_stage AS dp
-    ON dp.fips_code = r.fips_code AND dp.reading_time = r.prev_time
+    ON r.fips_code = dp.fips_code AND r.prev_time = dp.reading_time
 LEFT JOIN workspace.outages.silver_dropouts_stage AS dn
-    ON dn.fips_code = r.fips_code AND dn.reading_time = r.next_time;
+    ON r.fips_code = dn.fips_code AND r.next_time = dn.reading_time;
 
 -- D-021, D-022, D-029: one denominator per county for all years, plus the Puerto Rico island
 -- total under FIPS 72000 (D-033). D-058 adds EIA-861 as a referee between the two sources.
@@ -199,7 +199,7 @@ clean_peak AS (
     SELECT s.fips_code, MAX(s.customers_out) AS peak
     FROM workspace.outages.silver_outages_stage AS s
     INNER JOIN county_2024 AS c
-        ON c.fips_code = s.fips_code
+        ON s.fips_code = c.fips_code
     WHERE NOT s.is_dropout
       AND NOT s.is_jump
       AND s.customers_out <= ${implausible_factor} * c.customers_2024
@@ -231,11 +231,11 @@ referee_states AS (
     SELECT r.state_fips
     FROM workspace.outages.bronze_state_regions AS r
     INNER JOIN eia_states AS e
-        ON e.state_abbr = r.state_abbr
+        ON r.state_abbr = e.state_abbr
     INNER JOIN eaglei_states AS g
-        ON g.state_fips = r.state_fips
+        ON r.state_fips = g.state_fips
     INNER JOIN mcc_states AS m
-        ON m.state_fips = r.state_fips
+        ON r.state_fips = m.state_fips
     WHERE r.state_fips <> '72'
       AND g.eaglei_customers > (1 + ${referee_max_excess}) * e.eia_customers
       AND ABS(m.mcc_customers - e.eia_customers) < ABS(g.eaglei_customers - e.eia_customers)
@@ -268,11 +268,11 @@ county_denominators AS (
         m.mcc_customers
     FROM outage_counties AS o
     LEFT JOIN county_2024 AS c
-        ON c.fips_code = o.fips_code
+        ON o.fips_code = c.fips_code
     LEFT JOIN mcc AS m
-        ON m.fips_code = o.fips_code
+        ON o.fips_code = m.fips_code
     LEFT JOIN clean_peak AS p
-        ON p.fips_code = o.fips_code
+        ON o.fips_code = p.fips_code
     LEFT JOIN referee_states AS rs
         ON rs.state_fips = SUBSTR(o.fips_code, 1, 2)
 ),
@@ -339,7 +339,7 @@ with_denominator AS (
     SELECT s.*, d.customers AS denominator
     FROM workspace.outages.silver_outages_stage AS s
     LEFT JOIN workspace.outages.dim_county_customers AS d
-        ON d.fips_code = s.fips_code
+        ON s.fips_code = d.fips_code
 ),
 spike_flags AS (
     SELECT

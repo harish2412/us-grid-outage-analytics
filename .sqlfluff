@@ -1,0 +1,53 @@
+[sqlfluff]
+dialect = databricks
+templater = placeholder
+max_line_length = 120
+# 04_silver_sources.sql and 90_quality_checks.sql are larger than the default 20 KB limit.
+large_file_skip_byte_limit = 0
+# See D-093 in docs/decisions.md for why each rule is off.
+exclude_rules = LT02, LT08, LT09, AL03
+
+[sqlfluff:templater:placeholder]
+# scripts/sql_params.py fills these from config/pipeline.yml at run time. The values here
+# only need the right shape so the files parse.
+param_style = dollar
+interval_minutes = 15
+study_years = 2022, 2023, 2024
+implausible_factor = 2.0
+dropout_min_pre_drop = 100
+dropout_max_fall_share = 0.1
+dropout_max_low_span_minutes = 60
+dropout_long_min_pre_drop = 10000
+dropout_long_max_low_span_minutes = 480
+dropout_min_recovery_share = 0.5
+spike_min_jump_factor = 10
+referee_max_excess = 0.1
+ranking_min_customers = 1000
+max_bridged_slots = 4
+event_min_customers = 100
+event_threshold_share = 0.002
+storm_lead_hours = 0
+storm_lag_hours = 1
+oe417_major_criterion = loss of electric service to more than 50,000 customers
+oe417_min_customers = 50000
+oe417_tolerance_days = 1
+run_started_at = 2026-01-01 00:00:00
+zone_versions = SELECT 'bp08se21' AS zone_version, DATE '2021-09-08' AS valid_from
+size_bands = SELECT 1 AS size_band_rank, 'Under 10k' AS size_band, 0 AS min_customers, 10000 AS max_customers
+storm_event_types = SELECT 'Hurricane (Typhoon)' AS event_type, 1 AS severity_rank, 'match' AS match_rule
+bronze_row_counts = SELECT 'bronze_eaglei_2022' AS table_name, COUNT(*) AS value, 1 AS min_value, 2 AS max_value FROM bronze_eaglei_2022
+silver_row_counts = SELECT 'silver_outages' AS table_name, COUNT(*) AS value, 1 AS min_value, 2 AS max_value FROM silver_outages
+gold_row_counts = SELECT 'gold_collection_runs' AS table_name, COUNT(*) AS value, 1 AS min_value, 2 AS max_value FROM gold_collection_runs
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = upper
+
+[sqlfluff:rules:references.keywords]
+# Column and CTE names from the data model. Databricks treats them as non-reserved words.
+ignore_words = year, value, table_name, state, position, lines
+
+[sqlfluff:rules:layout.long_lines]
+ignore_comment_clauses = True

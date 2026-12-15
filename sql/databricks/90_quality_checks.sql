@@ -226,14 +226,14 @@ missing_counties AS (
     SELECT COUNT(*) AS value
     FROM outage_counties AS o
     LEFT JOIN workspace.outages.dim_county_customers AS d
-        ON d.fips_code = o.fips_code
+        ON o.fips_code = d.fips_code
     WHERE d.fips_code IS NULL
 ),
 oe417_states AS (
     SELECT COUNT_IF(o.state_abbr IS NOT NULL AND r.state_abbr IS NULL) AS value
     FROM workspace.outages.silver_oe417 AS o
     LEFT JOIN workspace.outages.bronze_state_regions AS r
-        ON r.state_abbr = o.state_abbr
+        ON o.state_abbr = r.state_abbr
 ),
 checks AS (
     SELECT 'row_count' AS check_type, 'rows' AS check_name, table_name, value, min_value, max_value,
@@ -461,28 +461,28 @@ orphans AS (
            'Events whose county has no row in dim_county_customers' AS description, COUNT(*) AS value
     FROM workspace.outages.gold_outage_events AS e
     LEFT JOIN workspace.outages.dim_county_customers AS d
-        ON d.fips_code = e.fips_code
+        ON e.fips_code = d.fips_code
     WHERE d.fips_code IS NULL
     UNION ALL
     SELECT 'gold_outage_events', 'state_not_in_regions',
            'Events whose state is not in bronze_state_regions', COUNT(*)
     FROM workspace.outages.gold_outage_events AS e
     LEFT JOIN workspace.outages.bronze_state_regions AS r
-        ON r.state_abbr = e.state_abbr
+        ON e.state_abbr = r.state_abbr
     WHERE r.state_abbr IS NULL
     UNION ALL
     SELECT 'gold_event_storm_match', 'event_not_in_events',
            'Storm match rows whose event is not in gold_outage_events', COUNT(*)
     FROM workspace.outages.gold_event_storm_match AS m
     LEFT JOIN workspace.outages.gold_outage_events AS e
-        ON e.event_id = m.event_id
+        ON m.event_id = e.event_id
     WHERE e.event_id IS NULL
     UNION ALL
     SELECT 'gold_event_storm_match', 'storm_not_in_storms',
            'Matched storms that are not in silver_storm_events', COUNT(*)
     FROM workspace.outages.gold_event_storm_match AS m
     LEFT JOIN storm_ids AS s
-        ON s.event_id = m.storm_event_id
+        ON m.storm_event_id = s.event_id
     WHERE m.storm_event_id IS NOT NULL
       AND s.event_id IS NULL
     UNION ALL
@@ -490,28 +490,28 @@ orphans AS (
            'County rows with no row in dim_county_customers', COUNT(*)
     FROM workspace.outages.gold_county_reliability AS c
     LEFT JOIN workspace.outages.dim_county_customers AS d
-        ON d.fips_code = c.fips_code
+        ON c.fips_code = d.fips_code
     WHERE d.fips_code IS NULL
     UNION ALL
     SELECT 'gold_state_reliability', 'state_not_in_regions',
            'State rows whose state is not in bronze_state_regions', COUNT(*)
     FROM workspace.outages.gold_state_reliability AS s
     LEFT JOIN workspace.outages.bronze_state_regions AS r
-        ON r.state_abbr = s.state_abbr
+        ON s.state_abbr = r.state_abbr
     WHERE r.state_abbr IS NULL
     UNION ALL
     SELECT 'gold_utility_reliability', 'state_not_in_regions',
            'Utility rows whose state is not in bronze_state_regions', COUNT(*)
     FROM workspace.outages.gold_utility_reliability AS u
     LEFT JOIN workspace.outages.bronze_state_regions AS r
-        ON r.state_abbr = u.state_abbr
+        ON u.state_abbr = r.state_abbr
     WHERE r.state_abbr IS NULL
     UNION ALL
     SELECT 'gold_oe417_check', 'event_not_in_events',
            'Check days whose top EAGLE-I event is not in gold_outage_events', COUNT(*)
     FROM workspace.outages.gold_oe417_check AS k
     LEFT JOIN workspace.outages.gold_outage_events AS e
-        ON e.event_id = k.eaglei_top_event_id
+        ON k.eaglei_top_event_id = e.event_id
     WHERE k.eaglei_top_event_id IS NOT NULL
       AND e.event_id IS NULL
     UNION ALL
@@ -519,7 +519,7 @@ orphans AS (
            'Check days whose first incident is not in silver_oe417', COUNT(*)
     FROM workspace.outages.gold_oe417_check AS k
     LEFT JOIN incident_ids AS i
-        ON i.incident_id = k.oe417_first_incident
+        ON k.oe417_first_incident = i.incident_id
     WHERE k.oe417_first_incident IS NOT NULL
       AND i.incident_id IS NULL
 ),
@@ -639,7 +639,7 @@ WITH qualifying AS (
         LEAST(s.customers_out, COALESCE(t.customers, s.customers_out)) AS capped
     FROM workspace.outages.silver_outages AS s
     INNER JOIN workspace.outages.gold_event_thresholds AS t
-        ON t.fips_code = s.fips_code
+        ON s.fips_code = t.fips_code
     WHERE NOT (s.is_dropout OR s.is_spike OR s.is_implausible)
       AND s.customers_out >= t.event_threshold
 ),
@@ -647,7 +647,7 @@ covered AS (
     SELECT q.fips_code, q.reading_time, q.capped, e.event_id
     FROM qualifying AS q
     LEFT JOIN workspace.outages.gold_outage_events AS e
-        ON e.fips_code = q.fips_code
+        ON q.fips_code = e.fips_code
        AND q.reading_time >= e.event_start
        AND q.reading_time < e.event_end
 ),
@@ -666,7 +666,7 @@ event_totals AS (
     SELECT COUNT_IF(r.event_id IS NULL OR ABS(e.customer_hours_lost - r.customer_hours) > 0.001) AS value
     FROM workspace.outages.gold_outage_events AS e
     LEFT JOIN event_readings AS r
-        ON r.event_id = e.event_id
+        ON e.event_id = r.event_id
 ),
 checks AS (
     SELECT 'reading_not_in_one_event' AS check_name, 'silver_outages' AS table_name,
@@ -703,12 +703,12 @@ WITH storm_types AS (
 ),
 storm_rows AS (
     SELECT
-        CAST(regexp_extract(s.source_file, '_d([0-9]{4})_c', 1) AS INT) AS year,
+        CAST(REGEXP_EXTRACT(s.source_file, '_d([0-9]{4})_c', 1) AS INT) AS year,
         s.eaglei_covered,
         t.match_rule
     FROM workspace.outages.silver_storm_events AS s
     LEFT JOIN storm_types AS t
-        ON t.event_type = s.event_type
+        ON s.event_type = t.event_type
 ),
 storm_counts AS (
     SELECT
@@ -721,7 +721,7 @@ storm_counts AS (
     GROUP BY year
 ),
 excluded_rows AS (
-    SELECT CAST(regexp_extract(source_file, '_d([0-9]{4})_c', 1) AS INT) AS year, reason
+    SELECT CAST(REGEXP_EXTRACT(source_file, '_d([0-9]{4})_c', 1) AS INT) AS year, reason
     FROM workspace.outages.silver_storm_events_excluded
 ),
 excluded_counts AS (
@@ -732,7 +732,7 @@ excluded_counts AS (
         COUNT_IF(x.reason = 'zone_not_found') AS zone_not_found
     FROM storm_counts AS c
     LEFT JOIN excluded_rows AS x
-        ON x.year = c.year
+        ON c.year = x.year
     GROUP BY c.year
 ),
 match_counts AS (

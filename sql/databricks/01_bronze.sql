@@ -11,6 +11,8 @@
 -- Each read_files call names its schema explicitly. With header => true the header line is
 -- skipped and the names below are applied by position, so the BOM at the start of MCC.csv
 -- cannot leak into a column name (D-019). The column names match each file's own header.
+-- Each schema is one string literal, so those lines stay long (D-093).
+-- noqa: disable=LT05
 --
 -- The storm, zone, reliability and disturbance sources follow the EAGLE-I tables (D-060).
 -- NOAA and NWS files are read as published. The EIA-861 and OE-417 workbooks are read from
@@ -24,8 +26,8 @@ SELECT
     customers_out,
     run_start_time,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/eaglei_parquet/2022/eaglei_outages_2022.parquet',
     format => 'parquet',
     schema => 'fips_code STRING, county STRING, state STRING, customers_out STRING, run_start_time STRING'
@@ -40,8 +42,8 @@ SELECT
     sum,
     run_start_time,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/eaglei_parquet/2023/eaglei_outages_2023.parquet',
     format => 'parquet',
     schema => 'fips_code STRING, county STRING, state STRING, sum STRING, run_start_time STRING'
@@ -56,8 +58,8 @@ SELECT
     run_start_time,
     total_customers,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/eaglei_parquet/2024/eaglei_outages_2024.parquet',
     format => 'parquet',
     schema => 'fips_code STRING, county STRING, state STRING, customers_out STRING, run_start_time STRING, total_customers STRING'
@@ -69,8 +71,8 @@ SELECT
     county_fips,
     customers,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/eaglei/metadata/MCC.csv',
     format => 'csv',
     header => true,
@@ -86,8 +88,8 @@ SELECT
     census_division,
     fema_region,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/reference/state_regions.csv',
     format => 'csv',
     header => true,
@@ -107,8 +109,8 @@ SELECT
     end_range, end_azimuth, end_location, begin_lat, begin_lon, end_lat, end_lon,
     episode_narrative, event_narrative, data_source,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/noaa_storms/*/StormEvents_details-*.csv.gz',
     format => 'csv',
     header => true,
@@ -122,8 +124,8 @@ CREATE OR REPLACE TABLE workspace.outages.bronze_nws_zone_counties AS
 SELECT
     state, zone, cwa, name, state_zone, county, fips, time_zone, fe_area, lat, lon,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/nws_zones/*/*.dbx',
     format => 'csv',
     sep => '|',
@@ -146,8 +148,8 @@ SELECT
     other_highest_voltage, other_recorded_automatically,
     sheet, source_row,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/eia861_parquet/*/Reliability_*.parquet',
     format => 'parquet',
     schema => 'data_year STRING, utility_number STRING, utility_name STRING, state STRING, ownership STRING, ieee_saidi_with_med STRING, ieee_saifi_with_med STRING, ieee_caidi_with_med STRING, ieee_saidi_without_med STRING, ieee_saifi_without_med STRING, ieee_caidi_without_med STRING, ieee_saidi_los_removed STRING, ieee_saifi_los_removed STRING, ieee_caidi_los_removed STRING, ieee_customers STRING, ieee_highest_voltage STRING, ieee_recorded_automatically STRING, other_saidi_with_med STRING, other_saifi_with_med STRING, other_caidi_with_med STRING, other_saidi_without_med STRING, other_saifi_without_med STRING, other_caidi_without_med STRING, other_customers STRING, other_inactive_accounts STRING, other_momentary_interruptions STRING, other_highest_voltage STRING, other_recorded_automatically STRING, sheet STRING, source_row STRING'
@@ -165,8 +167,8 @@ SELECT
     total_revenue, total_sales_mwh, total_customers,
     sheet, source_row,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/eia861_parquet/*/Sales_Ult_Cust_*.parquet',
     format => 'parquet',
     schema => 'data_year STRING, utility_number STRING, utility_name STRING, part STRING, service_type STRING, data_type STRING, state STRING, ownership STRING, ba_code STRING, residential_revenue STRING, residential_sales_mwh STRING, residential_customers STRING, commercial_revenue STRING, commercial_sales_mwh STRING, commercial_customers STRING, industrial_revenue STRING, industrial_sales_mwh STRING, industrial_customers STRING, transportation_revenue STRING, transportation_sales_mwh STRING, transportation_customers STRING, total_revenue STRING, total_sales_mwh STRING, total_customers STRING, sheet STRING, source_row STRING'
@@ -179,8 +181,8 @@ SELECT
     event_month, date_began, time_began, date_restored, time_restored, area_affected,
     nerc_region, alert_criteria, event_type, demand_loss_mw, customers_affected, source_row,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/oe417_parquet/2022/2022_Annual_Summary.parquet',
     format => 'parquet',
     schema => 'event_month STRING, date_began STRING, time_began STRING, date_restored STRING, time_restored STRING, area_affected STRING, nerc_region STRING, alert_criteria STRING, event_type STRING, demand_loss_mw STRING, customers_affected STRING, source_row STRING'
@@ -191,8 +193,8 @@ SELECT
     event_month, date_began, time_began, date_restored, time_restored, area_affected,
     nerc_region, alert_criteria, event_type, demand_loss_mw, customers_affected, source_row,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/oe417_parquet/2023/2023_Annual_Summary.parquet',
     format => 'parquet',
     schema => 'event_month STRING, date_began STRING, time_began STRING, date_restored STRING, time_restored STRING, area_affected STRING, nerc_region STRING, alert_criteria STRING, event_type STRING, demand_loss_mw STRING, customers_affected STRING, source_row STRING'
@@ -203,8 +205,8 @@ SELECT
     event_month, date_began, time_began, date_restored, time_restored, area_affected,
     alert_criteria, event_type, demand_loss_mw, customers_affected, source_row,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/oe417_parquet/2024/2024_Annual_Summary.parquet',
     format => 'parquet',
     schema => 'event_month STRING, date_began STRING, time_began STRING, date_restored STRING, time_restored STRING, area_affected STRING, alert_criteria STRING, event_type STRING, demand_loss_mw STRING, customers_affected STRING, source_row STRING'
@@ -219,8 +221,8 @@ SELECT
     region_fips,
     luma_customers,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/reference/pr_municipio_regions.csv',
     format => 'csv',
     header => true,
@@ -234,8 +236,8 @@ SELECT
     category,
     category_rank,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/reference/oe417_event_types.csv',
     format => 'csv',
     header => true,
@@ -248,8 +250,8 @@ SELECT
     utility,
     state_abbr,
     _metadata.file_name AS source_file,
-    current_timestamp() AS loaded_at
-FROM read_files(
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
     '/Volumes/workspace/outages/raw/reference/oe417_utility_states.csv',
     format => 'csv',
     header => true,
