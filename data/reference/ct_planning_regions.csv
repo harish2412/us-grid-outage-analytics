@@ -1,0 +1,20 @@
+old_county_fips,old_county,region_fips,region,towns,population_2024,old_county_share
+09001,Fairfield County,09120,Greater Bridgeport Planning Region,6,335666,0.340754
+09001,Fairfield County,09140,Naugatuck Valley Planning Region,1,42805,0.043454
+09001,Fairfield County,09190,Western Connecticut Planning Region,16,606597,0.615792
+09003,Hartford County,09110,Capitol Planning Region,26,837957,0.918936
+09003,Hartford County,09140,Naugatuck Valley Planning Region,1,62195,0.068205
+09003,Hartford County,09160,Northwest Hills Planning Region,2,11725,0.012858
+09005,Litchfield County,09140,Naugatuck Valley Planning Region,5,55351,0.294196
+09005,Litchfield County,09160,Northwest Hills Planning Region,19,102376,0.544139
+09005,Litchfield County,09190,Western Connecticut Planning Region,2,30416,0.161664
+09007,Middlesex County,09130,Lower Connecticut River Valley Planning Region,15,167398,1.0
+09009,New Haven County,09140,Naugatuck Valley Planning Region,12,301869,0.343585
+09009,New Haven County,09170,South Central Connecticut Planning Region,15,576718,0.656415
+09011,New London County,09130,Lower Connecticut River Valley Planning Region,2,10142,0.037384
+09011,New London County,09150,Northeastern Connecticut Planning Region,1,2650,0.009768
+09011,New London County,09180,Southeastern Connecticut Planning Region,18,258497,0.952847
+09013,Tolland County,09110,Capitol Planning Region,12,153551,0.994785
+09013,Tolland County,09150,Northeastern Connecticut Planning Region,1,805,0.005215
+09015,Windham County,09150,Northeastern Connecticut Planning Region,14,94246,0.796326
+09015,Windham County,09180,Southeastern Connecticut Planning Region,1,24105,0.203674
