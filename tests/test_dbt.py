@@ -1,8 +1,7 @@
 """Build the dbt marts on the fixture database with dbt-duckdb and reconcile them with gold (D-118).
 
-dbt runs from its own environment in dbt/ (D-112), so this calls it through scripts/run_dbt.py the
-way tasks.py does. The fixture database is written to a file named workspace.duckdb, which
-dbt-duckdb opens as the catalog workspace, the same name the sources use on Databricks.
+dbt runs from its own environment in dbt/ (D-112), so the dbt_marts fixture in conftest.py calls it
+through scripts/run_dbt.py the way tasks.py does.
 """
 
 from __future__ import annotations
@@ -12,13 +11,8 @@ import tomllib
 from pathlib import Path
 
 import duckdb
-import pytest
-import run_log
 import yaml
-from conftest import build_fixture_database, fixture_config
 from reconcile_marts import reconcile
-from run_dbt import run_dbt
-from run_log import RunLog
 from sql_params import PROJECT_ROOT, load_config
 
 # Rows per mart on the fixture.
@@ -35,6 +29,7 @@ MART_ROWS = {
     "fct_state_year": 18,
     "fct_year_totals": 8,
     "fct_utility_reliability": 35,
+    "fct_oe417_incident": 14,
 }
 
 
@@ -45,10 +40,12 @@ def locked_version(lock: Path, package: str) -> str:
 
 def test_dbt_vars_match_config() -> None:
     project = yaml.safe_load((PROJECT_ROOT / "dbt" / "dbt_project.yml").read_text(encoding="utf-8"))
-    eaglei = load_config()["eaglei"]
+    cfg = load_config()
+    eaglei = cfg["eaglei"]
     assert project["vars"] == {
         "ranking_min_customers": eaglei["cleaning"]["ranking_min_customers"],
         "flat_reading_flag_hours": eaglei["events"]["flat_reading_flag_hours"],
+        "oe417_major_criterion": cfg["sources"]["oe417"]["check"]["major_criterion"],
     }
 
 
@@ -57,20 +54,6 @@ def test_both_environments_lock_the_same_duckdb() -> None:
     main = locked_version(PROJECT_ROOT / "uv.lock", "duckdb")
     dbt = locked_version(PROJECT_ROOT / "dbt" / "uv.lock", "duckdb")
     assert main == dbt
-
-
-@pytest.fixture(scope="module")
-def dbt_marts(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict, RunLog]:
-    tmp = tmp_path_factory.mktemp("dbt")
-    database = tmp / "workspace.duckdb"
-    build_fixture_database(fixture_config(tmp), database).close()
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(run_log, "LOG_DIR", tmp / "logs")
-        log = RunLog("test_dbt")
-    code = run_dbt("build", "duckdb", log, database, profiles_dir=tmp, artifacts_dir=tmp / "target")
-    assert code == 0, "dbt build failed on the fixture, see the log above"
-    manifest = json.loads((tmp / "target" / "manifest.json").read_text(encoding="utf-8"))
-    return database, manifest, log
 
 
 def test_dbt_build_passes_every_test(dbt_marts) -> None:

@@ -301,6 +301,15 @@ sources:
     population_column: POPESTIMATE2024
     raw_dir: data/raw/census_ct
 
+  svi:
+    # CDC/ATSDR Social Vulnerability Index by county (D-121). 2022 is the newest edition CDC
+    # publishes and the closest to the study years. scripts/svi_counties.py writes
+    # data/reference/county_svi.csv from it.
+    page_url: https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html
+    edition: 2022
+    file_url: https://svi.cdc.gov/Documents/Data/{edition}/csv/states_counties/SVI_{edition}_US_county.csv
+    raw_dir: data/raw/svi
+
   profile:
     output_doc: docs/data_profile_sources.md
 
@@ -363,6 +372,7 @@ quality:
       bronze_pr_municipio_regions: 78   # D-062
       bronze_oe417_event_types: 28      # D-065
       bronze_oe417_utility_states: 13   # D-080, D-083
+      bronze_county_svi: 3144           # D-121
     silver:
       silver_outages: 108108220         # D-017, D-103
       silver_empty_slots: 1972650       # D-103

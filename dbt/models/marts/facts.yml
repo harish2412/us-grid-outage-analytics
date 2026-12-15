@@ -406,3 +406,74 @@ models:
         description: Rank by saidi_without_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
       - name: saifi_without_med_rank
         description: Rank by saifi_without_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+
+  - name: fct_oe417_incident
+    description: >
+      One row per DOE-417 incident and state it names, from silver_oe417. Utilities file these
+      reports themselves. customers_affected and demand_loss_mw belong to the whole incident and
+      repeat on each of its state rows, so never add them across the rows of one incident (D-064).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [incident_id, state_abbr]
+    columns:
+      - name: incident_id
+        description: Incident number from the DOE-417 summary, like 2025-0013.
+        data_tests:
+          - not_null
+      - name: state_abbr
+        description: A state the incident names. Empty when the area names no state and no single-state utility (D-080, D-083).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_state')
+                field: state_abbr
+      - name: year
+        description: Year of the DOE-417 summary the incident comes from.
+        data_tests:
+          - not_null
+      - name: start_date
+        description: UTC day the incident started. Empty when the summary gives no start.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: start_utc
+        description: Start time in UTC, converted from local time in an assumed zone (D-064).
+      - name: restore_utc
+        description: Restore time in UTC. Empty when the summary gives none or it came before the start (D-109).
+      - name: restore_known
+        description: True when the restore time is known.
+        data_tests:
+          - not_null
+      - name: times_approximate
+        description: True when the incident names states in more than one time zone, so its UTC times may be off by an hour or more.
+      - name: assumed_time_zone
+        description: Time zone the local times were read in.
+      - name: state_count
+        description: How many states the incident names.
+      - name: area_affected
+        description: Area as the utility wrote it.
+      - name: nerc_region
+        description: NERC region as the utility wrote it.
+      - name: alert_criteria
+        description: The reporting criteria the utility ticked.
+      - name: event_type
+        description: Event type as the utility wrote it.
+      - name: cause_category
+        description: One cause per incident, from the crosswalk in data/reference/oe417_event_types.csv (D-065).
+        data_tests:
+          - not_null
+      - name: is_weather
+        description: True when the cause is weather or a natural disaster.
+        data_tests:
+          - not_null
+      - name: is_major
+        description: True when the utility filed under the criterion of losing service to more than 50,000 customers (D-075).
+        data_tests:
+          - not_null
+      - name: demand_loss_mw
+        description: Demand lost in megawatts, for the whole incident.
+      - name: customers_affected
+        description: Customers affected, for the whole incident, as the utility reported it.

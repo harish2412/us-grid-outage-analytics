@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import copy
 import gzip
+import json
 import shutil
 from pathlib import Path
 
 import duckdb
 import pytest
 import quality
+import run_log
+from run_dbt import run_dbt
+from run_log import RunLog
 from sql_params import PROJECT_ROOT, load_config
 from test_gold_events_duckdb import run_gold
 from test_gold_storms_reliability_duckdb import run_gold_storms
@@ -47,6 +51,7 @@ FIXTURE_ROWS = {
         "bronze_oe417_event_types": 28,
         "bronze_oe417_utility_states": 13,
         "bronze_ct_planning_regions": 19,
+        "bronze_county_svi": 3144,
     },
     "silver": {
         "silver_outages": 9282,
@@ -157,3 +162,22 @@ def fixture_db(tmp_path_factory: pytest.TempPathFactory) -> duckdb.DuckDBPyConne
     con = build_fixture_database(cfg)
     yield con
     con.close()
+
+
+@pytest.fixture(scope="session")
+def dbt_marts(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict, RunLog]:
+    """The fixture database written to a file, with the dbt marts built on it (D-118).
+
+    dbt-duckdb opens a file named workspace.duckdb as the catalog workspace, the same name the
+    sources and the analysis queries use on Databricks.
+    """
+    tmp = tmp_path_factory.mktemp("dbt")
+    database = tmp / "workspace.duckdb"
+    build_fixture_database(fixture_config(tmp), database).close()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(run_log, "LOG_DIR", tmp / "logs")
+        log = RunLog("test_dbt")
+    code = run_dbt("build", "duckdb", log, database, profiles_dir=tmp, artifacts_dir=tmp / "target")
+    assert code == 0, "dbt build failed on the fixture, see the log above"
+    manifest = json.loads((tmp / "target" / "manifest.json").read_text(encoding="utf-8"))
+    return database, manifest, log

@@ -109,6 +109,10 @@ null_keys AS (
     SELECT 'bronze_ct_planning_regions', 'old_county_fips, region_fips, old_county_share',
            COALESCE(COUNT_IF(old_county_fips IS NULL OR region_fips IS NULL OR old_county_share IS NULL), 0)
     FROM workspace.outages.bronze_ct_planning_regions
+    UNION ALL
+    SELECT 'bronze_county_svi', 'fips_code, svi_edition',
+           COALESCE(COUNT_IF(fips_code IS NULL OR svi_edition IS NULL), 0)
+    FROM workspace.outages.bronze_county_svi
 ),
 -- D-107: an incremental load reads one year table and rewrites silver from shortly before that
 -- year, so a year table must hold readings of its own year only.

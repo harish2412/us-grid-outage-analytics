@@ -102,4 +102,4 @@ def test_latest_quality_run_passed(full_db) -> None:
         ORDER BY q.layer
         """
     ).fetchall()
-    assert rows == [("bronze", 40, 0), ("gold", 107, 0), ("silver", 34, 0)]
+    assert rows == [("bronze", 42, 0), ("gold", 107, 0), ("silver", 34, 0)]

@@ -47,6 +47,14 @@ ct_linked AS (
 ct_regions AS (
     SELECT DISTINCT region_fips
     FROM ct_pieces
+),
+
+svi AS (
+    SELECT
+        fips_code,
+        CAST(svi_edition AS INT) AS svi_edition,
+        CAST(rpl_themes AS DOUBLE) AS svi_percentile
+    FROM {{ source('outages', 'bronze_county_svi') }}
 )
 
 SELECT
@@ -73,7 +81,16 @@ SELECT
     AND c.pr_region IS NULL AS ranking_eligible,
     y.in_fixed_cohort,
     y.first_year,
-    y.last_year
+    y.last_year,
+    v.svi_edition,
+    v.svi_percentile,
+    -- D-121: national quartiles of the CDC percentile rank. 4 is the most vulnerable.
+    CASE
+        WHEN v.svi_percentile < 0.25 THEN 1
+        WHEN v.svi_percentile < 0.5 THEN 2
+        WHEN v.svi_percentile < 0.75 THEN 3
+        WHEN v.svi_percentile IS NOT NULL THEN 4
+    END AS svi_quartile
 FROM latest AS c
 INNER JOIN years AS y
     ON c.fips_code = y.fips_code
@@ -85,4 +102,6 @@ LEFT JOIN ct_linked AS l
     ON c.fips_code = l.fips_code
 LEFT JOIN ct_regions AS r
     ON c.fips_code = r.region_fips
+LEFT JOIN svi AS v
+    ON c.fips_code = v.fips_code
 WHERE c.position = 1

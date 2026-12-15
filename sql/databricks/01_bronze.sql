@@ -124,6 +124,29 @@ FROM READ_FILES(
     schema => 'old_county_fips STRING, old_county STRING, region_fips STRING, region STRING, towns STRING, population_2024 STRING, old_county_share STRING'
 );
 
+-- CDC/ATSDR Social Vulnerability Index percentile ranks by county, built by
+-- scripts/svi_counties.py (D-121).
+CREATE OR REPLACE TABLE workspace.outages.bronze_county_svi AS
+SELECT
+    fips_code,
+    state_abbr,
+    county,
+    svi_edition,
+    total_population,
+    rpl_socioeconomic,
+    rpl_household,
+    rpl_minority,
+    rpl_housing_transport,
+    rpl_themes,
+    _metadata.file_name AS source_file,
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM READ_FILES(
+    '/Volumes/workspace/outages/raw/reference/county_svi.csv',
+    format => 'csv',
+    header => true,
+    schema => 'fips_code STRING, state_abbr STRING, county STRING, svi_edition STRING, total_population STRING, rpl_socioeconomic STRING, rpl_household STRING, rpl_minority STRING, rpl_housing_transport STRING, rpl_themes STRING'
+);
+
 -- section eaglei_2022
 
 CREATE OR REPLACE TABLE workspace.outages.bronze_eaglei_2022 AS

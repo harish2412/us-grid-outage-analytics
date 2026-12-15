@@ -12,11 +12,13 @@ clean-targets: [target, dbt_packages]
 flags:
   send_anonymous_usage_stats: false
 
-# Copies of two values in config/pipeline.yml, so dbt runs on its own.
+# Copies of three values in config/pipeline.yml, so dbt runs on its own.
 # tests/test_dbt_project.py fails if they differ from config (D-115).
 vars:
   ranking_min_customers: 1000   # eaglei.cleaning.ranking_min_customers (D-023)
   flat_reading_flag_hours: 24   # eaglei.events.flat_reading_flag_hours (D-044)
+  # sources.oe417.check.major_criterion (D-075)
+  oe417_major_criterion: loss of electric service to more than 50,000 customers
 
 models:
   us_grid_outage_analytics:

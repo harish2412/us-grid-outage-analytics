@@ -26,3 +26,7 @@ sources:
         description: State lookup with census and FEMA regions, loaded from data/reference/state_regions.csv (D-029, D-034).
       - name: bronze_ct_planning_regions
         description: Connecticut's old counties and the planning regions they overlap, from data/reference/ct_planning_regions.csv (D-105).
+      - name: bronze_county_svi
+        description: CDC/ATSDR Social Vulnerability Index percentile ranks by county, from data/reference/county_svi.csv (D-121).
+      - name: silver_oe417
+        description: DOE-417 incidents, one row per incident and state, with one cause per incident (D-064, D-065, D-080).

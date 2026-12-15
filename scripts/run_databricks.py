@@ -61,6 +61,7 @@ REFERENCE_FILES = [
         "oe417_event_types.csv",
         "oe417_utility_states.csv",
         "ct_planning_regions.csv",
+        "county_svi.csv",
     ]
 ]
 ENV_NAMES = ["DATABRICKS_SERVER_HOSTNAME", "DATABRICKS_HTTP_PATH", "DATABRICKS_TOKEN"]
@@ -317,7 +318,7 @@ OE417_CHECK_YEARS = [
     (2025, 83, 66, 447, 78, 86, 17, 369, 49_214_512),
 ]
 # DuckDB results from scripts/quality.py on the test database (D-085).
-QUALITY_LAYERS = [("bronze", 40, 40, 0), ("gold", 107, 55, 0), ("silver", 34, 34, 0)]
+QUALITY_LAYERS = [("bronze", 42, 42, 0), ("gold", 107, 55, 0), ("silver", 34, 34, 0)]
 QUALITY_FOOTNOTES = [
     ("county_rows_geography_change", 0, 0, 0, 17),
     ("fixed_cohort_counties", 3_001, 3_001, 3_001, 3_001),

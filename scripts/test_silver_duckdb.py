@@ -38,6 +38,7 @@ from sql_params import PROJECT_ROOT, file_statements, load_config, sql_params
 SILVER_SQL = PROJECT_ROOT / "sql" / "databricks" / "02_silver.sql"
 REGIONS_CSV = PROJECT_ROOT / "data" / "reference" / "state_regions.csv"
 CT_CSV = PROJECT_ROOT / "data" / "reference" / "ct_planning_regions.csv"
+SVI_CSV = PROJECT_ROOT / "data" / "reference" / "county_svi.csv"
 SCHEMA = "workspace.outages"
 YEAR_COLUMNS = {
     2022: ["fips_code", "county", "state", "customers_out", "run_start_time"],
@@ -165,6 +166,7 @@ def load_reference_bronze(con: duckdb.DuckDBPyConnection, mcc_path: Path | None)
     for table, path in [
         ("bronze_state_regions", REGIONS_CSV),
         ("bronze_ct_planning_regions", CT_CSV),
+        ("bronze_county_svi", SVI_CSV),
     ]:
         con.execute(
             f"""

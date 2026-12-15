@@ -38,7 +38,7 @@ def test_quality_gates_pass(fixture_db) -> None:
         ORDER BY layer
         """,
     )
-    assert rows == [("bronze", 40, 40, 0), ("gold", 100, 54, 0), ("silver", 34, 34, 0)]
+    assert rows == [("bronze", 42, 42, 0), ("gold", 100, 54, 0), ("silver", 34, 34, 0)]
 
 
 # fips, readings, dropout, spike, implausible, overcount

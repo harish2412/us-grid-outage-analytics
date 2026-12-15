@@ -1791,3 +1791,17 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - Avalanche's lift is 1.50 / 1.09 / 1.50 / 0.86 by year. One storm more or less moves these types across the line, and every interval above includes 1.25. The data cannot place them, so I keep the lists I chose on physical grounds in D-069.
 - **What a flip would change:** Leaving Avalanche out would cost 18 matched events (0.035%) and 3,948,647 matched customer-hours (0.138%). Matching Sleet and Freezing Fog would add 15 events (0.029%) and 18,504 customer-hours. Both changes together move matched customer-hours by 0.14%, so the choice is not material.
 - **Rows affected:** none. The lists and every match stay the same, and the test raises no warning.
+
+## D-121: Social vulnerability from the CDC/ATSDR SVI 2022
+
+- **What:** `scripts/svi_counties.py` downloads the county file of SVI 2022 into `data/raw/svi/2022/` with the same download pattern as the other sources. It writes `data/reference/county_svi.csv` with one row per county, 3,144 rows. It keeps the five-digit FIPS code, the population, the overall percentile `RPL_THEMES` and the four theme percentiles. CDC's -999 becomes an empty cell. Bronze loads the file as `bronze_county_svi`, and the bronze gate checks its row count and keys, so the gate now runs 42 checks. `dim_county` gains `svi_edition`, `svi_percentile` and `svi_quartile`. Quartile 1 is a percentile under 0.25, quartile 2 under 0.5, quartile 3 under 0.75 and quartile 4 the rest.
+- **Why 2022:** It is the newest edition on the CDC site, and its ACS 2018 to 2022 inputs sit closest to the study years. The quartiles come from CDC's national percentile, so quartile 4 is the most vulnerable quarter of all US counties, not of my sample. The file is committed like the other lookups, so a rerun does not need the CDC site.
+- **Coverage:** Of the ranking-eligible counties, 3,010 have an SVI rank and 12 do not. Those are Connecticut's 8 old counties, because SVI 2022 already uses the 9 planning regions (D-105), the 3 Virgin Islands districts and Valdez-Cordova in Alaska (02261), which was split in 2019. The US county file has no Puerto Rico rows, and Puerto Rico's EAGLE-I rows are regions anyway (D-033). In all, 3,059 rows of `dim_county` have a quartile.
+- **Rows affected:** none in silver or gold. `dim_county` gains three columns.
+
+## D-122: A mart for OE-417 incidents
+
+- **What:** `fct_oe417_incident` has one row per OE-417 incident and state it names, taken straight from `silver_oe417`. It adds the start date and `is_major`, which is true when the alert criteria include the loss of service to more than 50,000 customers. That criterion is a third var in `dbt_project.yml`, tested against config like the two of D-115. dbt tests cover the key, the columns that must be filled and the links to `dim_state` and `dim_date`. `reconcile_marts.py` checks the mart against silver per year.
+- **Why:** Q3 checks the regional patterns and the January 2025 fires against OE-417, and the analysis queries read only the marts. `gold_oe417_check` holds days, not incidents, so it cannot name a county.
+- **Rows on Databricks:** 520 / 457 / 766 / 464 rows for 390 / 348 / 622 / 426 incidents in 2022 to 2025. 147 / 124 / 197 / 96 rows are major.
+- **Rows affected:** none in the pipeline.

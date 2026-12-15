@@ -16,6 +16,7 @@ tables to `workspace.outages`. dbt only reads them and writes the marts to
 | fct_state_year | one state and year |
 | fct_year_totals | one year and county set, every county or the fixed cohort |
 | fct_utility_reliability | one utility, state and year from EIA-861 |
+| fct_oe417_incident | one OE-417 incident in one state it names |
 
 ## Dimensions
 

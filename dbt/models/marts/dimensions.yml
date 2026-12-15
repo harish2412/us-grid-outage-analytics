@@ -81,6 +81,20 @@ models:
         description: Last year the county reports.
         data_tests:
           - not_null
+      - name: svi_edition
+        description: Edition year of the CDC/ATSDR Social Vulnerability Index the SVI columns come from (D-121).
+      - name: svi_percentile
+        description: >
+          Overall SVI percentile rank among US counties, from 0 for the least vulnerable to 1 for
+          the most (RPL_THEMES). Empty for Puerto Rico regions and Connecticut's old counties,
+          which the edition does not cover.
+      - name: svi_quartile
+        description: National quartile of svi_percentile, from 1 for the least vulnerable to 4 for the most.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
 
   - name: dim_state
     description: The 50 states, DC, Puerto Rico and the US Virgin Islands, with their census and FEMA regions.

@@ -1,0 +1,21 @@
+SELECT
+    incident_id,
+    state_abbr,
+    year,
+    CAST(start_utc AS DATE) AS start_date,
+    start_utc,
+    restore_utc,
+    restore_known,
+    times_approximate,
+    assumed_time_zone,
+    state_count,
+    area_affected,
+    nerc_region,
+    alert_criteria,
+    event_type,
+    cause_category,
+    is_weather,
+    COALESCE(LOWER(alert_criteria) LIKE '%{{ var("oe417_major_criterion") }}%', FALSE) AS is_major,
+    demand_loss_mw,
+    customers_affected
+FROM {{ source('outages', 'silver_oe417') }}

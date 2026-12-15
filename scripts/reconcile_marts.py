@@ -131,6 +131,19 @@ CHECKS = [
             "saidi_with_med_rank": "SUM(saidi_with_med_rank)",
         },
     ),
+    Check(
+        "fct_oe417_incident",
+        "silver_oe417",
+        ("year",),
+        {
+            "states": "COUNT(state_abbr)",
+            "incidents": "COUNT(DISTINCT incident_id)",
+            "restore_known": count_true("restore_known"),
+            "is_weather": count_true("is_weather"),
+            "demand_loss_mw": exact("demand_loss_mw"),
+            "customers_affected": "SUM(customers_affected)",
+        },
+    ),
     # The Puerto Rico island total under 72000 is a state denominator, so dim_county leaves it out.
     Check(
         "dim_county",
