@@ -137,7 +137,7 @@ Run it after a pipeline run or a job run, so the marts read the latest gold tabl
 uv run python tasks.py dbt-build
 ```
 
-1. `scripts/run_dbt.py build` runs `dbt build` from the dbt environment. It builds the 12 marts and runs every dbt test. A failed test stops the build and dbt names the test.
+1. `scripts/run_dbt.py build` runs `dbt build` from the dbt environment. It builds the 13 marts and runs every dbt test. A failed test stops the build and dbt names the test.
 2. `scripts/reconcile_marts.py` compares each mart with its gold table, row counts and totals per year. Every line must say `true`. If one does not, the run ends with exit code 1 and lists the totals that differ.
 
 The first run copies `dbt/profiles.yml.example` to `dbt/profiles.yml`. The connection comes from `.env`, the same three values the pipeline uses, so the profile holds no secret. Git ignores `dbt/profiles.yml` anyway.
@@ -164,9 +164,26 @@ uv run --directory dbt dbt build --target databricks
 
 This needs the three `DATABRICKS_` variables in the shell. `run_dbt.py` sets them from `.env`, so I use it unless I need a dbt option it does not pass, like `--select`.
 
+## Forecast
+
+The restoration forecast trains on the features mart, so it runs after `dbt-build` (D-133 to D-139).
+
+```
+uv run python tasks.py forecast
+```
+
+It runs `scripts/forecast_restoration.py --final`, which takes about ten minutes on my laptop.
+
+1. It reads the events in scope from `fct_restoration_features` and `fct_outage_events`.
+2. It trains every model on 2022 and 2023, tunes on the odd weeks of 2024 and calibrates on the even weeks. The log shows each model's scores on the tuning weeks.
+3. It scores 2025 and writes `fct_restoration_predictions` to `workspace.outages_marts`, through a Parquet file in the volume under `forecast/`.
+4. It writes `docs/forecast/permutation_importance.csv`, `docs/forecast/training_summary.csv` and `docs/forecast/model_spec.json`, and saves the LightGBM models as text and ONNX in `build/forecast/`, which git ignores.
+
+Without `--final` the script stops after step 2 and never reads 2025. I use that while changing the models, so the test year stays unseen until the design is fixed. Rerunning `--final` with the same code and config gives the same models, because every model has a fixed seed. Run `check-findings` afterwards, since the forecast docs read the new results.
+
 ## Findings
 
-The numbers in `docs/findings.md`, `docs/case_study.md` and the README findings come from the queries in `sql/analysis/`, which read the marts (D-123). Run the check after every dbt build.
+The numbers in `docs/findings.md`, `docs/case_study.md` and the README findings come from the queries in `sql/analysis/`, which read the marts (D-123). The forecast docs, `docs/forecast_results.md` and `docs/model_card_restoration.md`, also read the two CSVs in `docs/forecast/` (D-138). Run the check after every dbt build and forecast run.
 
 ```
 uv run python tasks.py check-findings

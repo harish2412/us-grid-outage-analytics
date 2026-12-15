@@ -404,3 +404,49 @@ analysis:
   # County bootstrap for the Q6 intervals. A fixed seed makes every rerun print the same numbers.
   bootstrap_reps: 2000
   bootstrap_seed: 2025
+
+# Restoration forecast (D-133 to D-139), read by the fct_restoration_features mart and
+# scripts/forecast_restoration.py. Every grid below is tuned on the calibration year only.
+forecast:
+  # The forecast is made this many hours after an event starts, from the readings stamped before
+  # that moment. Events that last this long or less are out of scope.
+  prediction_hours: 2
+  train_years: [2022, 2023]
+  # Early stopping and the model grids use the odd ISO weeks of this year, the conformal shifts
+  # the even weeks, so no event tunes a model and calibrates it too.
+  calibration_year: 2024
+  # Scored once, by a run with --final.
+  test_year: 2025
+  # p90 should cover this share of real outages after the conformal shift, and p10 lie under
+  # one minus it.
+  coverage: 0.9
+  seed: 2025
+  # Storm types with fewer training events than this share one level, so no level is too thin
+  # to learn from.
+  min_type_events: 100
+  # Results by size use the peak so far at the prediction moment.
+  size_bands: [1000, 10000]
+  # Baseline groups with fewer training events than this fall back to the storm type alone, then
+  # to every event.
+  baseline_min_events: 30
+  permutation_repeats: 5
+  ridge:
+    alpha: [0.1, 1, 10, 100, 1000]
+  random_forest:
+    n_estimators: 200
+    min_samples_leaf: [5, 10, 50]
+    max_features: 0.5
+    max_samples: 0.5
+  lightgbm:
+    learning_rate: 0.05
+    num_leaves: [15, 31, 63, 127]
+    min_child_samples: 50
+    n_estimators: 3000
+    early_stopping_rounds: 100
+  xgboost_aft:
+    distribution: [normal, logistic]
+    distribution_scale: [0.8, 1.0, 1.2, 1.5]
+    learning_rate: 0.05
+    max_depth: 6
+    num_boost_round: 3000
+    early_stopping_rounds: 100

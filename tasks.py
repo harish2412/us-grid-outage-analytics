@@ -23,10 +23,13 @@ Targets run in the order given and the run stops at the first failure.
     dbt-build build and test the dbt marts on Databricks, then reconcile them with gold (D-117)
     dbt-docs  write the dbt docs site to dbt/target/static_index.html and the data dictionary in
               docs/data_dictionary.md
+    forecast  train the restoration forecast, score the test year and write the predictions
+              mart and docs/forecast/ (D-133 to D-139)
     check-findings
               rerun the analysis queries on the marts and fail if a table or number in
-              docs/findings.md, docs/case_study.md or the README findings has changed (D-123)
-    all       setup, download, test, pipeline, export, dbt-build and check-findings
+              docs/findings.md, docs/case_study.md, the forecast docs or the README findings has
+              changed (D-123, D-138)
+    all       setup, download, test, pipeline, export, dbt-build, forecast and check-findings
     clean     delete git-ignored caches. With --raw, also delete data/raw/, which holds every
               download, the Parquet copies and the DuckDB test database
 """
@@ -59,11 +62,21 @@ TARGETS = [
     "export",
     "dbt-build",
     "dbt-docs",
+    "forecast",
     "check-findings",
     "all",
     "clean",
 ]
-ALL = ["setup", "download", "test", "pipeline", "export", "dbt-build", "check-findings"]
+ALL = [
+    "setup",
+    "download",
+    "test",
+    "pipeline",
+    "export",
+    "dbt-build",
+    "forecast",
+    "check-findings",
+]
 NOT_BUILT = {
     "export": "The Power BI exports are not built yet, so there is nothing to run.",
 }
@@ -114,6 +127,8 @@ def commands(target: str, real: bool, incremental: bool) -> list[list[str]]:
         return [script("run_dbt.py", "build"), script("reconcile_marts.py")]
     if target == "dbt-docs":
         return [script("run_dbt.py", "docs"), script("data_dictionary.py")]
+    if target == "forecast":
+        return [script("forecast_restoration.py", "--final")]
     if target == "check-findings":
         return [script("run_analysis.py")]
     if target == "job-deploy":
