@@ -8,9 +8,10 @@ Three runs, in order:
 
 DuckDB stands in for Databricks: the Bronze tables are built here the way 01_bronze.sql builds
 them (all columns as text, plus source_file and loaded_at), then the silver SQL runs unchanged
-except for CLUSTER BY and OPTIMIZE, which DuckDB does not support. Two DuckDB macros give
-generate_series and unnest their Databricks names, SEQUENCE and EXPLODE. DuckDB has no
-INSERT INTO ... REPLACE WHERE, so it runs as a DELETE of the same rows and an INSERT.
+except for CLUSTER BY and OPTIMIZE, which DuckDB does not support. DuckDB macros give
+generate_series, unnest and epoch their Databricks names, SEQUENCE, EXPLODE and UNIX_SECONDS.
+DuckDB has no INSERT INTO ... REPLACE WHERE, so it runs as a DELETE of the same rows and an
+INSERT.
 
 --incremental with --all-years loads the newest year into the database the last full run left,
 as an incremental Databricks load does (D-107).
@@ -53,14 +54,15 @@ YEAR_COLUMNS = {
     ],
     2025: ["fips_code", "county", "state", "customers_out", "run_start_time"],
 }
-FLAGS = ["is_dropout", "is_spike", "is_implausible", "is_overcount"]
+FLAGS = ["is_dropout", "is_spike", "is_implausible", "is_plateau", "is_overcount"]
 REPLACE_WHERE = re.compile(r"INSERT INTO (\S+)\s+REPLACE WHERE (.+?)\n(SELECT .*)", re.DOTALL)
-SEQUENCE_SHIMS = [
+DUCKDB_SHIMS = [
     (
         "CREATE OR REPLACE TEMP MACRO sequence(start_value, stop_value, step) "
         "AS generate_series(start_value, stop_value, step)"
     ),
     "CREATE OR REPLACE TEMP MACRO explode(items) AS unnest(items)",
+    "CREATE OR REPLACE TEMP MACRO unix_seconds(ts) AS CAST(epoch(ts) AS BIGINT)",
 ]
 NOAA_COLUMNS = [
     "begin_yearmonth",
@@ -151,7 +153,7 @@ def duckdb_statements(stmt: str) -> list[str]:
 def run_silver(
     con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool, load: str = "full"
 ) -> None:
-    for shim in SEQUENCE_SHIMS:
+    for shim in DUCKDB_SHIMS:
         con.execute(shim)
     for stmt in file_statements(SILVER_SQL, cfg, load):
         for part in duckdb_statements(stmt):
@@ -270,6 +272,10 @@ COUNTIES = {
     "25025": ("Suffolk", "Massachusetts", "1666496"),
     "25019": ("Nantucket", "Massachusetts", "6451"),
     "25001": ("Barnstable", "Massachusetts", "5000"),
+    "06037": ("Los Angeles", "California", "4000000"),
+    "06071": ("San Bernardino", "California", "900000"),
+    "06059": ("Orange", "California", "40000"),
+    "06111": ("Ventura", "California", "20000"),
 }
 
 MCC_ROWS = [
@@ -426,6 +432,66 @@ def low_span_readings(cfg: dict) -> list[tuple]:
     return readings
 
 
+def plateau_readings() -> list[tuple]:
+    """California shared-slot plateaus (D-148), one day per case, three slots from 21:00.
+
+    Three counties in the same slots are caught, and in Orange the plateau comes before the
+    overcount. Two counties are not enough. A county with no reading in the hour after, or one
+    that is not flat, does not count, which leaves two. An implausible county counts and keeps
+    its own flag.
+    """
+    before = {"06037": 1000, "06071": 2000, "06059": 500, "06111": 300}
+    level = {"06037": 100000, "06071": 50000, "06059": 60000, "06111": 60000}
+    cases = [
+        (
+            "2024-03-05",
+            [
+                ("06037", "flat", "is_plateau"),
+                ("06071", "flat", "is_plateau"),
+                ("06059", "flat", "is_plateau"),
+            ],
+        ),
+        ("2024-03-06", [("06037", "flat", None), ("06071", "flat", None)]),
+        (
+            "2024-03-07",
+            [
+                ("06037", "flat", None),
+                ("06071", "flat", None),
+                ("06059", "no after hour", "is_overcount"),
+            ],
+        ),
+        (
+            "2024-03-08",
+            [
+                ("06037", "flat", "is_plateau"),
+                ("06071", "flat", "is_plateau"),
+                ("06111", "flat", "is_implausible"),
+            ],
+        ),
+        (
+            "2024-03-09",
+            [
+                ("06037", "flat", None),
+                ("06071", "not flat", None),
+                ("06059", "flat", "is_overcount"),
+            ],
+        ),
+    ]
+    readings = []
+    for day, counties in cases:
+        for fips, shape, flag in counties:
+            high = level[fips]
+            middle = high * 11 // 10 if shape == "not flat" else high + high // 200
+            after = "22:45" if shape == "no after hour" else "21:45"
+            readings.append((fips, f"{day} 20:45:00", before[fips], None))
+            for minute, value in zip(
+                ["21:00", "21:15", "21:30"], [high, middle, high], strict=True
+            ):
+                readings.append((fips, f"{day} {minute}:00", value, flag))
+            readings.append((fips, f"{day} {after}:00", before[fips], None))
+    return readings
+
+
 EXPECTED_DIM = {
     "01001": (25000, "mcc_fallback"),
     "48201": (1827686, "mcc_evidence"),
@@ -440,6 +506,10 @@ EXPECTED_DIM = {
     "25025": (947211, "mcc_referee"),
     "25019": (6451, "eaglei_evidence"),
     "25001": (5000, "eaglei_fallback"),
+    "06037": (4000000, "eaglei_2024"),
+    "06071": (900000, "eaglei_2024"),
+    "06059": (40000, "eaglei_2024"),
+    "06111": (20000, "eaglei_2024"),
 }
 
 
@@ -478,7 +548,7 @@ def load_synthetic_bronze(con: duckdb.DuckDBPyConnection, readings: list[tuple])
 
 def run_synthetic(cfg: dict) -> bool:
     print("== Synthetic tests ==")
-    readings = READINGS + low_span_readings(cfg)
+    readings = READINGS + low_span_readings(cfg) + plateau_readings()
     con = connect(cfg, None)
     load_reference_bronze(con, None)
     load_synthetic_bronze(con, readings)
@@ -488,7 +558,7 @@ def run_synthetic(cfg: dict) -> bool:
     rows = con.execute(
         f"""
         SELECT fips_code, strftime(reading_time, '%Y-%m-%d %H:%M:%S'), customers_out,
-               {", ".join(FLAGS)}, state_abbr, census_region, fema_region, pr_region
+               state_abbr, census_region, fema_region, pr_region, {", ".join(FLAGS)}
         FROM {SCHEMA}.silver_outages
         """
     ).fetchall()
@@ -510,19 +580,19 @@ def run_synthetic(cfg: dict) -> bool:
         row = actual.get(key)
         if row is None:
             continue
-        flags = dict(zip(FLAGS, row[3:7], strict=True))
+        flags = dict(zip(FLAGS, row[7:], strict=True))
         set_flags = [name for name, on in flags.items() if on]
         want = [flag] if flag else []
         if row[2] != value or set_flags != want:
             failures.append(f"{key}: value {row[2]} flags {set_flags}, expected {value} {want}")
 
     for key, row in actual.items():
-        if row[7] is None:
+        if row[3] is None:
             failures.append(f"{key}: no region match")
     pr = actual.get(("72127", "2024-09-18 06:00:00"))
-    if pr and (pr[8], pr[9], pr[10]) != ("Territory", 2, "San Juan"):
-        failures.append(f"Puerto Rico region columns: {pr[8:11]}")
-    if actual.get(("48201", "2024-07-08 19:15:00"), [None] * 11)[10] is not None:
+    if pr and (pr[4], pr[5], pr[6]) != ("Territory", 2, "San Juan"):
+        failures.append(f"Puerto Rico region columns: {pr[4:7]}")
+    if actual.get(("48201", "2024-07-08 19:15:00"), [None] * 7)[6] is not None:
         failures.append("pr_region must be NULL outside Puerto Rico")
 
     dim = {
@@ -606,7 +676,9 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
             COUNT_IF(is_spike) AS spike,
             COUNT(*) - COUNT_IF(is_dropout OR is_spike) AS after_spike,
             COUNT_IF(is_implausible) AS implausible,
-            COUNT(*) - COUNT_IF(is_dropout OR is_spike OR is_implausible) AS valid,
+            COUNT(*) - COUNT_IF(is_dropout OR is_spike OR is_implausible) AS after_implausible,
+            COUNT_IF(is_plateau) AS plateau,
+            COUNT(*) - COUNT_IF(is_dropout OR is_spike OR is_implausible OR is_plateau) AS valid,
             COUNT_IF(is_overcount) AS overcount_capped
         FROM {SCHEMA}.silver_outages
         GROUP BY year
@@ -622,6 +694,8 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
             "spike",
             "left",
             "implausible",
+            "left",
+            "plateau",
             "valid",
             "overcount (capped)",
         ],
@@ -631,15 +705,17 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
     print("Counties with at least one flagged reading")
     rows = con.execute(
         f"""
-        SELECT year,
-               COUNT(DISTINCT fips_code) FILTER (WHERE is_dropout),
-               COUNT(DISTINCT fips_code) FILTER (WHERE is_spike),
-               COUNT(DISTINCT fips_code) FILTER (WHERE is_implausible),
-               COUNT(DISTINCT fips_code) FILTER (WHERE is_overcount),
-               COUNT(*) FILTER (WHERE is_overcount OR is_implausible OR is_spike)
-        FROM {SCHEMA}.silver_outages
-        GROUP BY year
-        ORDER BY year
+        SELECT s.year,
+               COUNT(DISTINCT s.fips_code) FILTER (WHERE s.is_dropout),
+               COUNT(DISTINCT s.fips_code) FILTER (WHERE s.is_spike),
+               COUNT(DISTINCT s.fips_code) FILTER (WHERE s.is_implausible),
+               COUNT(DISTINCT s.fips_code) FILTER (WHERE s.is_plateau),
+               COUNT(DISTINCT s.fips_code) FILTER (WHERE s.is_overcount),
+               COUNT(*) FILTER (WHERE NOT s.is_dropout AND s.customers_out > d.customers)
+        FROM {SCHEMA}.silver_outages AS s
+        LEFT JOIN {SCHEMA}.dim_county_customers AS d USING (fips_code)
+        GROUP BY s.year
+        ORDER BY s.year
         """
     ).fetchall()
     print_table(
@@ -648,6 +724,7 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
             "dropout",
             "spike",
             "implausible",
+            "plateau",
             "overcount",
             "readings above denominator",
         ],
@@ -705,7 +782,7 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
             COUNT(*) - COUNT(DISTINCT (fips_code, reading_time)) AS duplicate_slots,
             COUNT(*) FILTER (WHERE MINUTE(reading_time) % 15 <> 0) AS off_grid,
             COUNT(*) FILTER (WHERE (is_dropout::INT + is_spike::INT + is_implausible::INT
-                                    + is_overcount::INT) > 1) AS multi_flag
+                                    + is_plateau::INT + is_overcount::INT) > 1) AS multi_flag
         FROM {SCHEMA}.silver_outages
         """
     ).fetchall()
@@ -725,6 +802,7 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
         ("Harris dropout", "48201", "2024-07-10 00:15:00", "2024-07-10 02:15:00"),
         ("Harris rule order", "48201", "2024-07-09 15:00:00", "2024-07-09 16:30:00"),
         ("Cochise spike", "04003", "2024-07-03 22:00:00", "2024-07-03 23:00:00"),
+        ("Los Angeles plateau", "06037", "2025-01-08 20:00:00", "2025-01-08 23:30:00"),
     ]
     for name, fips, start, end in cases:
         rows = con.execute(
@@ -745,6 +823,7 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
                     "dropout",
                     "spike",
                     "implausible",
+                    "plateau",
                     "overcount",
                 ],
                 rows,

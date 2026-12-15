@@ -87,7 +87,11 @@ def as_of(con: duckdb.DuckDBPyConnection, event_id: str, moment: str) -> None:
     con.execute(
         f"""
         CREATE OR REPLACE TABLE workspace.outages.silver_outages AS
-        SELECT * REPLACE (CAST(NULL AS BOOLEAN) AS is_dropout, CAST(NULL AS BOOLEAN) AS is_spike)
+        SELECT * REPLACE (
+            CAST(NULL AS BOOLEAN) AS is_dropout,
+            CAST(NULL AS BOOLEAN) AS is_spike,
+            CAST(NULL AS BOOLEAN) AS is_plateau
+        )
         FROM src.outages.silver_outages
         WHERE reading_time < {at}
         """

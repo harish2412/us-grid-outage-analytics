@@ -35,7 +35,7 @@ HARRIS = "48201"
 HELENE = ("2024-09-25", "2024-10-03")
 MILTON = ("2024-10-08", "2024-10-16")
 BERYL = ("2024-07-08", "2024-07-12")
-VALID = "NOT (is_dropout OR is_spike OR is_implausible)"
+VALID = "NOT (is_dropout OR is_spike OR is_implausible OR is_plateau)"
 
 
 def build(con: duckdb.DuckDBPyConnection, cfg: dict, share: float, floor: int) -> None:

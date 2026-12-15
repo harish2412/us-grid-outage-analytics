@@ -659,6 +659,7 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
                 flag == "is_dropout",
                 flag == "is_spike",
                 flag == "is_implausible",
+                flag == "is_plateau",
             )
         )
     load_table(
@@ -667,7 +668,7 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
         "fips_code VARCHAR, county VARCHAR, state VARCHAR, state_abbr VARCHAR, "
         "census_region VARCHAR, fema_region INTEGER, pr_region VARCHAR, reading_time TIMESTAMP, "
         "customers_out INTEGER, year INTEGER, is_dropout BOOLEAN, is_spike BOOLEAN, "
-        "is_implausible BOOLEAN",
+        "is_implausible BOOLEAN, is_plateau BOOLEAN",
         readings,
     )
 

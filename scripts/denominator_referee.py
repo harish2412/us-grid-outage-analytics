@@ -196,7 +196,7 @@ def report(cfg: dict, cust: pd.DataFrame, rel: pd.DataFrame, database: Path) -> 
             peak AS (
                 SELECT fips_code, MAX(customers_out) AS peak
                 FROM a.outages.silver_outages
-                WHERE NOT (is_dropout OR is_spike OR is_implausible)
+                WHERE NOT (is_dropout OR is_spike OR is_implausible OR is_plateau)
                 GROUP BY 1
             )
             SELECT d.fips_code, c.county, r.state_abbr, c.customers, m.customers,
@@ -350,7 +350,7 @@ def report(cfg: dict, cust: pd.DataFrame, rel: pd.DataFrame, database: Path) -> 
             WITH minutes AS (
                 SELECT SUBSTR(fips_code, 1, 2) AS state_fips, SUM(customers_out) * 15.0 / 3 AS m
                 FROM a.outages.silver_outages
-                WHERE NOT (is_dropout OR is_spike OR is_implausible)
+                WHERE NOT (is_dropout OR is_spike OR is_implausible OR is_plateau)
                 GROUP BY 1
             ),
             saidi AS (

@@ -217,7 +217,7 @@ pr_slots AS (
        AND s.reading_time >= e.event_start
        AND s.reading_time < e.event_end
     WHERE s.state_abbr = 'PR'
-      AND NOT (s.is_dropout OR s.is_spike OR s.is_implausible)
+      AND NOT (s.is_dropout OR s.is_spike OR s.is_implausible OR s.is_plateau)
       AND s.customers_out >= t.event_threshold
     GROUP BY e.year, s.reading_time
 ),

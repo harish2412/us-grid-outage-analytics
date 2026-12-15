@@ -119,6 +119,18 @@ eaglei:
     # D-027: one-reading spike. A spike must also be above the county denominator.
     spike:
       min_jump_factor: 10           # at least 10x both neighbouring readings
+    # D-148: shared-slot plateau. Counties of one state jump far above the hour before and after
+    # in exactly the same slots, stay flat and fall back. Those readings are skipped like spikes.
+    plateau:
+      min_counties: 3               # counties of one state with a run in exactly the same slots
+      min_slots: 2
+      max_slots: 12
+      max_flat_share: 0.02          # highest minus lowest run reading, over the highest
+      min_jump_factor: 3            # lowest run reading over the highest valid reading in the baseline
+      min_jump_customers: 5000      # and at least this many customers above it
+      baseline_minutes: 60          # the hour before and the hour after, each with a reading
+      # Puerto Rico load shedding after a generator trip has the same shape and is real.
+      excluded_state_fips: ["72"]
     # D-029: Puerto Rico and the Virgin Islands are in FEMA Region II with census region
     # Territory (data/reference/state_regions.csv). Puerto Rico rows are LUMA regions, so they
     # count only in state totals, against the island total under FIPS 72000 (D-033).

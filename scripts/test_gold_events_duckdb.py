@@ -23,7 +23,7 @@ from pathlib import Path
 
 import duckdb
 from sql_params import PROJECT_ROOT, load_config, render_sql, split_statements
-from test_silver_duckdb import SCHEMA, SEQUENCE_SHIMS, connect, print_table
+from test_silver_duckdb import DUCKDB_SHIMS, SCHEMA, connect, print_table
 
 GOLD_SQL = PROJECT_ROOT / "sql" / "databricks" / "03_gold_events.sql"
 EVENT_FIELDS = [
@@ -44,7 +44,7 @@ def silver_database(cfg: dict) -> Path:
 
 
 def run_gold(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool = False) -> None:
-    for shim in SEQUENCE_SHIMS:
+    for shim in DUCKDB_SHIMS:
         con.execute(shim)
     for stmt in split_statements(render_sql(GOLD_SQL, cfg)):
         started = time.perf_counter()
@@ -89,6 +89,7 @@ COUNTIES = {
     "48041": ("Empty slots plus 4 missing slots", "Texas", "TX", "South", 6, 200000),
     "48043": ("Restored after the event ends", "Texas", "TX", "South", 6, 200000),
     "48045": ("T90 not reached before the next event", "Texas", "TX", "South", 6, 200000),
+    "48047": ("Plateau excluded", "Texas", "TX", "South", 6, 200000),
     "02063": ("No denominator", "Alaska", "AK", "West", 10, None),
     "72127": ("San Juan", "Puerto Rico", "PR", "Territory", 2, 800000),
 }
@@ -149,6 +150,10 @@ READINGS = [
     ("48029", "09:00", 1000, None),
     ("48029", "09:15", 300000, "is_spike"),
     ("48029", "09:30", 1000, None),
+    ("48047", "04:00", 1000, None),
+    ("48047", "04:15", 300000, "is_plateau"),
+    ("48047", "04:30", 300000, "is_plateau"),
+    ("48047", "04:45", 1000, None),
     ("48031", "10:00", 1500, "is_overcount"),
     ("48031", "10:15", 800, None),
     ("48033", "10:00", 500, None),
@@ -208,6 +213,7 @@ EXPECTED_EVENTS = {
     "48025": [("08:00", "08:45", 0.75, 2000, 750.0, 750.0, False, False, True)],
     "48027": [("08:00", "10:30", 2.5, 1000, 500.0, 500.0, False, False, True)],
     "48029": [("09:00", "09:45", 0.75, 1000, 500.0, 500.0, False, False, False)],
+    "48047": [("04:00", "05:00", 1.0, 1000, 500.0, 500.0, False, False, False)],
     "48031": [("10:00", "10:30", 0.5, 1500, 450.0, 575.0, False, False, False)],
     "48033": [("10:00", "10:15", 0.25, 500, 125.0, 125.0, False, False, False)],
     "48035": [("16:00", "23:00", 7.0, 450, 3092.5, 3092.5, False, False, False)],
@@ -275,6 +281,7 @@ EXPECTED_FLAT = {
     "48015": 3.25,
     "48025": 0.25,
     "48029": 0.75,
+    "48047": 1.0,
     "48035": 6.25,
 }
 
@@ -291,7 +298,8 @@ def load_synthetic_silver(con: duckdb.DuckDBPyConnection) -> None:
             census_region VARCHAR, census_division VARCHAR, fema_region INTEGER,
             pr_region VARCHAR, reading_time TIMESTAMP, customers_out INTEGER,
             total_customers INTEGER, year INTEGER, source_file VARCHAR,
-            is_dropout BOOLEAN, is_spike BOOLEAN, is_implausible BOOLEAN, is_overcount BOOLEAN
+            is_dropout BOOLEAN, is_spike BOOLEAN, is_implausible BOOLEAN, is_plateau BOOLEAN,
+            is_overcount BOOLEAN
         )
         """
     )
@@ -300,7 +308,8 @@ def load_synthetic_silver(con: duckdb.DuckDBPyConnection) -> None:
     for fips, t, value, flag in filler + READINGS:
         county, state, abbr, region, fema, customers = COUNTIES[fips]
         flags = [
-            flag == name for name in ("is_dropout", "is_spike", "is_implausible", "is_overcount")
+            flag == name
+            for name in ("is_dropout", "is_spike", "is_implausible", "is_plateau", "is_overcount")
         ]
         rows.append(
             (

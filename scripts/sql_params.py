@@ -119,10 +119,15 @@ def load_params(cfg: dict, long_span: int, interval: int) -> dict[str, str]:
     eaglei = cfg["eaglei"]
     sources = cfg["sources"]
     window = eaglei["incremental"]
+    plateau = eaglei["cleaning"]["plateau"]
     load_year = max(int(year) for year in eaglei["years"])
     # A reading's flags depend on readings up to the longest dropout low span plus the
-    # recovery slot and a spike neighbour later.
-    needed = long_span + 2 * interval
+    # recovery slot and a spike neighbour later, or on the rest of a plateau run and its
+    # baseline hour on either side.
+    needed = max(
+        long_span + 2 * interval,
+        (plateau["max_slots"] - 1) * interval + plateau["baseline_minutes"],
+    )
     for key in ["lookback_hours", "context_hours"]:
         if window[key] * 60 < needed:
             raise ValueError(f"eaglei.incremental.{key} must cover at least {needed} minutes")
@@ -191,6 +196,13 @@ def sql_params(cfg: dict) -> dict[str, str]:
     empty_minutes = events["max_bridged_empty_hours"] * 60
     if empty_minutes % interval:
         raise ValueError("max_bridged_empty_hours must be a whole number of intervals")
+    plateau = cleaning["plateau"]
+    if plateau["baseline_minutes"] % interval:
+        raise ValueError("plateau.baseline_minutes must be a whole number of intervals")
+    if not 1 < plateau["min_slots"] <= plateau["max_slots"]:
+        raise ValueError("plateau needs 1 < min_slots <= max_slots")
+    if not all(str(s).isdigit() and len(str(s)) == 2 for s in plateau["excluded_state_fips"]):
+        raise ValueError("plateau.excluded_state_fips must hold two-digit state codes")
     restored_share = events["t90_restored_share"]
     if not 0 < restored_share < 1:
         raise ValueError("t90_restored_share must lie between 0 and 1")
@@ -213,6 +225,14 @@ def sql_params(cfg: dict) -> dict[str, str]:
         "dropout_min_recovery_share": str(dropout["min_recovery_share"]),
         "spike_min_jump_factor": str(cleaning["spike"]["min_jump_factor"]),
         "implausible_factor": str(cleaning["implausible_factor"]),
+        "plateau_min_counties": str(int(plateau["min_counties"])),
+        "plateau_min_slots": str(int(plateau["min_slots"])),
+        "plateau_max_slots": str(int(plateau["max_slots"])),
+        "plateau_max_flat_share": str(plateau["max_flat_share"]),
+        "plateau_min_jump_factor": str(plateau["min_jump_factor"]),
+        "plateau_min_jump_customers": str(int(plateau["min_jump_customers"])),
+        "plateau_baseline_slots": str(plateau["baseline_minutes"] // interval),
+        "plateau_excluded_states": ", ".join(f"'{s}'" for s in plateau["excluded_state_fips"]),
         "ranking_min_customers": str(cleaning["ranking_min_customers"]),
         "max_bridged_slots": str(cleaning["max_bridged_gap_minutes"] // interval),
         "max_bridged_empty_slots": str(int(empty_minutes // interval)),

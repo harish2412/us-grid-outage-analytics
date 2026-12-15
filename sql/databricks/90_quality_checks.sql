@@ -230,7 +230,7 @@ outage_stats AS (
         COALESCE(COUNT_IF(year NOT IN (${study_years})), 0) AS outside_years,
         -- D-035: each reading gets at most one flag.
         COALESCE(COUNT_IF(CAST(is_dropout AS INT) + CAST(is_spike AS INT) + CAST(is_implausible AS INT)
-                 + CAST(is_overcount AS INT) > 1), 0) AS several_flags
+                 + CAST(is_plateau AS INT) + CAST(is_overcount AS INT) > 1), 0) AS several_flags
     FROM workspace.outages.silver_outages
 ),
 county_stats AS (
@@ -806,7 +806,7 @@ WITH qualifying AS (
     FROM workspace.outages.silver_outages AS s
     INNER JOIN workspace.outages.gold_event_thresholds AS t
         ON s.fips_code = t.fips_code
-    WHERE NOT (s.is_dropout OR s.is_spike OR s.is_implausible)
+    WHERE NOT (s.is_dropout OR s.is_spike OR s.is_implausible OR s.is_plateau)
       AND s.customers_out >= t.event_threshold
 ),
 covered AS (

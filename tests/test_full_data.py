@@ -15,6 +15,8 @@ from sql_params import PROJECT_ROOT, load_config
 from test_silver_duckdb import SCHEMA, YEAR_COLUMNS
 
 pytestmark = pytest.mark.slow
+# The placebo window of D-148, the first hours of a storm-matched event.
+ONSET_HOURS = 6
 
 RUNS = [
     ("test_silver_duckdb.py", "--all-years"),
@@ -83,6 +85,56 @@ def test_top_event(full_db) -> None:
         """
     ).fetchall()
     assert top == [("48201-202407081415", 255.25, 1660703, 137447054.25)]
+
+
+def test_plateau_rule_catches_only_the_socal_runs(full_db) -> None:
+    """Both Southern California clusters and nothing else (D-148).
+
+    Ventura shares the January 8 slots, but its readings were implausible first and keep that
+    flag. No plateau reading may fall in the first six hours of a storm-matched event.
+    """
+    _, con = full_db
+    runs = con.execute(
+        """
+        SELECT fips_code, strftime(MIN(reading_time), '%Y-%m-%d %H:%M'),
+               strftime(MAX(reading_time), '%Y-%m-%d %H:%M'), COUNT(*)
+        FROM outages.silver_outages
+        WHERE is_plateau
+        GROUP BY fips_code, CAST(reading_time AS DATE)
+        ORDER BY 2, 1
+        """
+    ).fetchall()
+    assert runs == [
+        ("06037", "2025-01-08 21:00", "2025-01-08 22:30", 7),
+        ("06059", "2025-01-08 21:00", "2025-01-08 22:30", 7),
+        ("06071", "2025-01-08 21:00", "2025-01-08 22:30", 7),
+        ("06037", "2025-01-10 01:00", "2025-01-10 02:00", 5),
+        ("06071", "2025-01-10 01:00", "2025-01-10 02:00", 5),
+        ("06107", "2025-01-10 01:00", "2025-01-10 02:00", 5),
+    ]
+    ventura = con.execute(
+        """
+        SELECT COUNT(*)
+        FROM outages.silver_outages
+        WHERE fips_code = '06111' AND is_implausible
+          AND reading_time BETWEEN TIMESTAMP '2025-01-08 21:00' AND TIMESTAMP '2025-01-08 22:30'
+        """
+    ).fetchone()[0]
+    assert ventura == 7
+    onsets_hit = con.execute(
+        f"""
+        SELECT COUNT(DISTINCT e.event_id)
+        FROM outages.gold_outage_events AS e
+        INNER JOIN outages.gold_event_storm_match AS m
+            ON e.event_id = m.event_id
+        INNER JOIN outages.silver_outages AS s
+            ON s.fips_code = e.fips_code
+           AND s.reading_time >= e.event_start
+           AND s.reading_time < e.event_start + INTERVAL {ONSET_HOURS} HOUR
+        WHERE m.storm_event_type <> 'unmatched' AND s.is_plateau
+        """
+    ).fetchone()[0]
+    assert onsets_hit == 0
 
 
 def test_latest_quality_run_passed(full_db) -> None:

@@ -57,8 +57,8 @@ FROM workspace.outages.dim_county_customers;
 COMMENT ON TABLE workspace.outages.gold_event_thresholds IS
     'Event threshold per county: GREATEST(floor, CEIL(share x customers)) (D-039).';
 
--- D-040 to D-042: gaps and islands per county. Flagged readings (dropout, spike, implausible)
--- and feed gaps are skipped when the gap since the last qualifying reading is measured.
+-- D-040 to D-042: gaps and islands per county. Flagged readings (dropout, spike, implausible,
+-- plateau) and feed gaps are skipped when the gap since the last qualifying reading is measured.
 CREATE OR REPLACE TABLE workspace.outages.gold_outage_events AS
 -- D-104: a run of empty slots up to the configured length is skipped the same way, so an outage
 -- on both sides of it stays one event. Consecutive slots share the same slot minus row number.
@@ -83,7 +83,7 @@ readings AS (
         s.customers_out,
         s.is_dropout,
         s.is_implausible,
-        s.is_dropout OR s.is_spike OR s.is_implausible AS is_flagged,
+        s.is_dropout OR s.is_spike OR s.is_implausible OR s.is_plateau AS is_flagged,
         FALSE AS is_empty,
         r.slot_number,
         r.run_index,
@@ -294,7 +294,7 @@ county_rows AS (
         fips_code,
         reading_time,
         customers_out,
-        NOT is_dropout AND NOT is_spike AND NOT is_implausible AS is_valid
+        NOT is_dropout AND NOT is_spike AND NOT is_implausible AND NOT is_plateau AS is_valid
     FROM workspace.outages.silver_outages
     UNION ALL
     SELECT fips_code, reading_time, CAST(NULL AS INT), FALSE

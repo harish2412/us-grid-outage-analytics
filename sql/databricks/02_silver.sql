@@ -5,8 +5,8 @@
 -- Placeholders written as a dollar sign and a name in braces are filled from config/pipeline.yml
 -- by scripts/sql_params.py before the file runs. The same rendered SQL runs on Databricks and, for testing, in DuckDB.
 --
--- Rule order (D-031): normalize, dropouts, spikes, implausible, overcount. Flags never delete
--- or change a reading, and each reading gets at most one flag.
+-- Rule order (D-031): normalize, dropouts, spikes, implausible, plateaus (D-148), overcount.
+-- Flags never delete or change a reading, and each reading gets at most one flag.
 --
 -- D-107: a line "-- section <name>" starts each section, and the runners pick sections by load.
 -- A full load runs setup, source_full, stage, dim_full, dim_additions, views, write_full and
@@ -250,6 +250,122 @@ LEFT JOIN workspace.outages.silver_dropouts_stage AS dp
     ON r.fips_code = dp.fips_code AND r.prev_time = dp.reading_time
 LEFT JOIN workspace.outages.silver_dropouts_stage AS dn
     ON r.fips_code = dn.fips_code AND r.next_time = dn.reading_time;
+
+-- Stage 4: D-148 shared-slot plateaus. A county run is a block of readings in consecutive slots
+-- that stays flat and whose lowest reading stands far above the highest reading in the hour
+-- before and the hour after. Both hours need a reading. Runs count only when enough counties of
+-- one state share exactly the same first and last slot. Dropout readings are left out first, so
+-- a dropout inside a block splits it like a missing slot. Spike and implausible readings still
+-- count here and keep their own flag in the view.
+CREATE OR REPLACE TABLE workspace.outages.silver_plateaus_stage AS
+-- Every reading of a qualifying run is at least the jump in customers, so smaller readings can
+-- never be part of one. Islands number the blocks of consecutive slots among the rest.
+WITH high AS (
+    SELECT
+        fips_code,
+        SUBSTR(fips_code, 1, 2) AS state_fips,
+        reading_time,
+        customers_out,
+        CAST(FLOOR(UNIX_SECONDS(reading_time) / (60 * ${interval_minutes})) AS BIGINT) AS slot
+    FROM workspace.outages.silver_outages_stage
+    WHERE NOT is_dropout
+      AND customers_out >= ${plateau_min_jump_customers}
+      AND SUBSTR(fips_code, 1, 2) NOT IN (${plateau_excluded_states})
+),
+islands AS (
+    SELECT
+        *,
+        slot - ROW_NUMBER() OVER (PARTITION BY fips_code ORDER BY slot) AS island
+    FROM high
+),
+-- The hour before and after comes from exact slot joins for these few readings. A window over
+-- every reading would sort the whole table again and take many times longer.
+baseline_steps AS (
+    SELECT
+        fips_code,
+        reading_time,
+        EXPLODE(SEQUENCE(1, ${plateau_baseline_slots}, 1)) AS step
+    FROM high
+),
+baselines AS (
+    SELECT
+        s.fips_code,
+        s.reading_time,
+        MAX(b.customers_out) AS before_max,
+        MAX(a.customers_out) AS after_max
+    FROM baseline_steps AS s
+    LEFT JOIN workspace.outages.silver_outages_stage AS b
+        ON
+            s.fips_code = b.fips_code
+            AND b.reading_time = s.reading_time - INTERVAL '${interval_minutes}' MINUTE * s.step
+            AND NOT b.is_dropout
+    LEFT JOIN workspace.outages.silver_outages_stage AS a
+        ON
+            s.fips_code = a.fips_code
+            AND a.reading_time = s.reading_time + INTERVAL '${interval_minutes}' MINUTE * s.step
+            AND NOT a.is_dropout
+    GROUP BY s.fips_code, s.reading_time
+),
+framed AS (
+    SELECT
+        i.*,
+        b.before_max,
+        b.after_max
+    FROM islands AS i
+    INNER JOIN baselines AS b
+        ON i.fips_code = b.fips_code AND i.reading_time = b.reading_time
+),
+run_starts AS (
+    SELECT fips_code, state_fips, island, slot, before_max
+    FROM framed
+    WHERE customers_out >= ${plateau_min_jump_factor} * before_max
+      AND customers_out - before_max >= ${plateau_min_jump_customers}
+),
+run_ends AS (
+    SELECT fips_code, island, slot, after_max
+    FROM framed
+    WHERE customers_out >= ${plateau_min_jump_factor} * after_max
+      AND customers_out - after_max >= ${plateau_min_jump_customers}
+),
+run_pairs AS (
+    SELECT
+        s.fips_code,
+        s.state_fips,
+        s.slot AS start_slot,
+        e.slot AS end_slot,
+        GREATEST(s.before_max, e.after_max) AS baseline
+    FROM run_starts AS s
+    INNER JOIN run_ends AS e
+        ON
+            s.fips_code = e.fips_code
+            AND s.island = e.island
+            AND e.slot BETWEEN s.slot + ${plateau_min_slots} - 1 AND s.slot + ${plateau_max_slots} - 1
+),
+county_runs AS (
+    SELECT p.fips_code, p.state_fips, p.start_slot, p.end_slot
+    FROM run_pairs AS p
+    INNER JOIN islands AS h
+        ON p.fips_code = h.fips_code AND h.slot BETWEEN p.start_slot AND p.end_slot
+    GROUP BY p.fips_code, p.state_fips, p.start_slot, p.end_slot, p.baseline
+    HAVING
+        MIN(h.customers_out) >= ${plateau_min_jump_factor} * p.baseline
+        AND MIN(h.customers_out) - p.baseline >= ${plateau_min_jump_customers}
+        AND MAX(h.customers_out) - MIN(h.customers_out) <= ${plateau_max_flat_share} * MAX(h.customers_out)
+),
+shared_runs AS (
+    SELECT state_fips, start_slot, end_slot
+    FROM county_runs
+    GROUP BY state_fips, start_slot, end_slot
+    HAVING COUNT(*) >= ${plateau_min_counties}
+)
+SELECT DISTINCT
+    h.fips_code,
+    h.reading_time
+FROM county_runs AS r
+INNER JOIN shared_runs AS c
+    ON r.state_fips = c.state_fips AND r.start_slot = c.start_slot AND r.end_slot = c.end_slot
+INNER JOIN islands AS h
+    ON r.fips_code = h.fips_code AND h.slot BETWEEN r.start_slot AND r.end_slot;
 
 -- section dim_full
 
@@ -496,16 +612,25 @@ implausible_flags AS (
         ) AS is_implausible
     FROM spike_flags
 ),
+plateau_flags AS (
+    SELECT
+        i.*,
+        NOT i.is_dropout AND NOT i.is_spike AND NOT i.is_implausible
+        AND p.fips_code IS NOT NULL AS is_plateau
+    FROM implausible_flags AS i
+    LEFT JOIN workspace.outages.silver_plateaus_stage AS p
+        ON i.fips_code = p.fips_code AND i.reading_time = p.reading_time
+),
 overcount_flags AS (
     SELECT
         *,
         CASE WHEN SUBSTR(fips_code, 1, 2) = '72' THEN county END AS pr_region,
         COALESCE(
-            NOT is_dropout AND NOT is_spike AND NOT is_implausible
+            NOT is_dropout AND NOT is_spike AND NOT is_implausible AND NOT is_plateau
             AND customers_out > denominator,
             FALSE
         ) AS is_overcount
-    FROM implausible_flags
+    FROM plateau_flags
 )
 SELECT
     f.fips_code,
@@ -524,6 +649,7 @@ SELECT
     f.is_dropout,
     f.is_spike,
     f.is_implausible,
+    f.is_plateau,
     f.is_overcount
 FROM overcount_flags AS f
 LEFT JOIN regions AS r
@@ -618,5 +744,7 @@ DROP VIEW IF EXISTS workspace.outages.silver_bronze_view;
 DROP TABLE IF EXISTS workspace.outages.silver_readings_stage;
 
 DROP TABLE IF EXISTS workspace.outages.silver_dropouts_stage;
+
+DROP TABLE IF EXISTS workspace.outages.silver_plateaus_stage;
 
 DROP TABLE IF EXISTS workspace.outages.silver_outages_stage;
