@@ -42,12 +42,12 @@ uv run python tasks.py <target> [<target> ...]
 | `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB. With `--incremental` it loads only the newest year into bronze and silver. |
 | `job-deploy` | Renders the SQL from config and deploys the Databricks job in `databricks.yml` |
 | `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB. With `--incremental` it runs the incremental job and proves the earlier years did not change. |
-| `export` | Writes the Power BI exports (not built yet) |
+| `export` | Writes the Power BI exports to `data/gold_exports/` with a manifest of rows and hashes |
 | `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
 | `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html`. It also writes `docs/data_dictionary.md` from the same docs. |
 | `forecast` | Trains the restoration forecast on 2022 to 2024, scores 2025 once and writes the predictions mart and `docs/forecast/` |
 | `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md`, the forecast docs or the findings below has changed |
-| `all` | Runs setup, download, test, pipeline, export, dbt-build, forecast and check-findings in that order |
+| `all` | Runs setup, download, test, pipeline, dbt-build, forecast, export and check-findings in that order |
 | `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
 
 Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.

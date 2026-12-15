@@ -1,0 +1,54 @@
+state_abbr,state_fips,state,census_region,census_division,fema_region
+AK,02,Alaska,West,Pacific,10
+AL,01,Alabama,South,East South Central,4
+AR,05,Arkansas,South,West South Central,6
+AZ,04,Arizona,West,Mountain,9
+CA,06,California,West,Pacific,9
+CO,08,Colorado,West,Mountain,8
+CT,09,Connecticut,Northeast,New England,1
+DC,11,District of Columbia,South,South Atlantic,3
+DE,10,Delaware,South,South Atlantic,3
+FL,12,Florida,South,South Atlantic,4
+GA,13,Georgia,South,South Atlantic,4
+HI,15,Hawaii,West,Pacific,9
+IA,19,Iowa,Midwest,West North Central,7
+ID,16,Idaho,West,Mountain,10
+IL,17,Illinois,Midwest,East North Central,5
+IN,18,Indiana,Midwest,East North Central,5
+KS,20,Kansas,Midwest,West North Central,7
+KY,21,Kentucky,South,East South Central,4
+LA,22,Louisiana,South,West South Central,6
+MA,25,Massachusetts,Northeast,New England,1
+MD,24,Maryland,South,South Atlantic,3
+ME,23,Maine,Northeast,New England,1
+MI,26,Michigan,Midwest,East North Central,5
+MN,27,Minnesota,Midwest,West North Central,5
+MO,29,Missouri,Midwest,West North Central,7
+MS,28,Mississippi,South,East South Central,4
+MT,30,Montana,West,Mountain,8
+NC,37,North Carolina,South,South Atlantic,4
+ND,38,North Dakota,Midwest,West North Central,8
+NE,31,Nebraska,Midwest,West North Central,7
+NH,33,New Hampshire,Northeast,New England,1
+NJ,34,New Jersey,Northeast,Middle Atlantic,2
+NM,35,New Mexico,West,Mountain,6
+NV,32,Nevada,West,Mountain,9
+NY,36,New York,Northeast,Middle Atlantic,2
+OH,39,Ohio,Midwest,East North Central,5
+OK,40,Oklahoma,South,West South Central,6
+OR,41,Oregon,West,Pacific,10
+PA,42,Pennsylvania,Northeast,Middle Atlantic,3
+PR,72,Puerto Rico,Territory,Territory,2
+RI,44,Rhode Island,Northeast,New England,1
+SC,45,South Carolina,South,South Atlantic,4
+SD,46,South Dakota,Midwest,West North Central,8
+TN,47,Tennessee,South,East South Central,4
+TX,48,Texas,South,West South Central,6
+UT,49,Utah,West,Mountain,8
+VA,51,Virginia,South,South Atlantic,3
+VI,78,U.S. Virgin Islands,Territory,Territory,2
+VT,50,Vermont,Northeast,New England,1
+WA,53,Washington,West,Pacific,10
+WI,55,Wisconsin,Midwest,East North Central,5
+WV,54,West Virginia,South,South Atlantic,3
+WY,56,Wyoming,West,Mountain,8

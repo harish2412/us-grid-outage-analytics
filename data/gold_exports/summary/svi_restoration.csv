@@ -1,0 +1,19 @@
+part,view,svi_quartile,counties,events,median_relative,median_low,median_high,longer_pct,longer_low,longer_high,storm_type,size,q1_median_hours,q2_median_hours,q3_median_hours,q4_median_hours,strata,q4_vs_q1,q4_vs_q1_low,q4_vs_q1_high,longer_gap,longer_gap_low,longer_gap_high
+quartile,size,1,698,10154,1.00,1.00,1.07,49.4,47.7,51.1,,,,,,,,,,,,,
+quartile,size,2,720,12662,1.02,1.00,1.09,50.2,48.2,52.0,,,,,,,,,,,,,
+quartile,size,3,734,13027,1.00,0.98,1.07,49.4,47.4,51.3,,,,,,,,,,,,,
+quartile,size,4,738,13082,0.95,0.90,1.00,47.4,45.3,49.5,,,,,,,,,,,,,
+contrast,size,,,48925,,,,,,,,,,,,,38,0.95,0.88,1.00,-1.9,-4.7,0.8
+strata,size,,,10811,,,,,,,Thunderstorm Wind,"1,000 to 9,999",11.25,10.25,10.75,10.75,,,,,,,
+strata,size,,,9175,,,,,,,Thunderstorm Wind,100 to 999,3.75,4.00,4.00,3.75,,,,,,,
+strata,size,,,2713,,,,,,,Winter Storm,100 to 999,2.50,2.25,2.50,2.50,,,,,,,
+strata,size,,,2098,,,,,,,High Wind,"1,000 to 9,999",14.88,13.00,11.50,6.25,,,,,,,
+strata,size,,,1811,,,,,,,High Wind,100 to 999,2.75,3.00,2.75,3.00,,,,,,,
+strata,size,,,1681,,,,,,,Winter Weather,100 to 999,2.00,2.50,2.25,2.00,,,,,,,
+strata,size,,,1674,,,,,,,Heavy Snow,100 to 999,2.25,2.75,2.25,2.00,,,,,,,
+strata,size,,,1590,,,,,,,Flash Flood,100 to 999,2.50,2.88,2.75,3.00,,,,,,,
+quartile,share,1,694,9982,0.95,0.89,1.00,46.6,44.8,48.3,,,,,,,,,,,,,
+quartile,share,2,716,12638,1.05,1.00,1.11,50.6,48.9,52.3,,,,,,,,,,,,,
+quartile,share,3,730,12997,1.00,1.00,1.08,50.0,48.3,51.7,,,,,,,,,,,,,
+quartile,share,4,736,13036,1.00,0.92,1.02,48.2,46.3,50.1,,,,,,,,,,,,,
+contrast,share,,,48653,,,,,,,,,,,,,41,1.06,0.95,1.12,1.7,-0.8,4.3

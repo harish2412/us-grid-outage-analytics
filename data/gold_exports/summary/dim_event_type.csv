@@ -1,0 +1,29 @@
+storm_event_type,severity_rank,is_storm
+Avalanche,26,true
+Blizzard,6,true
+Coastal Flood,18,true
+Cold/Wind Chill,25,true
+Debris Flow,20,true
+Dust Storm,15,true
+Extreme Cold/Wind Chill,13,true
+Flash Flood,16,true
+Flood,17,true
+Hail,23,true
+Heavy Rain,21,true
+Heavy Snow,11,true
+High Wind,9,true
+Hurricane (Typhoon),1,true
+Ice Storm,5,true
+Lake-Effect Snow,12,true
+Lakeshore Flood,19,true
+Lightning,22,true
+Storm Surge/Tide,4,true
+Strong Wind,14,true
+Thunderstorm Wind,8,true
+Tornado,10,true
+Tropical Depression,3,true
+Tropical Storm,2,true
+Volcanic Ashfall,27,true
+Winter Storm,7,true
+Winter Weather,24,true
+unmatched,,false

@@ -20,6 +20,13 @@ dbt/profiles.yml
 build/
 .databricks/
 
+# Power BI exports of the large tables. manifest.json records their rows and hashes (D-142)
+data/gold_exports/*.parquet
+
+# Power BI Desktop cache and local settings, which hold data and per-machine state (D-146)
+powerbi/**/.pbi/cache.abf
+powerbi/**/.pbi/localSettings.json
+
 # Logs
 logs/
 
