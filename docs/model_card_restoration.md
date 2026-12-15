@@ -67,8 +67,9 @@ The full tables are in [forecast_results.md](forecast_results.md). These are the
 - **Hours to T90.** LightGBM misses by a median 1.56 hours against the baseline's 1.75, with a log error of 0.829 against 0.923.
 - **Coverage.** p90 covers 92.0% of remaining hours and 91.6% of hours to T90 for LightGBM, a little above the 90% it aims for. p10 to p90 holds 81.3% and 81.0%, close to the 80% that two one-sided bounds give.
 - **Coverage by storm type.** The shift per storm type lifts the worst covered types. For remaining hours High Wind goes from 87.7% to 95.1%, Winter Storm from 86.7% to 93.9% and Tornado from 86.8% to 93.8%. Their ranges get wider in return.
-- **Where it helps.** The gain is largest where the stakes are. For Thunderstorm Wind events the median miss on remaining hours falls from 4.75 hours with the baseline to 3.30, and for peaks of 10,000 or more customers from 6.50 to 4.43. For events with no storm, which are most of them, it barely moves, 1.25 to 1.20.
+- **Where it helps.** The gain is largest where the stakes are. For Thunderstorm Wind events the median miss on remaining hours falls from 4.75 hours with the baseline to 3.30, and for peaks of 10,000 or more customers from 6.50 to 4.44. For events with no storm, which are most of them, it barely moves, 1.25 to 1.20.
 - **What it relies on.** Customers out at the last slot and the number of other counties out in the state matter most, followed by customers out at the start, the hour of day and the storms so far. The storm type itself adds little once those are known.
+- **After the plateau rule.** D-148 skips shared runs of 2025 readings in four Southern California counties, so I rescored 2025 with the same models and shifts. The Los Angeles and San Bernardino targets for hours to T90 grew, because a false run had set each event's peak and made the event look quick to restore. Their p90 stayed the same, so two of LightGBM's all-events T90 rows flipped from covered to missed. Every later 2025 event in those counties got a new prediction, because the model reads the county's past T90 hours. Tulare's event of 2025-01-10 now starts after the run, so it moved into the T90 scope and out of the 10,000 or more band. [forecast_results.md](forecast_results.md) explains each change.
 - **The baseline in hours.** On clean events the baseline's median miss is 1.25 hours for remaining hours, lower than every model's. The hours move in 15-minute steps and the baseline's guesses sit on those steps, so its median miss lands on a step. The log error, which weighs every event, puts it last.
 
 ## Limits
@@ -78,7 +79,7 @@ The full tables are in [forecast_results.md](forecast_results.md). These are the
 - The misses grow with the outage. For peaks of 10,000 or more customers the p10 to p90 range has a median width of 21.52 hours.
 - Events that never reach T90 have no actual T90, so they drop out of the T90 scores. That is 2,575 events in 2025, and they are likely the slow ones.
 - The storm features come from NOAA records that are filed after the event. The model assumes a storm is known from its begin time, which a real forecaster would only know from warnings and reports.
-- The county's past events come from the cleaned pipeline, whose dropout rule can look up to eight hours ahead. The county customer count is fixed from 2024 (D-021).
+- The county's past events come from the cleaned pipeline, whose dropout rule can look up to eight hours ahead and whose plateau rule up to four. The county customer count is fixed from 2024 (D-021).
 - The hour of day is UTC, so the same hour means a different local time in each time zone.
 - It knows nothing about crews, mutual aid, the utility or the damage itself. EAGLE-I is county level and misses outages under 15 minutes.
 - Events of two hours or less are out of scope, and the prediction moment is fixed at two hours.

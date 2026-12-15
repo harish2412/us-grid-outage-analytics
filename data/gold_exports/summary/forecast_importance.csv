@@ -15,31 +15,31 @@ remaining,past remaining hours,0.0034,0.0002
 remaining,storm type so far,0.0032,0.0001
 remaining,county size,0.0022,0.0003
 remaining,last share of peak,0.0014,0.0002
-remaining,month,0.0007,0.0002
+remaining,month,0.0007,0.0001
 remaining,customer-hours so far,0.0006,0.0002
 remaining,hours since last event,0.0005,0.0001
 remaining,slots above threshold,0.0004,0.0001
 remaining,readings so far,0.0000,0.0000
 remaining,geography type,0.0000,0.0000
-t90,other counties out,0.0496,0.0007
-t90,out at the last slot,0.0361,0.0006
-t90,hour of day,0.0200,0.0005
-t90,storms so far,0.0192,0.0005
-t90,out at start,0.0190,0.0003
-t90,past T90 hours,0.0121,0.0003
-t90,out an hour before,0.0075,0.0001
-t90,state,0.0068,0.0003
-t90,hours since peak,0.0063,0.0004
-t90,peak so far,0.0053,0.0003
-t90,past remaining hours,0.0050,0.0002
-t90,census region,0.0047,0.0001
-t90,past events,0.0038,0.0005
-t90,last share of peak,0.0031,0.0002
-t90,storm type so far,0.0030,0.0003
-t90,county size,0.0026,0.0002
-t90,hours since last event,0.0019,0.0003
-t90,month,0.0009,0.0000
+t90,other counties out,0.0491,0.0010
+t90,out at the last slot,0.0355,0.0003
+t90,hour of day,0.0201,0.0005
+t90,out at start,0.0192,0.0004
+t90,storms so far,0.0190,0.0007
+t90,past T90 hours,0.0122,0.0005
+t90,out an hour before,0.0072,0.0004
+t90,state,0.0068,0.0002
+t90,hours since peak,0.0062,0.0002
+t90,past remaining hours,0.0049,0.0002
+t90,peak so far,0.0048,0.0002
+t90,census region,0.0047,0.0002
+t90,past events,0.0040,0.0002
+t90,storm type so far,0.0031,0.0001
+t90,last share of peak,0.0028,0.0003
+t90,county size,0.0027,0.0001
+t90,hours since last event,0.0020,0.0001
+t90,month,0.0009,0.0002
 t90,customer-hours so far,0.0001,0.0001
-t90,readings so far,0.0001,0.0000
-t90,slots above threshold,0.0001,0.0000
+t90,readings so far,0.0001,0.0001
+t90,slots above threshold,0.0000,0.0000
 t90,geography type,0.0000,0.0000

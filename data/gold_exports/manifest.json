@@ -3,8 +3,8 @@
   "files": {
     "fct_county_year.parquet": {
       "rows": 12211,
-      "bytes": 225724,
-      "sha256": "e46edcd155f5e2cad2e2d935157b408395ad0a87bd64b95932420942d59318f4",
+      "bytes": 225715,
+      "sha256": "1a2d91b07dd564f822b588b689b6a673571852f3fa60ae18f2705d0d7134c684",
       "columns": [
         [
           "year",
@@ -54,8 +54,8 @@
     },
     "fct_outage_events.parquet": {
       "rows": 635418,
-      "bytes": 25352203,
-      "sha256": "a76d4aa8c3f26370442341f1c8f0cb12c87498a9e5f7b5b3ad54abbe8d4e96ba",
+      "bytes": 25353441,
+      "sha256": "78daf40f477a4746f6b3833f4464f0ba8a1b4feea2b41e71771b67a7cd36382d",
       "columns": [
         [
           "event_id",
@@ -197,8 +197,8 @@
     },
     "fct_restoration_predictions.parquet": {
       "rows": 315050,
-      "bytes": 33449440,
-      "sha256": "7ff58b4987a69b68c85ee595a2c4b56cd396dabf3365f6f1888df2e9f525c018",
+      "bytes": 33457408,
+      "sha256": "88fddb8c690ed2f8da6f7a34e3ea509e3e33bcbff439687a23d22793074138ce",
       "columns": [
         [
           "event_id",
@@ -634,7 +634,7 @@
     "summary/fct_state_year.csv": {
       "rows": 212,
       "bytes": 10564,
-      "sha256": "4c41611e5f074085cfcd1a8b86a12d9114521c264d0527f58502066a490945a4",
+      "sha256": "8f5c57a95c8ac379d600081d0cb3ab88d46385ae050a88632fbc97344d2edc65",
       "columns": [
         [
           "year",
@@ -744,7 +744,7 @@
     "summary/fct_year_totals.csv": {
       "rows": 8,
       "bytes": 655,
-      "sha256": "68ec1c5c7bac2d7ff6a15e49387571a56670967939ceefcec28f2565ab829bbc",
+      "sha256": "fbb740d6dbbac926868c36d8fb0f7d994abcabfcc5c31617b4367b5289802c3a",
       "columns": [
         [
           "year",
@@ -783,7 +783,7 @@
     "summary/forecast_importance.csv": {
       "rows": 44,
       "bytes": 1670,
-      "sha256": "a5e713145514061a4679de9bfaa627e337e13ca46eba4b77eb9552054f616c3f",
+      "sha256": "fad85f45f9f64e0c88fc7ddf0df283562f694dfa0e9847e4685257e0db15a821",
       "columns": [
         [
           "predicts",
@@ -806,7 +806,7 @@
     "summary/quality_results.csv": {
       "rows": 194,
       "bytes": 28837,
-      "sha256": "968e5a03d2650a6105f5ea1ed2bec23e78d6bc16fdf278a6dcb29eabed07fad7",
+      "sha256": "513d31676cf623830ff3ddf541891adfbe52bfc6c636ba5fabcd582f2aeca79a",
       "columns": [
         [
           "run_started_at",
