@@ -7,7 +7,7 @@ Every design and cleaning decision in this project, numbered in order. Each entr
 ## D-001: Repository folder layout
 
 - **What:** Created `data/reference/`, `data/gold_exports/`, `scripts/`, `sql/databricks/`, `sql/snowflake/`, `dbt/`, `tests/`, `docs/`, `powerbi/` and `config/`, with a `.gitkeep` file in each empty folder. I did not create `data/raw/` or put a `.gitkeep` in it.
-- **Why:** Git does not track empty folders, so `.gitkeep` keeps the layout visible in the repository from the first commit. `data/raw/` is ignored by git, so a `.gitkeep` there would never be committed. Each download script creates its own `data/raw/<source>/<year>/` folders instead. In Prompt 6 I removed the `.gitkeep` files from `sql/databricks/` and `data/reference/`, because both folders now hold real files.
+- **Why:** Git does not track empty folders, so `.gitkeep` keeps the layout visible in the repository from the first commit. `data/raw/` is ignored by git, so a `.gitkeep` there would never be committed. Each download script creates its own `data/raw/<source>/<year>/` folders instead. In Phase 6 I removed the `.gitkeep` files from `sql/databricks/` and `data/reference/`, because both folders now hold real files.
 - **Rows affected:** n/a (no data loaded yet).
 
 ## D-002: Line endings and binary files
@@ -106,14 +106,14 @@ Counts come from `docs/data_profile.md`, refreshed on 2026-11-25. No cleaning ha
 | 8 | One off-grid timestamp (20:31): floor to 15 minutes | Confirmed | 2023-03-22 20:31:00 is the only off-grid timestamp in the three years (819 rows). No 20:30 row exists for that run, so flooring creates 0 duplicate rows. |
 | 9 | Feed dropouts exist (Harris 2024-07-10 00:45-01:45 UTC) | Confirmed, rule wording to settle | 1,095,633 at 00:30 → 2,323 at 00:45 (−99.8%), five low readings to 01:45, then 1,050,184 at 02:00 (95.9% of the pre-drop value). The first low reading and the last are 60 minutes apart, but the recovery reading comes 75 minutes after the drop, so "recovering within an hour" catches this case only if the window is measured across the low readings. To decide when I build silver. |
 | 10 | Event threshold GREATEST(100, share × customers). Re-run the sensitivity test | Done in gold (D-039) | Re-run with `scripts/sensitivity_event_threshold.py`. The earlier 0.25% left only a 1.05x margin before a 10,000+ outage stops counting, so I chose 0.20%. |
-| 11 | NOAA zones (CZ_TYPE 'Z') and local times (CZ_TIMEZONE) | Confirmed in Prompt 9a, zone rule to decide (D-057) | Zone-coded rows are 36,960 / 33,078 / 30,083 in 2022 / 2023 / 2024. Times are local standard time, and local time minus the `CZ_TIMEZONE` offset matches the documented UTC times of Hurricane Ian's landfall and the Rolling Fork tornado to the minute. The NWS file in force on the event date holds the zone for 99.95 / 99.90 / 99.72% of land zone events. See `docs/data_profile_sources.md`. |
+| 11 | NOAA zones (CZ_TYPE 'Z') and local times (CZ_TIMEZONE) | Confirmed in Phase 9a, zone rule to decide (D-057) | Zone-coded rows are 36,960 / 33,078 / 30,083 in 2022 / 2023 / 2024. Times are local standard time, and local time minus the `CZ_TIMEZONE` offset matches the documented UTC times of Hurricane Ian's landfall and the Rolling Fork tornado to the minute. The NWS file in force on the event date holds the zone for 99.95 / 99.90 / 99.72% of land zone events. See `docs/data_profile_sources.md`. |
 | 12 | Puerto Rico and USVI included (FEMA Region II, census region 'Territory') | Partly confirmed, mapping deferred | Present in every year: PR 7 / 6 / 6 counties, USVI 3 / 3 / 3. MCC lists 78 PR municipios, so PR coverage is thin. Region assignment is done in the reference tables step. |
 
 Additional checks found no issues. There are 0 duplicate (fips, timestamp) pairs, 0 unparseable timestamps or counts and 0 negative counts. Nulls appear only in 73 rows of 2024 `total_customers` (Chugach AK and Norton VA, null on every row). Each FIPS has one county and state name, and `total_customers` is constant per county through 2024.
 
 ---
 
-## Cleaning rules (Prompt 4)
+## Cleaning rules (Phase 4)
 
 Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figshare v4), run one year at a time with the limits in `config/pipeline.yml`. "Outage counties" means the 3,063 distinct FIPS codes that appear in at least one study year. D-021, D-025, D-028 and D-029 were first proposed and then decided after I reviewed their effect on results. All entries below are decided.
 
@@ -252,7 +252,7 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
 - **Year boundaries:** Silver looks for dropouts across all years at once, so a drop at midnight on 1 January can use the last reading of the year before. This adds one dropout to the 2023 count above (21,583 in the per-year recount). St. John the Baptist LA (22095) reads 390 at 2022-12-31 23:45, 2 at 2023-01-01 00:00 and 205 at 00:15 UTC.
 - **Later changes:** D-078 keeps this rule for every drop. A drop from 10,000 or more customers may now stay low for up to 8 hours when every low reading stays below 10% of the pre-drop value. Dropout readings are now 24,898 / 21,852 / 23,754.
 
-## D-027: One-reading spike rule (**Decided**, neighbours settled in Prompt 5)
+## D-027: One-reading spike rule (**Decided**, neighbours settled in Phase 5)
 
 - **What:** A reading is a spike when it exceeds the county's denominator *and* is at least 10 times both neighbouring readings. Spikes are flagged `is_spike` and excluded from peaks and customer-hours, like a feed gap. Values are kept.
 - **Neighbours:** The neighbours are the readings in the two adjacent 15-minute slots only, never the nearest rows across a gap. If the slot before or after has no reading, or holds a dropout reading (D-026 treats those like a feed gap), the reading has no neighbour on that side and cannot be a spike. Such a reading is still flagged implausible when it is above 2x the denominator (D-028).
@@ -275,7 +275,7 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
   | S3: above customers and 2x both neighbours | 2 (2) | 4 (4) | 6 (5) | Yes | Not checked |
   | S4: above 2x customers, any reading | 115 (2) | 46 (3) | 1,201 (12) | Yes | See D-028 |
 
-- **Rows affected:** 3 readings, 06051 Mono (2023), 48267 Kimble and 04003 Cochise (2024). The candidate table above is the Prompt 4 comparison and is kept as it was measured.
+- **Rows affected:** 3 readings, 06051 Mono (2023), 48267 Kimble and 04003 Cochise (2024). The candidate table above is the Phase 4 comparison and is kept as it was measured.
 
 ## D-028: Readings above twice the customer count are implausible (**Decided**)
 
@@ -322,7 +322,7 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
 
 ---
 
-## Bronze and silver build (Prompt 5)
+## Bronze and silver build (Phase 5)
 
 Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `sql/databricks/02_silver.sql` in DuckDB on the raw 2022-2024 files.
 
@@ -344,7 +344,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 ## D-034: Silver column names, region columns and partitioning
 
 - **What:** `silver_outages` has `fips_code`, `county`, `state`, `state_abbr`, `census_region`, `census_division`, `fema_region`, `pr_region`, `reading_time`, `customers_out`, `total_customers`, `year`, `source_file` and the four flags. The names `fips_code`, `reading_time` and `pr_region` replace `fips`, `interval_start_utc` (D-018) and `luma_region` (D-029). `reading_time` is UTC and carries a column comment saying so. Region columns come from `data/reference/state_regions.csv`, built by `scripts/census_regions.py` (53 rows covering 50 states, DC, PR and VI). They are joined on the first two digits of `fips_code`, never on the state name. Puerto Rico and the US Virgin Islands get census division 'Territory' as well as census region 'Territory', so no group-by on division returns NULL. The table is partitioned by `year` and `state_abbr`.
-- **Why:** The new names were set in the Prompt 5 brief and match the rest of the model. The two-letter code makes a short partition value without spaces. A filter on year and state then reads only the matching folders, which keeps Free Edition queries small.
+- **Why:** The new names were set in the Phase 5 plan and match the rest of the model. The two-letter code makes a short partition value without spaces. A filter on year and state then reads only the matching folders, which keeps Free Edition queries small.
 - **Rows affected:** none modified. 0 rows lack a region match. 649,843 Puerto Rico rows carry `pr_region` (7 regions across the three years).
 - **Later changes:** D-050 replaced the partitions with liquid clustering on the same two columns.
 
@@ -370,7 +370,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 
 ---
 
-## Gold outage events (Prompt 6)
+## Gold outage events (Phase 6)
 
 Counts below come from `scripts/test_gold_events_duckdb.py --real` and `scripts/sensitivity_event_threshold.py`. Both run `sql/databricks/03_gold_events.sql` in DuckDB on the silver tables from `scripts/test_silver_duckdb.py --all-years`. Times are UTC.
 
@@ -441,7 +441,7 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
 
 ---
 
-## Databricks run (Prompt 8)
+## Databricks run (Phase 8)
 
 `scripts/run_databricks.py` converts, uploads, runs the SQL files on my Databricks Free Edition SQL warehouse (Serverless Starter Warehouse, 2X-Small) and compares the result with the DuckDB numbers above.
 
@@ -517,18 +517,18 @@ A reference run with a flat threshold of 10,000 finds 5,938 outages that peak at
 
 ---
 
-## Follow-ups (Prompt 9a)
+## Follow-ups (Phase 9a)
 
 ## D-050: Liquid clustering on silver instead of partitions
 
 - **What:** `silver_outages` is created with `CLUSTER BY (year, state_abbr)` instead of `PARTITIONED BY (year, state_abbr)`. `02_silver.sql` runs `OPTIMIZE` on the table right after it is built. `scripts/test_silver_duckdb.py` drops both, because DuckDB has neither. The schema guard in `scripts/run_databricks.py` now also checks the table name after `OPTIMIZE`. Queries should still filter on `year` and `state_abbr`, now as clustering columns.
 - **Why:** Partitions split the table into 159 small folders. The replaced version held 159 files and 117.2 MB according to the Delta table history. D-049 recorded 264 MB, and the history is the number I can check now. Databricks advises against partitions for tables under 1 TB, because many small files slow reads down. Liquid clustering keeps files at a useful size and still skips files that cannot match a filter. The clustered table has 3 files and 91.2 MB. Each file holds one year with all 53 states and territories, so a filter on one year reads one file instead of 53. A query on `year = 2024 AND state_abbr = 'TX'` passes both filters to the scan. On this run `OPTIMIZE` found nothing to do, because the write had already grouped the rows. I keep it because a later load such as 2025 may be too small to be clustered on write.
-- **Incremental loads:** Overwriting one partition no longer applies. Prompt 13 adds 2025 with `INSERT INTO ... REPLACE WHERE year = 2025` when it reloads a whole year, or with `MERGE` on `fips_code` and `reading_time` when it adds readings to a year already loaded. Both rewrite only the files that hold matching rows. The dropout rule looks across the turn of the year (D-026), so that load must also read the last readings of 2024.
+- **Incremental loads:** Overwriting one partition no longer applies. Phase 13 adds 2025 with `INSERT INTO ... REPLACE WHERE year = 2025` when it reloads a whole year, or with `MERGE` on `fips_code` and `reading_time` when it adds readings to a year already loaded. Both rewrite only the files that hold matching rows. The dropout rule looks across the turn of the year (D-026), so that load must also read the last readings of 2024.
 - **Rows affected:** none changed. I reran bronze, silver and gold on Databricks, and all 43 comparison rows in `scripts/run_databricks.py --steps compare` still match DuckDB. The silver table built in 21 seconds and `OPTIMIZE` took 4 seconds. The 68 synthetic readings in the DuckDB test still pass.
 
 ---
 
-## New sources (Prompt 9a)
+## New sources (Phase 9a)
 
 These entries cover the downloads and the profile of NOAA Storm Events, the NWS zone-county files, EIA Form 861 and the DOE-417 summaries for 2022-2024. The profile is in `docs/data_profile_sources.md`. No silver SQL for these sources exists yet.
 
@@ -576,7 +576,7 @@ These entries cover the downloads and the profile of NOAA Storm Events, the NWS 
 
 ---
 
-## Silver for the new sources (Prompt 9b)
+## Silver for the new sources (Phase 9b)
 
 The counts below come from `scripts/test_silver_duckdb.py --all-years`, `scripts/test_gold_events_duckdb.py --real`, `scripts/sensitivity_event_threshold.py`, `scripts/denominator_referee.py` and `scripts/test_sources_duckdb.py --real`. D-066 records the Databricks run. Times are UTC.
 
@@ -878,7 +878,7 @@ The counts below come from `scripts/test_silver_duckdb.py --all-years`, `scripts
 
 ---
 
-## Gold storm matches and reliability (Prompt 9c)
+## Gold storm matches and reliability (Phase 9c)
 
 The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --real`, which builds the new gold tables in DuckDB and prints every check. D-067 also uses `scripts/sensitivity_event_threshold.py`. D-077 records the Databricks run. Times are UTC.
 
@@ -1120,7 +1120,7 @@ The counts below come from `scripts/test_gold_storms_reliability_duckdb.py --rea
 
 ---
 
-## Long feed dropouts (Prompt 9d)
+## Long feed dropouts (Phase 9d)
 
 Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silver and gold events in DuckDB once for each rule in `eaglei.cleaning.dropout.sensitivity_rules` and prints every table in D-078. The 11 rules take about 70 minutes. A stretch is a run of dropout readings with no valid reading between them. Times are UTC.
 
@@ -1224,7 +1224,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 
 ---
 
-## Quality gates, config and a task runner (Prompt 10)
+## Quality gates, config and a task runner (Phase 10)
 
 ## D-083: Single-state utilities give OE-417 incidents their state (**Decided**)
 
@@ -1314,8 +1314,8 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 ## D-087: One task runner for every platform
 
 - **What:** `tasks.py` in the repo root runs the project as `uv run python tasks.py <target>`. The targets are setup, download, profile, test, quality, pipeline, export, dbt, all and clean. The README lists what each one does. Targets run in the order given and stop at the first failure. Flags may sit between targets, like `test --real quality`.
-  - `test` runs ruff, sqlfluff and the fast pytest suite, the same three checks as CI (D-094). With `--real` it converts the raw files to Parquet first, then runs every pytest test. The slow tests rebuild the DuckDB test database from all years and run each test script on it in build order (D-091). That database is what `quality` checks. Until Prompt 11, `test` ran the four test scripts directly.
-  - `clean` deletes only build outputs. A plain clean deletes the tool caches and the `__pycache__` folders. The Parquet copies and the DuckDB test database go only with `--raw`, together with the downloads in `data/raw/`, because they take minutes to rebuild. I changed this in Prompt 11. Before, a plain clean also deleted them. Paths come from config. Before it deletes a path it asks `git check-ignore`, and it keeps anything git does not ignore. `--dry-run` lists what would go. `logs/` and `.venv/` are never deleted. A plain dry run now lists 0.4 MB of caches, and `--raw` adds `data/raw/` at 8,212 MB. `tests/test_tasks.py` checks both lists.
+  - `test` runs ruff, sqlfluff and the fast pytest suite, the same three checks as CI (D-094). With `--real` it converts the raw files to Parquet first, then runs every pytest test. The slow tests rebuild the DuckDB test database from all years and run each test script on it in build order (D-091). That database is what `quality` checks. Until Phase 11, `test` ran the four test scripts directly.
+  - `clean` deletes only build outputs. A plain clean deletes the tool caches and the `__pycache__` folders. The Parquet copies and the DuckDB test database go only with `--raw`, together with the downloads in `data/raw/`, because they take minutes to rebuild. I changed this in Phase 11. Before, a plain clean also deleted them. Paths come from config. Before it deletes a path it asks `git check-ignore`, and it keeps anything git does not ignore. `--dry-run` lists what would go. `logs/` and `.venv/` are never deleted. A plain dry run now lists 0.4 MB of caches, and `--raw` adds `data/raw/` at 8,212 MB. `tests/test_tasks.py` checks both lists.
   - `export` and `dbt` say they are not built yet and do nothing, so `all` already has its final shape.
   - `all` runs setup, download, test, pipeline, export and dbt. It leaves out `profile`, because profiling rewrites tables in `docs/` that my findings quote.
 - **Why:** The project runs on Windows locally and Linux in CI. A Makefile needs make, which Windows does not have, and its shell lines differ between the two. A Python runner needs nothing beyond uv. Each target calls the same scripts I run by hand, so the runner adds no logic of its own. Asking git before a delete means a wrong path in config can never remove tracked work.
@@ -1638,7 +1638,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Why the saving is smaller than the data share:** 2025 is about a quarter of the readings, but the incremental job takes 59% of the full job's time. Gold, the gates and `04_silver_sources.sql` run in full either way, and each SQL task has a fixed start-up cost on the warehouse. Bronze and silver alone took 155.5 seconds against 336.1, which is 46%.
 - **Rows affected:** none beyond D-102 to D-109. Databricks matches DuckDB for every 2025 count.
 
-## Follow-ups and the dbt star schema (Prompt 14)
+## Follow-ups and the dbt star schema (Phase 14)
 
 ## D-111: An on-grid reading wins a slot over an off-grid one (**Decided**)
 
@@ -1773,7 +1773,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - Spot checks against earlier records hold. Frozen feeds are 74 / 82 / 95 / 82 events, the cohort is 3,001 counties, and 2024-07-08, Beryl's landfall, is a Monday in `dim_date`.
 - **Rows affected:** none in `workspace.outages`.
 
-## Analysis and findings (Prompt 15)
+## Analysis and findings (Phase 15)
 
 ## D-120: The storm type lists are locked on four years (**Decided**)
 
@@ -1865,7 +1865,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Limits:** The comparison is across counties, so it describes an association and cannot show a cause. A county average can hide neighborhoods that wait much longer. SVI 2022 stands for all four years.
 - **Rows affected:** none.
 
-## D-128: The Prompt 15 runs on Databricks
+## D-128: The Phase 15 runs on Databricks
 
 - **What:** `tasks.py pipeline` loaded `bronze_county_svi` (3,144 rows) and rebuilt every layer in 342.3 seconds. The quality gates ran 42 bronze, 34 silver and 107 gold checks and all passed. The compare step matched DuckDB on every check. `tasks.py dbt-build` built 12 models and ran 116 tests, PASS=128, and the reconciliation matched every mart. The analysis queries return 168 rows in about 4 to 8 seconds, and `check-findings` passes. `tasks.py dbt-docs` refreshed the docs site, `docs/images/dbt_lineage.png` and `docs/data_dictionary.md`.
 - **Rows affected:** none beyond the new bronze table and the new mart.
