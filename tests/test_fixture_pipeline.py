@@ -2,7 +2,7 @@
 
 tests/fixtures/README.md describes each case. Every silver reading and every event below matches
 the full DuckDB run for the same county and days, except Hillsborough's events, which a one-county
-sample cannot reproduce (D-090).
+sample cannot reproduce (D-090), and the heartbeat counties, whose denominators differ.
 """
 
 from __future__ import annotations
@@ -38,18 +38,44 @@ def test_quality_gates_pass(fixture_db) -> None:
         ORDER BY layer
         """,
     )
-    assert rows == [("bronze", 30, 30, 0), ("gold", 72, 48, 0), ("silver", 29, 29, 0)]
+    assert rows == [("bronze", 40, 40, 0), ("gold", 100, 54, 0), ("silver", 34, 34, 0)]
 
 
 # fips, readings, dropout, spike, implausible, overcount
 FLAG_COUNTS = [
     ("04003", 6, 0, 1, 0, 0),
+    ("09001", 28, 1, 0, 0, 0),
+    ("09003", 27, 0, 0, 0, 0),
+    ("09005", 22, 0, 0, 0, 0),
+    ("09007", 18, 0, 0, 0, 0),
+    ("09009", 24, 0, 0, 0, 0),
+    ("09011", 19, 0, 0, 0, 0),
+    ("09013", 10, 0, 0, 0, 0),
+    ("09015", 18, 0, 0, 0, 0),
+    ("09110", 41, 0, 0, 0, 0),
+    ("09120", 16, 0, 0, 0, 0),
+    ("09130", 18, 0, 0, 0, 0),
+    ("09140", 41, 0, 0, 0, 0),
+    ("09150", 5, 0, 0, 0, 0),
+    ("09160", 29, 0, 0, 0, 0),
+    ("09170", 25, 0, 0, 0, 0),
+    ("09180", 41, 0, 0, 0, 0),
+    ("09190", 52, 0, 0, 0, 0),
     ("12057", 1055, 159, 0, 0, 0),
     ("17031", 20, 0, 0, 0, 0),
-    ("20147", 2583, 0, 0, 0, 0),
+    ("20147", 2943, 0, 0, 0, 0),
     ("22095", 188, 2, 0, 0, 0),
     ("48201", 1189, 17, 0, 0, 0),
     ("48373", 1077, 13, 0, 184, 107),
+    ("51590", 624, 0, 0, 0, 0),
+    ("54061", 144, 0, 0, 0, 0),
+    ("72013", 242, 0, 0, 0, 0),
+    ("72021", 272, 0, 0, 0, 0),
+    # Caguas peaks at 270,889 against a denominator of 250,514 (D-024).
+    ("72025", 272, 0, 0, 0, 4),
+    ("72097", 272, 0, 0, 0, 0),
+    ("72113", 272, 0, 0, 0, 0),
+    ("72127", 272, 0, 0, 0, 0),
 ]
 
 
@@ -174,6 +200,23 @@ def test_denominators(fixture_db) -> None:
     )
     assert rows == [
         ("04003", 81291, "eaglei_2024"),
+        ("09001", 312093, "eaglei_2024"),
+        ("09003", 574861, "eaglei_2024"),
+        ("09005", 102884, "eaglei_2024"),
+        ("09007", 95056, "eaglei_2024"),
+        ("09009", 384951, "eaglei_2024"),
+        ("09011", 82323, "eaglei_2024"),
+        ("09013", 80927, "eaglei_2024"),
+        ("09015", 66546, "eaglei_2024"),
+        ("09110", 608765, "ct_crosswalk"),
+        ("09120", 106347, "ct_crosswalk"),
+        ("09130", 98134, "ct_crosswalk"),
+        ("09140", 215302, "ct_crosswalk"),
+        ("09150", 54218, "ct_crosswalk"),
+        ("09160", 63375, "ct_crosswalk"),
+        ("09170", 252688, "ct_crosswalk"),
+        ("09180", 91995, "ct_crosswalk"),
+        ("09190", 208817, "ct_crosswalk"),
         # The full run moves Hillsborough to its MCC count of 998,906 through the EIA-861 state
         # referee (D-058), which needs every Florida county.
         ("12057", 735451, "eaglei_2024"),
@@ -183,7 +226,16 @@ def test_denominators(fixture_db) -> None:
         ("22095", 22092, "mcc_fallback"),
         ("48201", 1827686, "mcc_evidence"),
         ("48373", 11122, "mcc_evidence"),
-        ("72000", None, "none"),
+        # The full run uses Danville's MCC count of 56,266 through the Virginia referee (D-058).
+        ("51590", 35902, "eaglei_2024"),
+        ("54061", 55481, "eaglei_2024"),
+        ("72000", 1485249, "pr_island_2024"),
+        ("72013", 191803, "eaglei_2024"),
+        ("72021", 216496, "eaglei_2024"),
+        ("72025", 250514, "eaglei_2024"),
+        ("72097", 219197, "eaglei_2024"),
+        ("72113", 212508, "eaglei_2024"),
+        ("72127", 394731, "eaglei_2024"),
     ]
 
 
@@ -200,6 +252,9 @@ def test_feed_gaps(fixture_db) -> None:
             OR slot_time BETWEEN TIMESTAMP '2024-07-03 18:00' AND TIMESTAMP '2024-07-04 03:45'
             OR slot_time BETWEEN TIMESTAMP '2024-07-07 12:00' AND TIMESTAMP '2024-07-19 23:45'
             OR slot_time BETWEEN TIMESTAMP '2024-10-09 06:00' AND TIMESTAMP '2024-10-20 05:45'
+            OR slot_time BETWEEN TIMESTAMP '2024-12-31 06:00' AND TIMESTAMP '2025-01-02 05:45'
+            OR slot_time BETWEEN TIMESTAMP '2025-04-15 06:00' AND TIMESTAMP '2025-04-18 23:45'
+            OR slot_time BETWEEN TIMESTAMP '2025-05-29 12:00' AND TIMESTAMP '2025-05-30 05:45'
         )
         """,
     )
@@ -213,13 +268,38 @@ def test_thresholds(fixture_db) -> None:
     )
     assert rows == [
         ("04003", 163),
+        ("09001", 625),
+        ("09003", 1150),
+        ("09005", 206),
+        ("09007", 191),
+        ("09009", 770),
+        ("09011", 165),
+        ("09013", 162),
+        ("09015", 134),
+        ("09110", 1218),
+        ("09120", 213),
+        ("09130", 197),
+        ("09140", 431),
+        ("09150", 109),
+        ("09160", 127),
+        ("09170", 506),
+        ("09180", 184),
+        ("09190", 418),
         ("12057", 1471),
         ("17031", 4325),
         ("20147", 100),
         ("22095", 100),
         ("48201", 3656),
         ("48373", 100),
-        ("72000", 100),
+        ("51590", 100),
+        ("54061", 111),
+        ("72000", 2971),
+        ("72013", 384),
+        ("72021", 433),
+        ("72025", 502),
+        ("72097", 439),
+        ("72113", 426),
+        ("72127", 790),
     ]
 
 
@@ -314,6 +394,7 @@ EVENTS = [
 
 
 def test_events(fixture_db) -> None:
+    """Events of the 2022 to 2024 cases. The 2025 cases have tests of their own below."""
     rows = query(
         fixture_db,
         f"""
@@ -321,10 +402,153 @@ def test_events(fixture_db) -> None:
                strftime(event_end, '%Y-%m-%d %H:%M'), duration_hours, peak_customers_out,
                customer_hours_lost, spans_feed_gap, spans_dropout
         FROM {SCHEMA}.gold_outage_events
+        WHERE event_start < TIMESTAMP '2024-12-31'
         ORDER BY event_id
         """,
     )
     assert rows == EVENTS
+
+
+def test_event_across_new_year_2025(fixture_db) -> None:
+    """Monongalia's outage runs from New Year's Eve into 2025 as one event of 2024 (D-107)."""
+    rows = query(
+        fixture_db,
+        f"""
+        SELECT e.event_id, e.year, strftime(e.event_end, '%Y-%m-%d %H:%M'), e.duration_hours,
+               e.peak_customers_out, e.customer_hours_lost, m.storm_event_id
+        FROM {SCHEMA}.gold_outage_events AS e
+        INNER JOIN {SCHEMA}.gold_event_storm_match AS m
+            ON m.event_id = e.event_id
+        WHERE e.fips_code = '54061'
+        """,
+    )
+    assert rows == [("54061-202412311930", 2024, "2025-01-02 03:30", 32.0, 8533, 40486.25, 1222634)]
+
+
+def test_puerto_rico_blackout(fixture_db) -> None:
+    """The April 2025 blackout stays one event per region across its empty slots (D-103, D-104)."""
+    rows = query(
+        fixture_db,
+        f"""
+        SELECT event_id, strftime(event_end, '%Y-%m-%d %H:%M'), duration_hours, empty_hours,
+               peak_customers_out, customer_hours_lost
+        FROM {SCHEMA}.gold_outage_events
+        WHERE fips_code LIKE '72%' AND event_start <= TIMESTAMP '2025-04-16 18:00'
+          AND event_end > TIMESTAMP '2025-04-16 18:00'
+        ORDER BY event_id
+        """,
+    )
+    # event_id, end, hours, empty hours, peak, customer-hours
+    assert rows == [
+        ("72013-202504161445", "2025-04-18 09:15", 42.5, 15.0, 139095, 2454655.75),
+        ("72021-202504161645", "2025-04-18 16:45", 48.0, 15.0, 185758, 2307430.25),
+        ("72025-202504151100", "2025-04-18 16:45", 77.75, 15.0, 270889, 2099312.0),
+        ("72097-202504161300", "2025-04-18 09:15", 44.25, 15.0, 168251, 3157675.25),
+        ("72113-202504161515", "2025-04-18 16:45", 49.5, 15.0, 194353, 4060493.75),
+        ("72127-202504161645", "2025-04-18 09:15", 40.5, 15.0, 282355, 2621865.0),
+    ]
+    # Bronze keeps the empty values as published. Silver keeps only the slots they leave.
+    empties = query(
+        fixture_db,
+        f"""
+        SELECT COUNT(*) FILTER (WHERE customers_out IS NULL), MIN(run_start_time) FILTER (WHERE customers_out IS NULL)
+        FROM {SCHEMA}.bronze_eaglei_2025
+        WHERE fips_code = '72127'
+        """,
+    )
+    assert empties == [(89, "2025-04-17 00:00:00")]
+    slots = query(
+        fixture_db,
+        f"SELECT COUNT(*) FROM {SCHEMA}.silver_empty_slots WHERE fips_code = '72127'",
+    )
+    assert slots == [(89,)]
+
+
+def test_connecticut_switch(fixture_db) -> None:
+    """Regions replace the old counties on 2025-05-29 and keep the state total (D-105)."""
+    denominators = query(
+        fixture_db,
+        f"""
+        SELECT denominator_source, COUNT(*), SUM(customers)
+        FROM {SCHEMA}.dim_county_customers
+        WHERE fips_code LIKE '09%'
+        GROUP BY denominator_source
+        ORDER BY denominator_source
+        """,
+    )
+    assert denominators == [("ct_crosswalk", 9, 1699641), ("eaglei_2024", 8, 1699641)]
+    county_rows = query(
+        fixture_db,
+        f"""
+        SELECT geography_change, COUNT(*), COUNT_IF(ranking_eligible), COUNT_IF(in_fixed_cohort)
+        FROM {SCHEMA}.gold_county_reliability
+        WHERE state_abbr = 'CT' AND year = 2025
+        GROUP BY geography_change
+        ORDER BY geography_change
+        """,
+    )
+    assert county_rows == [("replacement", 9, 0, 0), ("superseded", 8, 0, 0)]
+    # The state counts its customers once, from the regions.
+    state = query(
+        fixture_db,
+        f"""
+        SELECT counties_reporting, events, customers, customer_hours_lost
+        FROM {SCHEMA}.gold_state_reliability
+        WHERE state_abbr = 'CT' AND year = 2025
+        """,
+    )
+    assert state == [(17, 9, 1699641, 7530.25)]
+    # A storm on an old county after the switch reaches every region the county overlaps.
+    storms = query(
+        fixture_db,
+        f"""
+        SELECT event_id, eaglei_fips, eaglei_match_approximate
+        FROM {SCHEMA}.silver_storm_events
+        WHERE fips_code = '09003'
+        ORDER BY event_id, eaglei_fips
+        """,
+    )
+    assert storms == [
+        (1241436, "09003", False),
+        (1255401, "09110", True),
+        (1255401, "09140", True),
+        (1255401, "09160", True),
+    ]
+
+
+def test_restore_before_start_is_unknown(fixture_db) -> None:
+    """Apache County AZ was restored a minute before it began, so the restore is unknown (D-109)."""
+    rows = query(
+        fixture_db,
+        f"""
+        SELECT strftime(start_utc, '%Y-%m-%d %H:%M'), restore_utc, restore_known
+        FROM {SCHEMA}.silver_oe417
+        WHERE incident_id = '2025-0405'
+        """,
+    )
+    assert rows == [("2025-11-21 01:42", None, False)]
+
+
+def test_year_totals(fixture_db) -> None:
+    """Phillips KS is the only sample county that reports in every year (D-108)."""
+    rows = query(
+        fixture_db,
+        f"""
+        SELECT year, county_set, counties_reporting, customers, events, customer_hours_lost
+        FROM {SCHEMA}.gold_year_totals
+        ORDER BY year, county_set
+        """,
+    )
+    assert rows == [
+        (2022, "all_counties", 2, 25211, 1, 17839.5),
+        (2022, "fixed_cohort", 1, 3119, 0, 0.0),
+        (2023, "all_counties", 3, 2187218, 1, 672.5),
+        (2023, "fixed_cohort", 1, 3119, 0, 0.0),
+        (2024, "all_counties", 15, 4449693, 19, 174523394.5),
+        (2024, "fixed_cohort", 1, 3119, 0, 0.0),
+        (2025, "all_counties", 20, 1794143, 10, 7858.75),
+        (2025, "fixed_cohort", 1, 3119, 0, 0.0),
+    ]
 
 
 def test_storm_matches(fixture_db) -> None:
@@ -341,6 +565,7 @@ def test_storm_matches(fixture_db) -> None:
     assert rows == [
         ("12057-202410091600", "Hurricane (Typhoon)", 1221579, 21.0, 4),
         ("22095-202212301400", "Thunderstorm Wind", 1071292, 1.0, 1),
+        ("54061-202412311930", "Thunderstorm Wind", 1222634, 0.75, 1),
     ]
 
 
@@ -348,17 +573,22 @@ def test_storm_events(fixture_db) -> None:
     kept = query(
         fixture_db,
         f"""
-        SELECT event_id, fips_code, event_type, cz_type, strftime(begin_utc, '%Y-%m-%d %H:%M')
+        SELECT event_id, eaglei_fips, event_type, cz_type, strftime(begin_utc, '%Y-%m-%d %H:%M')
         FROM {SCHEMA}.silver_storm_events
-        ORDER BY event_id
+        ORDER BY event_id, eaglei_fips
         """,
     )
     assert kept == [
         (1071292, "22095", "Thunderstorm Wind", "C", "2022-12-30 14:05"),
         (1221579, "12057", "Hurricane (Typhoon)", "Z", "2024-10-09 15:00"),
         (1221580, "12057", "Hurricane (Typhoon)", "Z", "2024-10-09 18:00"),
+        (1222634, "54061", "Thunderstorm Wind", "C", "2024-12-31 19:15"),
         (1223911, "12057", "Hurricane (Typhoon)", "Z", "2024-10-09 21:47"),
         (1223913, "12057", "Storm Surge/Tide", "Z", "2024-10-09 21:15"),
+        (1241436, "09003", "Thunderstorm Wind", "C", "2025-05-03 19:56"),
+        (1255401, "09110", "Thunderstorm Wind", "C", "2025-06-19 19:30"),
+        (1255401, "09140", "Thunderstorm Wind", "C", "2025-06-19 19:30"),
+        (1255401, "09160", "Thunderstorm Wind", "C", "2025-06-19 19:30"),
     ]
     excluded = query(
         fixture_db, f"SELECT event_id, reason FROM {SCHEMA}.silver_storm_events_excluded"
@@ -392,6 +622,9 @@ def test_oe417_incidents(fixture_db) -> None:
         ("2024-0562", "FL", 1, "2024-10-10 00:47", new_york, True, 66100),
         ("2024-0563", "FL", 1, "2024-10-10 04:15", new_york, True, 88403),
         ("2024-0571", "FL", 1, "2024-10-14 15:15", new_york, True, 0),
+        # The only 2025 PR filing in the blackout week names no customer count (D-104).
+        ("2025-0105", "PR", 1, "2025-04-17 20:52", "America/Puerto_Rico", False, None),
+        ("2025-0405", "AZ", 1, "2025-11-21 01:42", "America/Phoenix", True, 0),
     ]
 
 
@@ -406,33 +639,44 @@ def test_oe417_check(fixture_db) -> None:
         """,
     )
     # 2024-10-10 has no large sample event of its own. The day before confirms it (D-075).
+    # The Puerto Rico blackout has no OE-417 major incident, so EAGLE-I alone shows it.
     assert rows == [
         ("FL", date(2024, 10, 9), 1, 440000, "12057-202410091600", True, True, "both"),
         ("FL", date(2024, 10, 10), 3, 88403, None, False, True, "both"),
+        ("PR", date(2025, 4, 15), None, None, "72025-202504151100", True, None, "eaglei_only"),
+        ("PR", date(2025, 4, 16), None, None, "72127-202504161645", True, None, "eaglei_only"),
         ("TX", date(2024, 7, 8), 1, 117788, "48201-202407081415", True, True, "both"),
     ]
 
 
 def test_county_reliability(fixture_db) -> None:
+    """Connecticut and Puerto Rico rows are not ranked. Their own tests above cover them."""
     rows = query(
         fixture_db,
         f"""
-        SELECT year, fips_code, events, customer_hours_lost, customer_hours_per_1000, rank_in_year
+        SELECT year, fips_code, events, customer_hours_lost, customer_hours_per_1000, rank_in_year,
+               in_fixed_cohort
         FROM {SCHEMA}.gold_county_reliability
+        WHERE state_abbr NOT IN ('CT', 'PR')
         ORDER BY year, fips_code
         """,
     )
     assert rows == [
-        (2022, "20147", 0, 0.0, 0.0, 2),
-        (2022, "22095", 1, 17839.5, 807.51, 1),
-        (2023, "17031", 0, 0.0, 0.0, 2),
-        (2023, "20147", 0, 0.0, 0.0, 2),
-        (2023, "22095", 1, 672.5, 30.441, 1),
-        (2024, "04003", 1, 252.25, 3.103, 4),
-        (2024, "12057", 4, 36449324.5, 49560.507, 2),
-        (2024, "20147", 0, 0.0, 0.0, 5),
-        (2024, "48201", 4, 137491390.75, 75227.031, 1),
-        (2024, "48373", 9, 541940.75, 48726.915, 3),
+        (2022, "20147", 0, 0.0, 0.0, 2, True),
+        (2022, "22095", 1, 17839.5, 807.51, 1, False),
+        (2023, "17031", 0, 0.0, 0.0, 2, False),
+        (2023, "20147", 0, 0.0, 0.0, 2, True),
+        (2023, "22095", 1, 672.5, 30.441, 1, False),
+        (2024, "04003", 1, 252.25, 3.103, 5, False),
+        (2024, "12057", 4, 36449324.5, 49560.507, 2, False),
+        (2024, "20147", 0, 0.0, 0.0, 6, True),
+        (2024, "48201", 4, 137491390.75, 75227.031, 1, False),
+        (2024, "48373", 9, 541940.75, 48726.915, 3, False),
+        (2024, "51590", 0, 0.0, 0.0, 6, False),
+        (2024, "54061", 1, 40486.25, 729.732, 4, False),
+        (2025, "20147", 0, 0.0, 0.0, 2, True),
+        (2025, "51590", 1, 328.5, 9.15, 1, False),
+        (2025, "54061", 0, 0.0, 0.0, 2, False),
     ]
 
 
@@ -448,10 +692,14 @@ def test_state_reliability(fixture_db) -> None:
         """,
     )
     assert rows == [
-        (2024, "AZ", 1, 1, 81291, 252.25, 3),
+        (2024, "AZ", 1, 1, 81291, 252.25, 4),
+        (2024, "CT", 8, 0, 1699641, 0.0, 5),
         (2024, "FL", 1, 4, 735451, 36449324.5, 2),
-        (2024, "KS", 1, 0, 3119, 0.0, 4),
+        (2024, "KS", 1, 0, 3119, 0.0, 5),
+        (2024, "PR", 6, 0, 1485249, 0.0, 5),
         (2024, "TX", 2, 13, 1838808, 138033331.5, 1),
+        (2024, "VA", 1, 0, 35902, 0.0, 5),
+        (2024, "WV", 1, 1, 55481, 40486.25, 3),
     ]
 
 
@@ -484,4 +732,13 @@ def test_footnotes(fixture_db) -> None:
         ORDER BY check_name, year
         """,
     )
-    assert rows == [("oe417_major_incidents", 2024, 5), ("storm_events_marine_zone", 2024, 1)]
+    assert rows == [
+        ("county_rows_geography_change", 2025, 17),
+        ("fixed_cohort_counties", 2022, 1),
+        ("fixed_cohort_counties", 2023, 1),
+        ("fixed_cohort_counties", 2024, 1),
+        ("fixed_cohort_counties", 2025, 1),
+        ("oe417_major_incidents", 2024, 5),
+        ("outage_events_with_empty_slots", 2025, 6),
+        ("storm_events_marine_zone", 2024, 1),
+    ]

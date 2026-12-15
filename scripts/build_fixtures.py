@@ -21,21 +21,44 @@ from test_silver_duckdb import YEAR_COLUMNS, sql_path
 
 FIXTURES = PROJECT_ROOT / "tests" / "fixtures"
 HEARTBEAT = "20147"
+HEARTBEAT_2025 = "51590"
+PR_REGIONS = ["72013", "72021", "72025", "72097", "72113", "72127"]
+CT_COUNTIES = ["09001", "09003", "09005", "09007", "09009", "09011", "09013", "09015"]
+CT_REGIONS = ["09110", "09120", "09130", "09140", "09150", "09160", "09170", "09180", "09190"]
 # Window name: first and last raw run_start_time kept (UTC), and the counties kept in it.
 # Phillips KS reports a few customers in every slot the feed collected and never reaches the
-# event floor, so the sample does not turn the slots it lacks into nationwide feed gaps.
+# event floor, so the sample does not turn the slots it lacks into nationwide feed gaps. In
+# 2025 it misses slots, so Danville VA does that job in the 2025 windows.
 WINDOWS = {
     "new_year": ("2022-12-30 06:00:00", "2023-01-02 05:59:59", ["22095", HEARTBEAT]),
     "off_grid": ("2023-03-22 18:00:00", "2023-03-22 22:59:59", ["17031"]),
+    # One quiet 2024 slot gives the Puerto Rico regions and the old Connecticut counties their
+    # 2024 denominators, as in the full run (D-021, D-029, D-105).
+    "denominators": ("2024-01-17 01:15:00", "2024-01-17 01:15:59", PR_REGIONS + CT_COUNTIES),
     "spike": ("2024-07-03 18:00:00", "2024-07-04 03:59:59", ["04003", HEARTBEAT]),
     "beryl": ("2024-07-07 12:00:00", "2024-07-19 23:59:59", ["48201", "48373", HEARTBEAT]),
     "milton": ("2024-10-09 06:00:00", "2024-10-20 05:59:59", ["12057", HEARTBEAT]),
+    "new_year_2025": ("2024-12-31 06:00:00", "2025-01-02 05:59:59", ["54061", HEARTBEAT_2025]),
+    # Phillips KS reports in every slot here, which puts it in the fixed cohort (D-108).
+    "pr_blackout": (
+        "2025-04-15 06:00:00",
+        "2025-04-18 23:59:59",
+        [*PR_REGIONS, HEARTBEAT, HEARTBEAT_2025],
+    ),
+    # Every old county and every region, so the region denominators add up to the old county
+    # totals as in the full run (D-105).
+    "connecticut": (
+        "2025-05-29 12:00:00",
+        "2025-05-30 05:59:59",
+        [*CT_COUNTIES, *CT_REGIONS, HEARTBEAT_2025],
+    ),
 }
 NOAA_EVENTS = {
     2022: {"1071292"},
-    2024: {"1209175", "1221579", "1221580", "1223911", "1223913"},
+    2024: {"1209175", "1221579", "1221580", "1222634", "1223911", "1223913"},
+    2025: {"1241436", "1255401"},
 }
-NWS_VERSION = ("2024", "bp10se24")
+NWS_VERSIONS = [("2024", "bp10se24"), ("2025", "bp18mr25")]
 NWS_ZONES = {"FL151", "FL251"}
 # Harris sets the main Texas time zone. One El Paso and one Escambia line keep the second zone
 # of Texas and Florida, so OE-417 times there stay approximate as in the full data (D-064).
@@ -43,11 +66,12 @@ NWS_COUNTIES = {"48201"}
 NWS_FIRST_LINE_COUNTIES = ["48141", "12033"]
 # The other states the OE-417 sample names keep one line per time zone and a second line for
 # their main zone, so each gets the same main zone and zone count as in the full file.
-NWS_STATES = ["AL", "KY", "MS", "PR", "TN"]
+NWS_STATES = ["AL", "AZ", "KY", "MS", "PR", "TN"]
 OE417_SOURCE_ROWS = {
     2022: {"363"},
     2023: {"333"},
     2024: {"423", "425", "560", "561", "562", "563", "571"},
+    2025: {"105", "405"},
 }
 EIA_YEAR = 2024
 EIA_STATE = "FL"
@@ -114,8 +138,7 @@ def write_noaa(cfg: dict) -> None:
             writer.writerows(sorted(rows, key=lambda row: int(row[event_column])))
 
 
-def write_nws(cfg: dict) -> None:
-    year, version = NWS_VERSION
+def write_nws(cfg: dict, year: str, version: str) -> None:
     columns = cfg["sources"]["nws_zones"]["columns"]
     zone, fips = columns.index("state_zone"), columns.index("fips")
     state, time_zone = columns.index("state"), columns.index("time_zone")
@@ -195,7 +218,8 @@ def main() -> int:
     write_eaglei(con, cfg)
     write_mcc(cfg)
     write_noaa(cfg)
-    write_nws(cfg)
+    for year, version in NWS_VERSIONS:
+        write_nws(cfg, year, version)
     write_oe417(con, cfg)
     write_eia861(con, cfg)
     con.close()
