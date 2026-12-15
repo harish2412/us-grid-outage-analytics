@@ -18,6 +18,8 @@ The job `us-grid-outage-pipeline` lives in `databricks.yml` (D-097). It rebuilds
 
 Each task retries once after a minute and fails after an hour. The schedule runs daily at 06:00 UTC, but it starts paused, so the job only runs when I start it. These values live in `config/pipeline.yml` under `databricks.job`.
 
+A second job, `us-grid-outage-pipeline-incremental`, has the same seven tasks. Its bronze and silver tasks run `01_bronze_incremental.sql` and `02_silver_incremental.sql`, which load only the newest year in `eaglei.years` and leave the earlier years as they are (D-107). The gold tasks and the gates run the same files as the full job. `job-deploy` deploys both jobs.
+
 The job does not upload files. New or changed raw files still go to the volume with `uv run python scripts/run_databricks.py --steps convert upload`.
 
 ## Before the first deploy
@@ -49,6 +51,16 @@ uv run python tasks.py job-run
 `scripts/run_job.py` starts one run and waits for it. Then it prints each task with its result, attempt, start time and duration, and the link to the run page. After that the compare step of `scripts/run_databricks.py` checks the tables against the DuckDB results. To show a run that already happened, use `uv run python scripts/run_job.py --run-id <id>`.
 
 I can also start the job from the Jobs page in the workspace with Run now.
+
+## Load a new year
+
+1. Download the year with `uv run python tasks.py download`, or one script with `--years <year>`. A source that has not published the year stops with a message. That year stays off the source's list in config until it is out, and the rest of the pipeline runs without it (D-102).
+2. Profile it before loading with `uv run python tasks.py profile`. I read the new year's tables in `docs/data_profile.md` for changed columns, empty values and FIPS codes that appear or disappear.
+3. Add the year to `eaglei.years` and to each source that has published it. Then `uv run python tasks.py test --real` rebuilds the DuckDB test database. I take the new expected counts for `quality.expected_rows` and the compare constants in `scripts/run_databricks.py` from that database.
+4. Load it. `uv run python tasks.py pipeline --incremental` converts and uploads the files, runs the incremental SQL with the gates and compares every table. With the job instead, I upload with `--steps convert upload`, run `job-deploy` and then `uv run python tasks.py job-run --incremental`.
+5. Read the proof table. Before and after the load the runner records each earlier year's row count and a hash sum of all its columns, in bronze and silver, and every earlier denominator. Every line must say `yes`. If any part changed, the run ends with exit code 1.
+
+On 2025 the incremental job took 263 seconds and the full job 443 (D-110). Running the incremental load twice is safe. The second run rewrites the same rows. Silver rewrites from 12 hours before New Year, so an outage that crosses it is rebuilt with both sides. The window lives in config under `eaglei.incremental`.
 
 ## Rerun a failed task
 

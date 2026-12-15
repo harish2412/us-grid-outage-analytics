@@ -37,11 +37,11 @@ uv run python tasks.py <target> [<target> ...]
 | `setup` | Checks the locked environment and that `.env` exists |
 | `download` | Downloads EAGLE-I, NOAA Storm Events, the NWS zone files, EIA-861 and OE-417 into `data/raw/`. Files already there are skipped. |
 | `profile` | Refreshes the tables in `docs/data_profile.md` and `docs/data_profile_sources.md` |
-| `test` | Runs the ruff lint and format checks, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all three years and check it. |
+| `test` | Runs the ruff lint and format checks, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all four years and check it. |
 | `quality` | Runs the quality gates on the DuckDB test database |
-| `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB |
+| `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB. With `--incremental` it loads only the newest year into bronze and silver. |
 | `job-deploy` | Renders the SQL from config and deploys the Databricks job in `databricks.yml` |
-| `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB |
+| `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB. With `--incremental` it runs the incremental job and proves the earlier years did not change. |
 | `export` | Writes the Power BI exports (not built yet) |
 | `dbt` | Builds and tests the dbt models (not built yet) |
 | `all` | Runs setup, download, test, pipeline, export and dbt in that order |
@@ -52,6 +52,8 @@ Targets run in the order given, and the run stops at the first failure. For exam
 `clean` keeps the downloads, the Parquet copies and the DuckDB test database unless I pass `--raw`, because they take minutes to rebuild. It asks git about each path first and keeps anything git does not ignore. It never touches `logs/` or `.venv/`.
 
 On Databricks the pipeline also runs as a job, defined as a Databricks Asset Bundle in `databricks.yml`. It has one SQL task per layer step and a quality gate task after each layer. Its daily schedule starts paused. `docs/runbook.md` explains how to deploy it, run it, repair a failed run and handle a failed quality gate.
+
+A second job loads a new year without touching the years before it. Bronze and silver write only the new year with `REPLACE WHERE`, and silver starts 12 hours before New Year so an outage that crosses it stays one event. Gold is rebuilt in full. Before and after the load the runner compares a row count and a hash of every earlier year, and it stops if any of them changed. `docs/decisions.md` records the design in D-107.
 
 ## Data Quality
 
@@ -66,12 +68,15 @@ The pipeline builds one layer at a time. Bronze comes first, then silver, then g
 
 Every result goes to `gold_quality_results` with the time of the run, so the table keeps a history of every run. The same table holds the counts behind the footnotes in my findings, like the NOAA events filed in marine zones. `uv run python tasks.py quality` runs the same checks on the local DuckDB copy. The cleaning decisions behind each rule are in `docs/decisions.md`.
 
+EAGLE-I covers more counties in later years, so a total over every reporting county can grow just because coverage grew. When I compare years, I use the fixed cohort in `gold_year_totals`. It holds the 3,001 counties that report in every year from 2022 to 2025, with the same customers each year (D-108).
+
 ## Testing
 
 The tests run the real SQL files in DuckDB, which stands in for Databricks.
 
 - `tests/test_synthetic.py` runs the synthetic cases in `scripts/test_*_duckdb.py`. Every made-up reading there has a known answer.
 - `tests/test_fixture_pipeline.py` builds every layer from a small cut of the real data in `tests/fixtures/`, with the quality gates in between. It checks each cleaning rule, event, storm match and ranking exactly. `tests/fixtures/README.md` lists the cases and credits the sources.
+- `tests/test_incremental.py` loads three synthetic counties both ways, all years at once and then one new year on top. The tables must come out the same, and an outage across New Year must stay one event.
 - `tests/test_full_data.py` rebuilds the test database from all the downloads and checks every table against `config/pipeline.yml`. It is marked slow and runs only with `tasks.py test --real`.
 
 GitHub Actions runs the ruff checks, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.

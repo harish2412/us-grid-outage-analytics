@@ -198,7 +198,7 @@ Counts below come from read-only DuckDB queries on the raw 2022-2024 files (Figs
   | 48019 | Bandera, TX | 1,495 | 33,685 | 22.5 |
 
 - **MCC fallback counties:** 02261 Valdez-Cordova AK and 72031 Carolina PR (see D-029). Valdez-Cordova has an MCC value of 5,469, with 114 rows in 2022 and 137 in 2023. It was split in 2019 into Chugach and Copper River.
-- **Later changes:** D-058 added an EIA referee for states where the 2024 values run high. The rule above still applies in every other state. The rule is now locked.
+- **Later changes:** D-058 added an EIA referee for states where the 2024 values run high. The rule above still applies in every other state. The rule is now locked. D-106 keeps the evidence to 2022-2024, so 2025 changes no denominator. D-105 splits Connecticut's old counties across its planning regions.
 
 ## D-022: Counties without any denominator
 
@@ -331,6 +331,7 @@ Counts below come from `scripts/test_silver_duckdb.py --all-years`, which runs `
 - **What:** If two rows share a county and a 15-minute slot after flooring (D-020), silver keeps one. It keeps the row with the later raw timestamp, then the larger `customers_out`, then the later source file, so the choice is always the same on every rerun. Exact duplicate rows collapse to one.
 - **Why:** A later run in the same slot replaced the earlier one, as the 20:31 run did on 2023-03-22. Keeping both would double the customer-hours for that slot.
 - **Rows affected:** 0 in 2022-2024. The rule protects later years such as 2025, and the synthetic tests cover it.
+- **Later changes:** 2025 has 121 collisions, all in Los Angeles in September. The rule keeps an off-grid reading of 10 over the on-grid one, with no effect on events (D-103). Whether the on-grid row should win is still open.
 
 ## D-033: Layout of dim_county_customers
 
@@ -1343,6 +1344,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Why:** Synthetic readings only test the cases I thought of. Real readings carry the quirks that made the rules necessary. A few counties over a few days keep the tests fast enough for CI.
 - **Check against the full run:** every one of the 3,535 silver readings in the six case windows matches the full DuckDB run, value and flags. So does every event outside Hillsborough, every storm row, every OE-417 row and the Florida utility rows. Hillsborough differs by design. The D-058 referee needs every Florida county, so here it keeps its 2024 count of 735,451, not MCC's 998,906. Its threshold is 1,471, not 1,998, so Milton starts at 16:00, not 17:30, and runs 223.25 hours, not 208.5. Cook and St. John the Baptist have no 2024 readings here, so they fall back to MCC.
 - **Rows affected:** none in the pipeline. The sample has 6,118 EAGLE-I readings, 8 MCC rows, 6 NOAA events, 18 NWS lines, 9 OE-417 incidents and 35 EIA-861 reliability rows. It builds 20 outage events.
+- **Later changes:** For 2025 the fixture adds four windows. They are the Monongalia WV event across New Year, Puerto Rico's April 2025 blackout, Connecticut's switch to planning regions and one 2024 slot that holds every Puerto Rico and Connecticut denominator county. Danville VA (51590) is the 2025 heartbeat. The fixture is now about 550 KB and builds 52 events. Every silver reading, empty slot and event in the new windows matches the full run.
 
 ## D-091: A pytest suite over the real SQL files
 
@@ -1450,3 +1452,186 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Change:** the latest time stamp no longer holds all three layers after a repair. The compare step in `scripts/run_databricks.py` and `tests/test_full_data.py` now take the latest run of each layer. A repair never rebuilds the layers before the failed task, so each layer's latest checks still describe the tables as they are. `docs/runbook.md` explains the repair and shows the query.
 - **Check:** the next normal run, 862132583426743, passed every task in 283 seconds, and the compare step matched all 229 rows.
 - **Rows affected:** none in the pipeline tables. `gold_quality_results` keeps the 30 + 29 failed-run rows and the repair's 29 + 79 rows as history.
+
+## D-102: 2025 sources and what happens when a year is missing
+
+- **What:** I downloaded 2025 for every source on 2026-12-15. All of them had published it, so no source is missing for 2025.
+
+| source | file | publisher date | bronze rows |
+|---|---|---|---|
+| EAGLE-I | `eaglei_outages_2025.csv` in Figshare v4 (file 62164877) | in v4 | 30,482,141 |
+| NOAA Storm Events | `StormEvents_details-ftp_v1.0_d2025_c20261119.csv.gz` | 2026-11-19 | 73,505 |
+| NWS zones | `bp18mr25.dbx`, in force from 2025-03-18 | 2025-02-06 | 4,836 |
+| EIA-861 | `f8612025.zip` | 2026-10-07 | 979 reliability, 2,880 sales |
+| OE-417 | `2025_Annual_Summary.xlsx` | 2026-12-08 | 426 |
+| Census | `ct_cou_to_cousub_crosswalk.txt` and `sub-est2024_9.csv` for Connecticut (D-105) | 2023-09-11 and 2025-05-15 | 19 lookup rows |
+
+  - NOAA 2025 has rows in every month. Its UTC begin times run from 2025-01-01 05:00 to 2026-01-01 04:40. The creation date is pinned in config like the earlier years.
+  - NWS zone lines for 2025 come from bp10se24 until 2025-03-17 and from bp18mr25 after.
+  - The OE-417 2025 summary runs from 2025-01-01 17:09 to 2025-12-30 20:03 UTC. The 2024 summary ends on 2024-12-29, so the Puerto Rico blackout of 2024-12-31 is in neither file.
+- **Missing year:** each source lists its own years in `config/pipeline.yml`. A year that is not out yet stays off that list.
+  - The download scripts stop with the reason and the next step when a file is not there. NOAA needs a pinned creation date and NWS a version in config. EAGLE-I stops when the file is not in the pinned Figshare version, EIA-861 on a 404, and OE-417 when the portal sends a web page instead of the workbook. A file only gets its final name once it is complete (D-007).
+  - An incremental load skips the bronze section of a source that does not list the year (`bronze_sections` in `scripts/sql_params.py`). Silver and gold still run. That year's outage events are then unmatched in `gold_event_storm_match`, it has no utility rows, and its large EAGLE-I days are all `eaglei_only` in `gold_oe417_check`.
+  - When the file comes out, I add the year to the source's list. If that year is still the newest, an incremental load writes it through the REPLACE WHERE sections of `01_bronze.sql`. If a newer year is already loaded, a full load picks it up.
+- **Why:** EIA-861 and the final NOAA file come out months after the year ends. The outage tables should not wait for them, and a late source should only lower that year's match share.
+- **Rows affected:** none. This records the sources.
+
+## D-103: The 2025 EAGLE-I file has empty values
+
+- **What:** The 2025 file has the same five columns as 2022 (`fips_code`, `county`, `state`, `customers_out`, `run_start_time`). It has no `total_customers`. 1,972,650 rows (6.5%) have an empty `customers_out`, in 3,027 counties. 2022 to 2024 had none. No slot is empty in every county, so these are not collection gaps.
+  - Bronze keeps the rows as published.
+  - Silver leaves them out of `silver_outages` and writes them to a new table, `silver_empty_slots`, with `fips_code`, `state_abbr`, `reading_time`, `year` and `source_file`. Gold reads it to keep short empty runs inside events (D-104).
+  - Most empties come in runs. 174,689 runs are one slot, 65,693 last up to an hour, 51,604 last up to 24 hours and 2,724 are longer (710,229 slots).
+- **Why:** An empty value is not a zero. Treating it as zero would end real outages, and carrying the last value forward would invent customer-hours. Leaving it out treats it like any other missing slot under D-025.
+- **Other changes in the file:**
+  - Connecticut's nine planning regions start on 2025-05-29 (D-105). Clark, Ford, Kiowa and Meade KS, Johnson TN and Sabine TX are new counties (D-106). Klickitat WA has 732 rows, all empty, so it never reaches silver. Bristol VA (51520) has no 2025 rows.
+  - Los Angeles (06037) has 121 off-grid rows from 2025-09-06 21:00:44 to 2025-09-09 16:00:55. Each reads 10 customers out and each falls in a slot that already has an on-grid reading between 7 and 2,766. D-032 keeps the later raw time, so silver keeps the 10 in those 121 slots. Los Angeles's event threshold is 7,600, so no event changes. Whether the on-grid row should win instead is still open, and D-032 stays as it is until I decide.
+  - One nationwide gap of 12 slots, from 2025-03-20 20:30 to 23:30.
+- **Check:** the silver gate checks that `silver_empty_slots` has no empty keys and that no empty slot also holds a reading (D-109).
+- **Rows affected:** 1,972,650 rows go to `silver_empty_slots`. 121 rows collapse under D-032. Silver 2025 has 28,509,370 readings, which is 30,482,141 minus both.
+
+## D-104: Empty runs up to 24 hours do not split events
+
+- **What:** Gold skips a county's run of empty slots of up to 24 hours (`max_bridged_empty_hours`) like a feed gap, so an outage on both sides stays one event. The empty slots still add no customer-hours. A new column, `empty_hours`, gives the hours of empty slots inside each event. Longer runs count as missing slots, as before.
+- **Why:** With empties left out, Puerto Rico's island-wide blackout of 2025-04-16 split in two in every region. All six regions are empty from 2025-04-17 00:00 to 14:45 UTC, 15 hours, and 1,157,939 customers were out at 23:45 UTC on 2025-04-16. A region that stays dark across the gap should be one event. I chose this rule after seeing the split.
+- **Puerto Rico blackout (footnote for the findings):**
+
+| event | region | start (UTC) | end (UTC) | hours | empty hours | peak | customer-hours |
+|---|---|---|---|---|---|---|---|
+| 72013-202504161445 | Arecibo | 2025-04-16 14:45 | 2025-04-18 09:15 | 42.5 | 15.0 | 139,095 | 2,454,656 |
+| 72021-202504161645 | Bayamón | 2025-04-16 16:45 | 2025-04-18 16:45 | 48.0 | 15.0 | 185,758 | 2,307,430 |
+| 72025-202504151100 | Caguas | 2025-04-15 11:00 | 2025-04-18 16:45 | 77.75 | 15.0 | 270,889 | 2,099,312 |
+| 72097-202504161300 | Mayagüez | 2025-04-16 13:00 | 2025-04-18 09:15 | 44.25 | 15.0 | 168,251 | 3,157,675 |
+| 72113-202504161515 | Ponce | 2025-04-16 15:15 | 2025-04-18 16:45 | 49.5 | 15.0 | 194,353 | 4,060,494 |
+| 72127-202504161645 | San Juan | 2025-04-16 16:45 | 2025-04-18 09:15 | 40.5 | 15.0 | 282,355 | 2,621,865 |
+
+  - Without the skip each region splits into two events at the empty window, 12 in all. The first parts end at 2025-04-17 00:00 and run 7.25 to 11.0 hours, except Caguas, whose outage started a day earlier. The second parts start at 15:00 and run 18.25 to 25.75 hours. Customer-hours are the same both ways, because empty slots add none.
+  - The six events hold 16,701,432 customer-hours. Caguas's event starts on 2025-04-15 with an outage that was still going when the island went dark.
+  - OE-417 has 91 Puerto Rico incidents in 2025, but none starts on 2025-04-16. The closest is 2025-0105, firm load shedding from 2025-04-17 20:52 to 2025-04-18 06:15 UTC with no customer count. `gold_oe417_check` lists Puerto Rico on 2025-04-15 and 2025-04-16 as `eaglei_only`.
+  - Ponce's event is the 5th largest of 2025 by customer-hours. Puerto Rico is second in the 2025 state ranking.
+- **Check:** `empty_hours_outside_event` in the gold gate. `test_puerto_rico_blackout` covers the blackout in the fixture.
+- **Rows affected:** 1,091 events hold empty slots, 6 starting in 2024 that run into 2025 and 1,085 in 2025. The largest holds 34.5 empty hours, and they hold 1,308.75 hours in all.
+
+## D-105: Connecticut's planning regions
+
+- **What:** EAGLE-I switched Connecticut from its 8 old counties (09001 to 09015) to its 9 planning regions (09110 to 09190) on 2025-05-29. The regions start at 17:00 UTC (09130 at 19:45) and the old counties stop after 18:30. `scripts/ct_regions.py` builds `data/reference/ct_planning_regions.csv` from the Census crosswalk of old counties to towns and the 2024 town population estimates. It has 19 rows, one per old county and region that share towns.
+  - Denominators. Each region gets the population share of every old county it overlaps, times that county's D-021 value. The 9 regions add up to 1,699,641, the same as the 8 old counties. Their `denominator_source` is `ct_crosswalk`.
+  - Storms. A NOAA event on an old county after the switch goes to every region that county overlaps, flagged `eaglei_match_approximate`. That gives 409 approximate storm rows for 156 NOAA events in 2025. One NOAA row can now reach several regions, so the storm key in silver is (`event_id`, `eaglei_fips`).
+  - State totals. Connecticut's 2025 state row counts its customers once, at 1,699,641.
+  - Ranks. Connecticut's 2025 county rows carry `geography_change`, `superseded` for the 8 old counties and `replacement` for the 9 regions. They stay out of the 2025 county ranks and out of the fixed cohort (D-108). 2022 to 2024 are unchanged.
+- **Why:** The regions do not nest inside the old counties, so no old county can stand in for a region. Population shares are how the Census splits county figures across the new areas. Half a year in each geography cannot be ranked against full years elsewhere.
+- **Overlap:** both geographies report from 17:00 to 18:30 on 2025-05-29. One outage shows up in both, 09011 and 09180 at 18:00, with 355.5 customer-hours each. It counts twice in Connecticut's 2025 state customer-hours. I kept it, since a rule for one slot would cost more than the 355.5 customer-hours it fixes.
+- **Check:** `ct_region_total` in the silver gate checks that the regions add up to the old counties' total within one customer per region.
+- **Rows affected:** 9 dimension rows added. 17 county rows in 2025 carry `geography_change`. 409 storm rows are approximate. 48 matched outage events in 2025 are approximate, against 35 in 2022.
+
+## D-106: 2025 does not change any earlier denominator
+
+- **What:** D-021 and D-058 stay locked to 2022 to 2024 (`evidence_last_year: 2024`). A 2025 reading never moves a county's denominator. A 2025 reading above its denominator is flagged `is_overcount` and capped like any other year. A county new in 2025 has no 2024 value, so it takes MCC (`mcc_fallback`).
+- **Why:** D-021 gives each county one denominator for every year. If 2025 could raise it, the per-1,000 figures for 2022 to 2024 would move each time a year is added, and a year comparison would mix two bases. A rough count showed about 13 counties would change if 2025 counted as evidence, among them Moffat CO and Idaho ID. I kept the lock.
+- **New counties:**
+
+| fips | county | MCC customers |
+|---|---|---|
+| 20025 | Clark KS | 688 |
+| 20057 | Ford KS | 20,786 |
+| 20097 | Kiowa KS | 1,086 |
+| 20119 | Meade KS | 1,376 |
+| 47091 | Johnson TN | 9,654 |
+| 48403 | Sabine TX | 5,026 |
+
+  Clark KS is below 1,000 customers, so it is footnoted and left out of per-1,000 ranks (D-023).
+- **Check:** the incremental proof compares every earlier county's denominator before and after the load (D-107). On DuckDB and on Databricks 0 of the 3,064 earlier rows changed and 15 were added, these 6 and the 9 Connecticut regions.
+- **Rows affected:** 0 earlier denominators. 6 `mcc_fallback` rows added, so that branch now has 8. 2025 has 3,446 overcount readings.
+
+## D-107: Bronze and silver load only the newest year
+
+- **What:** `run_databricks.py --load incremental` and the incremental job build bronze and silver for the newest year in `eaglei.years` and leave the earlier years alone. `04_silver_sources.sql` and gold still rebuild in full. They read every year and take about a minute on Databricks.
+  - Bronze. `01_bronze.sql` is split into sections. The incremental load runs `reference` (small lookup tables), `eaglei_2025` and `oe417_2025` (one table per year, so they are new), and `noaa_year`, `nws_year` and `eia861_year`. Those three write `INSERT INTO ... REPLACE WHERE source_file IN (...)`, so only the new year's files change in the shared tables.
+  - Silver. `02_silver.sql` builds its stage tables for the new year only, adds new counties to `dim_county_customers` with `MERGE ... WHEN NOT MATCHED THEN INSERT`, and writes `silver_outages` and `silver_empty_slots` with `INSERT INTO ... REPLACE WHERE reading_time >= <rewrite start>`.
+  - Lookback. Silver rewrites from 12 hours before the year starts (2024-12-31 12:00) and reads 12 more hours of older silver rows as context (from 2024-12-31 00:00) that it does not write. A reading's dropout flag can depend on the readings up to 8 hours after it (D-078), so a 2024 reading late on 31 December can change once 2025 arrives. The window has to cover the 480-minute long dropout span plus a recovery slot and a spike neighbour, at least 510 minutes. `sql_params` refuses a shorter window. Both values are in config (`incremental.lookback_hours` and `context_hours`).
+  - A bronze check, `outside_file_year`, makes sure no reading sits outside its file's year, so the year predicates cannot miss rows.
+- **Why REPLACE WHERE and not MERGE:** silver is liquid clustered, so there are no partitions to overwrite. REPLACE WHERE deletes and inserts in one commit, and Delta rejects any inserted row outside the predicate, so a mistake cannot touch older rows. A MERGE would match 28 million rows on a key just to replace them all. I use MERGE only for the dimension, where an existing row must never change.
+- **Events across New Year:** gold rebuilds events over all years, so an event that starts on 2024-12-31 and runs into 2025 stays one event under its 2024 start.
+  - 67 events cross into 2025 (46 crossed into 2023 and 18 into 2024).
+  - They add 3,599,897 customer-hours to 2024, from 1,703,759,688 to 1,707,359,585, and one more event span over a dropout. The 2024 event count stays 159,970.
+  - `test_event_across_new_year_2025` checks Monongalia WV's event 54061-202412311930 in the fixture. It runs to 2025-01-02 03:30, 32.0 hours, and matches NOAA event 1222634.
+  - `tests/test_incremental.py` builds three synthetic counties both ways, full and incremental. The silver rows, empty slots, denominators and events must be identical. An 8-hour low on the afternoon of 31 December only becomes a dropout once 2025 shows the recovery, so the test also proves the rewrite window does its job. A lookback of 8 hours must fail.
+- **Proof:** before the load I record each earlier part's row count and a hash sum of all its columns (`SUM(XXHASH64(*))` on Databricks), and again after.
+
+| part | rows | DuckDB | Databricks |
+|---|---|---|---|
+| silver 2022 | 25,796,465 | same | same |
+| silver 2023 | 26,101,051 | same | same |
+| silver 2024 before the window | 27,657,755 | same | same |
+| silver 2024 rewrite window | 43,579 | same | same |
+| earlier denominators | 3,064 | 0 changed | 0 changed |
+| bronze EAGLE-I 2022 to 2024 | 25,796,465 / 26,101,051 / 27,701,334 | not loaded by SQL | same |
+| bronze NOAA, NWS, EIA-861 and OE-417 earlier files | 19 files | not loaded by SQL | same |
+
+- **Time:** on DuckDB the incremental silver took 44.5 seconds against 255.0 for a full silver. Databricks times are in D-110.
+- **Rows affected:** none in 2022 to 2024 silver. 28,509,370 readings and 1,972,650 empty slots added for 2025.
+
+## D-108: Year totals over a fixed cohort of counties
+
+- **What:** `gold_county_reliability` has a new flag, `in_fixed_cohort`. A county is in the cohort when it reports in every study year, has a denominator, is outside Puerto Rico and has no geography change. 3,001 counties qualify. A new table, `gold_year_totals`, has two rows per year. `all_counties` covers every county row outside Puerto Rico, and `fixed_cohort` only the cohort. Each row has the counties, customers, events, customer-hours and customer-hours per 1,000.
+
+| year | county set | counties | customers | events | customer-hours | per 1,000 |
+|---|---|---|---|---|---|---|
+| 2022 | all_counties | 3,050 | 164,123,542 | 155,325 | 797,038,455 | 4,856.33 |
+| 2022 | fixed_cohort | 3,001 | 162,105,680 | 154,507 | 793,724,729 | 4,896.34 |
+| 2023 | all_counties | 3,052 | 164,138,637 | 149,910 | 847,729,925 | 5,164.72 |
+| 2023 | fixed_cohort | 3,001 | 162,105,680 | 149,108 | 844,677,209 | 5,210.66 |
+| 2024 | all_counties | 3,055 | 164,221,943 | 156,613 | 1,586,818,712 | 9,662.65 |
+| 2024 | fixed_cohort | 3,001 | 162,105,680 | 155,712 | 1,583,787,281 | 9,770.09 |
+| 2025 | all_counties | 3,029 | 163,921,879 | 160,652 | 639,769,505 | 3,902.89 |
+| 2025 | fixed_cohort | 3,001 | 162,105,680 | 159,584 | 635,986,878 | 3,923.29 |
+
+  - Customer-hours count only counties with a denominator. Connecticut's old counties add their 2025 customer-hours but not their customers, so the state's customers count once.
+  - Puerto Rico is left out of both sets, because it reports by region and has its own island cap (D-073).
+- **Why:** EAGLE-I coverage changes over time (D-001). A total over every reporting county mixes more counties with more outages. The cohort keeps the same counties and customers every year, so a change in its total is a change in outages. 2024's jump holds in the cohort too, so it is not coverage growth.
+- **Check:** `cohort_sizes` and `cohort_not_comparable` in the gold gate. The footnote `fixed_cohort_counties` records 3,001 for each year.
+- **Rows affected:** 8 rows in the new table. 3,001 county rows per year are in the cohort.
+
+## D-109: New quality checks and restore times before the start
+
+- **What:** the gates now have 40 bronze, 34 silver and 107 gold checks, up from 30, 29 and 79. Besides row counts and empty keys for the new tables, the new checks are below.
+
+| layer | check | catches |
+|---|---|---|
+| bronze | `outside_file_year` | readings outside their file's year (D-107) |
+| silver | `null_keys` on `silver_empty_slots` | empty slots without a key |
+| silver | `empty_slot_has_reading` | a slot that is both empty and read (D-103) |
+| silver | `ct_region_total` | Connecticut regions that do not add up to the old counties (D-105) |
+| gold | `empty_hours_outside_event` | events with more empty hours than hours (D-104) |
+| gold | `cohort_not_comparable` | cohort rows without a denominator, in Puerto Rico or with a code change (D-108) |
+| gold | `cohort_sizes` | a cohort whose size changes between years (D-108) |
+| footnote | `outage_events_with_empty_slots` | 0 / 0 / 6 / 1,085 |
+| footnote | `county_rows_geography_change` | 0 / 0 / 0 / 17 |
+| footnote | `fixed_cohort_counties` | 3,001 each year |
+
+- **Restore before start:** OE-417 incident 2025-0405 in Arizona was filed as starting at 6:42 PM and restored at 6:41 PM on 2025-11-20. The silver check `restore_before_start` allows none, so the gate failed. A restore a minute early is a filing error, so silver now keeps the start and makes the restore unknown (`restore_known` false). Every other incident keeps its times.
+- **Why:** each new table and rule needs a check that fails when it breaks. The restore rule keeps one bad filing from failing the whole silver layer.
+- **Rows affected:** 1 OE-417 row loses its restore time.
+
+## D-110: 2025 on Databricks and through both jobs
+
+- **What:** I loaded 2025 on Databricks three ways, one after the other, and compared every table with DuckDB after each.
+  1. `run_databricks.py --load incremental` from my laptop. It converted and uploaded the 2025 files, loaded bronze and silver for 2025 only, rebuilt gold, passed the gates (40, 34 and 107 checks) and proved the earlier years unchanged. It took 334.8 seconds, 46 of them for the convert and upload steps.
+  2. The incremental job, run 994482643607514, on top of the loaded 2025. It rewrote 2025 with the same rows. No earlier county changed and none was added, since the 15 new ones were already there. It took 263 seconds.
+  3. The full job, run 5050328650244, which rebuilds every year. It took 443 seconds.
+  All three compares matched every check in `scripts/run_databricks.py`.
+
+| task | incremental job (s) | full job (s) |
+|---|---|---|
+| bronze | 38.6 | 104.9 |
+| bronze_gate | 9.2 | 10.1 |
+| silver | 116.9 | 231.2 |
+| silver_gate | 13.5 | 13.4 |
+| gold_events | 23.1 | 23.1 |
+| gold_storms_reliability | 23.2 | 21.9 |
+| gold_gate | 36.7 | 36.8 |
+| whole run | 263 | 443 |
+
+- **What was reprocessed:** bronze EAGLE-I 2025 (30,482,141 rows) and OE-417 2025 (426), the 2025 files in the shared NOAA, NWS and EIA-861 tables and the small lookup tables. In silver the stage held 28,581,825 readings, 2025 and the 24 hours before it. Silver rewrote 2025 and the last 12 hours of 2024, added 15 counties to the dimension and rebuilt `04_silver_sources.sql`. Gold rebuilt every table. The 79,598,850 earlier bronze EAGLE-I rows and the 79,555,271 earlier silver readings before the window were not touched.
+- **Why the saving is smaller than the data share:** 2025 is about a quarter of the readings, but the incremental job takes 59% of the full job's time. Gold, the gates and `04_silver_sources.sql` run in full either way, and each SQL task has a fixed start-up cost on the warehouse. Bronze and silver alone took 155.5 seconds against 336.1, which is 46%.
+- **Rows affected:** none beyond D-102 to D-109. Databricks matches DuckDB for every 2025 count.
