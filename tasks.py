@@ -7,8 +7,9 @@ Targets run in the order given and the run stops at the first failure.
     setup     check the locked environment and that .env exists
     download  download every raw source into data/raw/ and skip files already there
     profile   refresh the data profiles in docs/
-    test      run ruff, sqlfluff and the fast pytest suite, as CI does. With --real, also make the
-              Parquet copies and run the slow tests that rebuild the DuckDB test database
+    test      run the ruff lint and format checks, sqlfluff and the fast pytest suite, as CI
+              does. With --real, also make the Parquet copies and run the slow tests that
+              rebuild the DuckDB test database
     quality   run the quality gates on the DuckDB test database
     pipeline  run the pipeline on Databricks with its quality gates and compare step
     export    write the Power BI exports (not built yet)
@@ -66,7 +67,11 @@ def module(name: str, *args: str) -> list[str]:
 # The Parquet copies feed the source profile and the real tests, as well as Databricks.
 CONVERT = script("run_databricks.py", "--steps", "convert")
 # The same checks as .github/workflows/ci.yml.
-LINT = [module("ruff", "check", "."), module("sqlfluff", "lint", "sql/databricks")]
+LINT = [
+    module("ruff", "check", "."),
+    module("ruff", "format", "--check", "."),
+    module("sqlfluff", "lint", "sql/databricks"),
+]
 
 
 def commands(target: str, real: bool) -> list[list[str]]:

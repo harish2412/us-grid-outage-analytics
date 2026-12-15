@@ -1360,7 +1360,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 
 - **What:** `pyproject.toml` sets ruff to a 100 character line and the rule sets E, W, F, I, B, UP and SIM. E501 (long lines) is off, because the long lines are SQL text and expected data rows that read better unwrapped. `tasks.py` may import after `sys.path.insert`, so E402 is off for that file only. The only findings were 8 `zip()` calls without `strict=`. Six now say `strict=True`, because unequal lengths there would be a bug, as in the header and rows of a log table. Two say `strict=False`. One compares query rows with an expected list and reports the difference right after. The other pairs a workbook header with rows that may be shorter.
 - **Why:** ruff replaces flake8, isort and pyupgrade in one fast tool. These rule sets catch real bugs and leave style choices alone.
-- **Not done:** I do not run `ruff format`. It would reformat 23 files, and the diff would hide real changes. That can be its own commit later.
+- **Not done:** I do not run `ruff format`. It would reformat 23 files, and the diff would hide real changes. That can be its own commit later. It came in D-096.
 - **Rows affected:** none.
 
 ## D-093: sqlfluff for the Databricks SQL
@@ -1384,4 +1384,11 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **What:** all 63 `COUNT_IF` calls in `90_quality_checks.sql` are now `COALESCE(COUNT_IF(...), 0)`. A fast test in `tests/test_sql_rules.py` fails if a bare `COUNT_IF` comes back.
 - **Why:** DuckDB returns NULL from `COUNT_IF` when every input is NULL, and also when there are no rows at all. Databricks returns 0 in both cases. D-090 hit the first case on the fixture. The second case can reach any check, because any table can be empty. So I wrapped every call, not only the ones with a nullable test. With the default, a check gives the same value on both engines and a NULL can no longer fail a gate on DuckDB only.
 - **Check:** `scripts/quality.py` on the full DuckDB test database passed 30, 29 and 79 checks. All 138 result rows equal the run before the change, value and pass flag. The fixture gates in the fast tests pass too.
+- **Rows affected:** none.
+
+## D-096: ruff format for every Python file
+
+- **What:** I ran `ruff format .` once, as its own commit, with no other change in it. It reformatted 27 of 35 files with the line length of 100 from D-092. CI and `tasks.py test` now also run `ruff format --check .`, which fails when a file is not formatted.
+- **Why:** One formatter means no style choices in review, and a diff only shows real changes. The format commit stands alone so it is easy to skip in `git blame`.
+- **Check:** `ruff check .` and all 27 fast tests pass after the format.
 - **Rows affected:** none.
