@@ -4,7 +4,8 @@ Usage:
     uv run python tasks.py <target> [<target> ...]
 
 Targets run in the order given and the run stops at the first failure.
-    setup     check the locked environment and that .env exists
+    setup     check the locked environments, the main one and dbt's (D-112), and that .env
+              exists
     download  download every raw source into data/raw/ and skip files already there
     profile   refresh the data profiles in docs/
     test      run the ruff lint and format checks, sqlfluff and the fast pytest suite, as CI
@@ -19,8 +20,9 @@ Targets run in the order given and the run stops at the first failure.
     job-run   trigger one run of the deployed full job, show each task, then run the compare
               step. With --incremental, run the incremental job instead
     export    write the Power BI exports (not built yet)
-    dbt       build and test the dbt models (not built yet)
-    all       setup, download, test, pipeline, export and dbt
+    dbt-build build and test the dbt marts on Databricks, then reconcile them with gold (D-117)
+    dbt-docs  write the dbt docs site to dbt/target/static_index.html
+    all       setup, download, test, pipeline, export and dbt-build
     clean     delete git-ignored caches. With --raw, also delete data/raw/, which holds every
               download, the Parquet copies and the DuckDB test database
 """
@@ -51,14 +53,14 @@ TARGETS = [
     "job-deploy",
     "job-run",
     "export",
-    "dbt",
+    "dbt-build",
+    "dbt-docs",
     "all",
     "clean",
 ]
-ALL = ["setup", "download", "test", "pipeline", "export", "dbt"]
+ALL = ["setup", "download", "test", "pipeline", "export", "dbt-build"]
 NOT_BUILT = {
     "export": "The Power BI exports are not built yet, so there is nothing to run.",
-    "dbt": "The dbt project is not built yet, so there is nothing to run.",
 }
 SOURCES = ["eaglei", "noaa_storms", "nws_zones", "eia861", "oe417"]
 MB = 1_000_000
@@ -92,7 +94,7 @@ def bundle(action: str) -> list[str]:
 
 def commands(target: str, real: bool, incremental: bool) -> list[list[str]]:
     if target == "setup":
-        return [["uv", "sync", "--locked"]]
+        return [["uv", "sync", "--locked"], ["uv", "sync", "--locked", "--directory", "dbt"]]
     if target == "download":
         return [script(f"download_{source}.py") for source in SOURCES]
     if target == "profile":
@@ -103,6 +105,10 @@ def commands(target: str, real: bool, incremental: bool) -> list[list[str]]:
         return [*LINT, module("pytest", "-m", "not slow")]
     if target == "quality":
         return [script("quality.py")]
+    if target == "dbt-build":
+        return [script("run_dbt.py", "build"), script("reconcile_marts.py")]
+    if target == "dbt-docs":
+        return [script("run_dbt.py", "docs")]
     if target == "job-deploy":
         return [script("build_job_sql.py"), bundle("validate"), bundle("deploy")]
     load = ["--incremental"] if incremental else []
@@ -156,6 +162,7 @@ def build_outputs(raw: bool) -> list[Path]:
         ".ruff_cache",
         "dbt/target",
         "dbt/dbt_packages",
+        "dbt/logs",
         "__pycache__",
         "scripts/__pycache__",
         "tests/__pycache__",
