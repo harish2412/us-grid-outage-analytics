@@ -12,6 +12,19 @@ sources:
         description: One row per county outage event, from 03_gold_events.sql (D-038 to D-044, D-104).
       - name: gold_event_storm_match
         description: The storm that best explains each outage event, or unmatched (D-068 to D-071).
+      - name: gold_event_restoration
+        description: T90 per outage event, the hours from the peak until 90% of the peak is back (D-131).
+      - name: gold_event_thresholds
+        description: The event threshold of each county (D-039). The forecast features compare readings with it (D-134).
+      - name: silver_outages
+        description: >
+          Cleaned 15-minute readings. Only the forecast features read them, and only the raw value and
+          the implausible flag, which looks at one reading alone. The dropout and spike flags look ahead,
+          so the features never use them (D-134).
+      - name: silver_storm_events
+        description: >
+          NOAA storm rows per county. Only the forecast features read them, and only the type, begin and
+          end time of storms that began before the prediction moment (D-134).
       - name: gold_county_reliability
         description: Customer-hours per 1,000 customers per county and year, with ranks and the fixed cohort flag (D-072, D-105, D-108).
       - name: gold_state_reliability

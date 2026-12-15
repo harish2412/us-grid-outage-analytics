@@ -67,6 +67,21 @@ CHECKS = [
         },
     ),
     Check(
+        "fct_outage_events",
+        "gold_event_restoration",
+        ("year",),
+        {
+            "t90_hours": exact("t90_hours"),
+            "t90_reached": count_true("t90_reached"),
+        },
+    ),
+    Check(
+        "fct_restoration_features",
+        "gold_outage_events",
+        ("year",),
+        {},
+    ),
+    Check(
         "fct_event_storm",
         "gold_event_storm_match",
         ("year",),

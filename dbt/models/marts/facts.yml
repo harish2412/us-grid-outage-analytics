@@ -23,6 +23,14 @@ models:
           name: fct_outage_events_empty_hours_outside_event
           arguments:
             expression: empty_hours >= 0 AND empty_hours < duration_hours
+      - expression_is_true:
+          name: fct_outage_events_peak_outside_event
+          arguments:
+            expression: peak_at >= event_start AND peak_at < event_end
+      - expression_is_true:
+          name: fct_outage_events_not_after_peak
+          arguments:
+            expression: restored_at IS NULL OR (restored_at > peak_at AND restored_at < t90_search_end)
     columns:
       - name: event_id
         description: County FIPS code, a dash and the start time in UTC as year, month, day, hour and minute (D-042).
@@ -121,6 +129,27 @@ models:
           - not_null
       - name: empty_hours
         description: Hours of empty 2025 slots inside the event, which add no customer-hours (D-103, D-104).
+      - name: peak_at
+        description: First slot at the event's peak, in UTC (D-131).
+        data_tests:
+          - not_null
+      - name: restored_at
+        description: >
+          First slot after the peak where 90% of the peak is back, by a valid reading at or below a
+          tenth of the peak or, once the event has ended, a collected slot with no reading. Empty when
+          that never happens before t90_search_end (D-131).
+      - name: t90_hours
+        description: >
+          Hours from peak_at to restored_at. Unlike duration_hours it leaves out the long tail, the
+          hours when the last few customers above the county threshold wait for crews (D-131).
+      - name: t90_reached
+        description: True when restored_at falls before t90_search_end.
+        data_tests:
+          - not_null
+      - name: t90_search_end
+        description: The start of the county's next event or the end of the data, where the search for restored_at stops.
+        data_tests:
+          - not_null
 
   - name: fct_event_storm
     description: >
@@ -477,3 +506,101 @@ models:
         description: Demand lost in megawatts, for the whole incident.
       - name: customers_affected
         description: Customers affected, for the whole incident, as the utility reported it.
+
+  - name: fct_restoration_features
+    description: >
+      One row per outage event with the restoration forecast features, each as it stood at the
+      prediction moment, two hours after the event started (D-133, D-134). Only data stamped
+      before that moment is read, and tests/test_forecast_features.py proves it. The forecast uses
+      the events that last longer than two hours, but every event has a row, so the rows never
+      depend on how an event turned out.
+    data_tests:
+      - expression_is_true:
+          name: fct_restoration_features_shares_in_range
+          arguments:
+            expression: >
+              (peak_share_so_far IS NULL OR (peak_share_so_far > 0 AND peak_share_so_far <= 1))
+              AND (last_share_of_peak IS NULL OR (last_share_of_peak >= 0 AND last_share_of_peak <= 1))
+      - expression_is_true:
+          name: fct_restoration_features_slots_in_window
+          arguments:
+            expression: "readings_so_far BETWEEN 1 AND {{ var('forecast_prediction_hours') * 60 // var('interval_minutes') }} AND slots_above_threshold <= readings_so_far"
+    columns:
+      - name: event_id
+        description: The outage event.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_outage_events')
+                field: event_id
+      - name: fips_code
+        description: County of the event.
+      - name: state_abbr
+        description: State of the event.
+      - name: year
+        description: UTC year of the event start, which sets its split (D-136).
+        data_tests:
+          - not_null
+      - name: event_start
+        description: Slot of the first qualifying reading, in UTC.
+      - name: prediction_at
+        description: The prediction moment, two hours after event_start. Readings stamped at or after it are not used.
+        data_tests:
+          - not_null
+      - name: census_region
+        description: Census region of the county, or Territory.
+      - name: geography_type
+        description: county, pr_region or ct_planning_region.
+      - name: county_customers
+        description: The county's one denominator (D-021). It is fixed across years, so it is known at any moment.
+      - name: event_threshold
+        description: The county's event threshold (D-039).
+      - name: prediction_month
+        description: UTC month of the prediction moment.
+      - name: prediction_hour_utc
+        description: UTC hour of the prediction moment. With the state the model can place the local time.
+      - name: readings_so_far
+        description: Slots before the moment with a usable reading, 1 to 8.
+      - name: slots_above_threshold
+        description: Of those, the slots at or above the county threshold.
+      - name: out_at_start
+        description: Customers out in the first slot of the event.
+      - name: out_hour_before
+        description: Customers out one hour before the last usable slot, empty when that slot has no reading.
+      - name: out_last_slot
+        description: Customers out in the last usable slot, 15 minutes before the moment. Empty when that slot has no reading.
+      - name: peak_so_far
+        description: Most customers out in any usable slot so far.
+      - name: peak_share_so_far
+        description: peak_so_far as a share of the county's customers, capped at 1.
+      - name: last_share_of_peak
+        description: out_last_slot as a share of peak_so_far. Below 0.1 means 90% of the peak so far is already back.
+      - name: hours_since_peak
+        description: Hours from the first slot at peak_so_far to the last usable slot.
+      - name: customer_hours_so_far
+        description: Customer-hours lost so far, capped at the county's customers like customer_hours_lost.
+      - name: other_counties_out
+        description: Other counties of the state at or above their own threshold in the last usable slot.
+      - name: storm_type_so_far
+        description: >
+          The most severe matched storm type that began before the moment in the county, or none.
+          NOAA publishes its records months later, so this stands in for the warnings a utility
+          would have at the time (D-134).
+        data_tests:
+          - not_null
+      - name: storms_so_far
+        description: Storms of the match list that began before the moment in the county.
+      - name: past_events
+        description: Earlier events in the same county since the data starts in 2022.
+        data_tests:
+          - not_null
+      - name: past_long_events
+        description: Of those, the events that lasted longer than two hours.
+      - name: past_mean_log_remaining_hours
+        description: Mean natural log of the remaining hours at two hours of the county's earlier long events. Empty without one.
+      - name: past_mean_log_t90_hours
+        description: Mean natural log of T90 of the county's earlier events that reached it. Empty without one.
+      - name: hours_since_last_event
+        description: Hours from the end of the county's previous event to this event's start. Empty for its first event.

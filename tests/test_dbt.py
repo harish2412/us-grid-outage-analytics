@@ -30,6 +30,7 @@ MART_ROWS = {
     "fct_year_totals": 8,
     "fct_utility_reliability": 35,
     "fct_oe417_incident": 14,
+    "fct_restoration_features": 52,
 }
 
 
@@ -46,6 +47,10 @@ def test_dbt_vars_match_config() -> None:
         "ranking_min_customers": eaglei["cleaning"]["ranking_min_customers"],
         "flat_reading_flag_hours": eaglei["events"]["flat_reading_flag_hours"],
         "oe417_major_criterion": cfg["sources"]["oe417"]["check"]["major_criterion"],
+        "interval_minutes": eaglei["interval_minutes"],
+        "storm_lead_hours": cfg["sources"]["noaa_storms"]["match"]["lead_hours"],
+        "storm_lag_hours": cfg["sources"]["noaa_storms"]["match"]["lag_hours"],
+        "forecast_prediction_hours": cfg["forecast"]["prediction_hours"],
     }
 
 

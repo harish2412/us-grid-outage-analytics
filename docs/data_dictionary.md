@@ -99,6 +99,48 @@ One row per county outage event from gold_outage_events. An event runs from its 
 | flat_reading_hours | double | Longest run of identical readings in the event, in hours (D-044). |
 | possible_frozen_feed | boolean | True when flat_reading_hours is above 24, the frozen feed limit in config (D-044). These events stay in the data. Duration analyses leave them out or footnote them. |
 | empty_hours | double | Hours of empty 2025 slots inside the event, which add no customer-hours (D-103, D-104). |
+| peak_at | timestamp | First slot at the event's peak, in UTC (D-131). |
+| restored_at | timestamp | First slot after the peak where 90% of the peak is back, by a valid reading at or below a tenth of the peak or, once the event has ended, a collected slot with no reading. Empty when that never happens before t90_search_end (D-131). |
+| t90_hours | double | Hours from peak_at to restored_at. Unlike duration_hours it leaves out the long tail, the hours when the last few customers above the county threshold wait for crews (D-131). |
+| t90_reached | boolean | True when restored_at falls before t90_search_end. |
+| t90_search_end | timestamp | The start of the county's next event or the end of the data, where the search for restored_at stops. |
+
+## fct_restoration_features
+
+One row per outage event with the restoration forecast features, each as it stood at the prediction moment, two hours after the event started (D-133, D-134). Only data stamped before that moment is read, and tests/test_forecast_features.py proves it. The forecast uses the events that last longer than two hours, but every event has a row, so the rows never depend on how an event turned out.
+
+| Column | Type | Description |
+|---|---|---|
+| event_id | string | The outage event. |
+| fips_code | string | County of the event. |
+| state_abbr | string | State of the event. |
+| year | integer | UTC year of the event start, which sets its split (D-136). |
+| event_start | timestamp | Slot of the first qualifying reading, in UTC. |
+| prediction_at | timestamp | The prediction moment, two hours after event_start. Readings stamped at or after it are not used. |
+| census_region | string | Census region of the county, or Territory. |
+| geography_type | string | county, pr_region or ct_planning_region. |
+| county_customers | bigint | The county's one denominator (D-021). It is fixed across years, so it is known at any moment. |
+| event_threshold | integer | The county's event threshold (D-039). |
+| prediction_month | integer | UTC month of the prediction moment. |
+| prediction_hour_utc | integer | UTC hour of the prediction moment. With the state the model can place the local time. |
+| readings_so_far | bigint | Slots before the moment with a usable reading, 1 to 8. |
+| slots_above_threshold | bigint | Of those, the slots at or above the county threshold. |
+| out_at_start | integer | Customers out in the first slot of the event. |
+| out_hour_before | integer | Customers out one hour before the last usable slot, empty when that slot has no reading. |
+| out_last_slot | integer | Customers out in the last usable slot, 15 minutes before the moment. Empty when that slot has no reading. |
+| peak_so_far | integer | Most customers out in any usable slot so far. |
+| peak_share_so_far | double | peak_so_far as a share of the county's customers, capped at 1. |
+| last_share_of_peak | double | out_last_slot as a share of peak_so_far. Below 0.1 means 90% of the peak so far is already back. |
+| hours_since_peak | decimal(17,6) | Hours from the first slot at peak_so_far to the last usable slot. |
+| customer_hours_so_far | decimal(27,6) | Customer-hours lost so far, capped at the county's customers like customer_hours_lost. |
+| other_counties_out | bigint | Other counties of the state at or above their own threshold in the last usable slot. |
+| storm_type_so_far | string | The most severe matched storm type that began before the moment in the county, or none. NOAA publishes its records months later, so this stands in for the warnings a utility would have at the time (D-134). |
+| storms_so_far | bigint | Storms of the match list that began before the moment in the county. |
+| past_events | bigint | Earlier events in the same county since the data starts in 2022. |
+| past_long_events | bigint | Of those, the events that lasted longer than two hours. |
+| past_mean_log_remaining_hours | double | Mean natural log of the remaining hours at two hours of the county's earlier long events. Empty without one. |
+| past_mean_log_t90_hours | double | Mean natural log of T90 of the county's earlier events that reached it. Empty without one. |
+| hours_since_last_event | decimal(27,6) | Hours from the end of the county's previous event to this event's start. Empty for its first event. |
 
 ## fct_state_year
 
