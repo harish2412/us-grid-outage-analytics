@@ -93,7 +93,9 @@ def stage_sources(staged: Path) -> None:
     con = duckdb.connect()
     for source in ("eia861", "oe417"):
         for path in (FIXTURES / source).glob("*/*.csv"):
-            target = staged / f"{source}_parquet" / path.parent.name / path.with_suffix(".parquet").name
+            target = (
+                staged / f"{source}_parquet" / path.parent.name / path.with_suffix(".parquet").name
+            )
             target.parent.mkdir(parents=True, exist_ok=True)
             con.execute(
                 f"""

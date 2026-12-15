@@ -43,9 +43,7 @@ def summary_check(year: int, ext: str):
         with path.open("rb") as fh:
             if fh.read(len(SIGNATURES[ext])) != SIGNATURES[ext]:
                 raise ValueError(f"not an .{ext} workbook")
-        title = " ".join(
-            str(v) for row in read_summary_rows(path, ext, 6) for v in row if v
-        )
+        title = " ".join(str(v) for row in read_summary_rows(path, ext, 6) for v in row if v)
         if str(year) not in title:
             raise ValueError(f"the title rows do not mention {year}")
 

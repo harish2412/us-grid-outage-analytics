@@ -148,9 +148,7 @@ class Downloader:
                     # size when the server compresses the transfer (weather.gov does).
                     received = response.raw.tell()
                 if expected is not None and received != int(expected):
-                    raise OSError(
-                        f"incomplete, {received:,} of {int(expected):,} bytes"
-                    )
+                    raise OSError(f"incomplete, {received:,} of {int(expected):,} bytes")
                 verify(part)
                 part.replace(target)
                 return last_modified
@@ -163,9 +161,7 @@ class Downloader:
                 error = str(exc)
                 if attempt < attempts:
                     wait = self.settings["backoff_seconds"] * attempt
-                    log.warning(
-                        "  attempt %d failed (%s), retrying in %ds", attempt, exc, wait
-                    )
+                    log.warning("  attempt %d failed (%s), retrying in %ds", attempt, exc, wait)
                     time.sleep(wait)
         part.unlink(missing_ok=True)
         raise ManualDownloadRequired(f"Could not download {url} ({error}).", steps)
@@ -200,9 +196,7 @@ class Downloader:
             "updated_at": utc_now(),
             "files": dict(sorted(self.files.items())),
         }
-        self.manifest_path.write_text(
-            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-        )
+        self.manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     def summary(self) -> None:
         c = self.counts

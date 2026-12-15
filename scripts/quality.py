@@ -36,7 +36,9 @@ def run_timestamp() -> str:
 def sections(cfg: dict, run_started_at: str) -> dict[str, list[str]]:
     text = render_sql(QUALITY_SQL, cfg, run_started_at=run_started_at)
     parts = SECTION.split(text)
-    return {name: split_statements(body) for name, body in zip(parts[1::2], parts[2::2], strict=True)}
+    return {
+        name: split_statements(body) for name, body in zip(parts[1::2], parts[2::2], strict=True)
+    }
 
 
 def gate(cursor, layer: str, run_started_at: str, log: RunLog) -> int:
@@ -81,7 +83,9 @@ def main() -> int:
     parser.add_argument("--database", type=Path, help="DuckDB file to check")
     args = parser.parse_args()
     cfg = load_config()
-    database = args.database or PROJECT_ROOT / cfg["duckdb"]["temp_directory"] / "silver_test.duckdb"
+    database = (
+        args.database or PROJECT_ROOT / cfg["duckdb"]["temp_directory"] / "silver_test.duckdb"
+    )
     if not database.exists():
         sys.exit(f"{database} is missing. Build it with: uv run python tasks.py test --real")
 

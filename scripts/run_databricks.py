@@ -644,7 +644,15 @@ CHECKS = [
     ),
     (
         "Utility ranks per year, standard and band (D-074)",
-        ["year", "standard", "band", "rows", "ranked with MED", "ranked without MED", "rank 1 utility"],
+        [
+            "year",
+            "standard",
+            "band",
+            "rows",
+            "ranked with MED",
+            "ranked without MED",
+            "rank 1 utility",
+        ],
         """
         SELECT year, reporting_standard, size_band, COUNT(*), COUNT(saidi_with_med_rank),
                COUNT(saidi_without_med_rank),
@@ -728,9 +736,7 @@ def yearly_files(cfg: dict) -> list[tuple[int, Path, Path]]:
     for year in cfg["eaglei"]["years"]:
         name = cfg["eaglei"]["outage_file_pattern"].format(year=year)
         parquet_name = Path(name).with_suffix(".parquet").name
-        files.append(
-            (year, raw_dir / str(year) / name, parquet_dir / str(year) / parquet_name)
-        )
+        files.append((year, raw_dir / str(year) / name, parquet_dir / str(year) / parquet_name))
     return files
 
 
@@ -861,9 +867,7 @@ def upload_plan(cfg: dict) -> list[tuple[Path, str]]:
     raw_dir = data_dir / "raw"
     metadata_dir = PROJECT_ROOT / cfg["eaglei"]["raw_dir"] / "metadata"
     files = [parquet for _, _, parquet in yearly_files(cfg)]
-    files += [
-        metadata_dir / name for name in cfg["databricks"]["upload_metadata_files"]
-    ]
+    files += [metadata_dir / name for name in cfg["databricks"]["upload_metadata_files"]]
     files += source_files(cfg)
     files += REFERENCE_FILES
     plan = []
@@ -879,9 +883,7 @@ def upload(cfg: dict, workspace: WorkspaceClient, cursor, log: RunLog) -> None:
     for local_path, volume_path in upload_plan(cfg):
         size = local_path.stat().st_size
         try:
-            uploaded_size = int(
-                workspace.files.get_metadata(volume_path).content_length
-            )
+            uploaded_size = int(workspace.files.get_metadata(volume_path).content_length)
         except NotFound:
             uploaded_size = None
         if uploaded_size == size:
@@ -939,9 +941,7 @@ def compare(cfg: dict, cursor, log: RunLog) -> bool:
         for row in query(cursor, f"SHOW TABLES IN {schema}")
         if row[1] != "gold_quality_results"
     ]
-    counts = {
-        t: query(cursor, f"SELECT COUNT(*) FROM {schema}.{t}")[0][0] for t in tables
-    }
+    counts = {t: query(cursor, f"SELECT COUNT(*) FROM {schema}.{t}")[0][0] for t in tables}
     names = sorted(set(counts) | set(expected_rows))
     ok = show_check(
         log,
@@ -986,9 +986,7 @@ def run_steps(steps: list[str], cfg: dict, log: RunLog) -> int:
 
     host, http_path, token = connection_values()
     with (
-        sql.connect(
-            server_hostname=host, http_path=http_path, access_token=token
-        ) as conn,
+        sql.connect(server_hostname=host, http_path=http_path, access_token=token) as conn,
         conn.cursor() as cursor,
     ):
         # One session for the whole run, so SET TIME ZONE at the top of each SQL file also
@@ -997,9 +995,7 @@ def run_steps(steps: list[str], cfg: dict, log: RunLog) -> int:
         timeout = int(cfg["databricks"]["statement_timeout_seconds"])
         cursor.execute(f"SET STATEMENT_TIMEOUT = {timeout}")
         if "upload" in steps:
-            workspace = WorkspaceClient(
-                host=f"https://{host}", token=token, auth_type="pat"
-            )
+            workspace = WorkspaceClient(host=f"https://{host}", token=token, auth_type="pat")
             with log.step("upload"):
                 upload(cfg, workspace, cursor, log)
         if "sql" in steps:

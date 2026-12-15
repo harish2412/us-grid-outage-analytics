@@ -117,9 +117,7 @@ def build_rows() -> list[dict]:
         if set(lookup) != set(abbrs):
             missing = sorted(set(abbrs) - set(lookup))
             extra = sorted(set(lookup) - set(abbrs))
-            raise ValueError(
-                f"{name} lookup mismatch: missing {missing}, extra {extra}"
-            )
+            raise ValueError(f"{name} lookup mismatch: missing {missing}, extra {extra}")
     if len({fips for fips, _, _ in STATES}) != len(STATES):
         raise ValueError("duplicate state FIPS code")
 
@@ -146,9 +144,7 @@ def main() -> None:
         writer = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    print(
-        f"Wrote {len(rows)} rows to {OUTPUT_PATH.relative_to(PROJECT_ROOT).as_posix()}"
-    )
+    print(f"Wrote {len(rows)} rows to {OUTPUT_PATH.relative_to(PROJECT_ROOT).as_posix()}")
 
 
 if __name__ == "__main__":

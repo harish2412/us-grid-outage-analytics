@@ -219,9 +219,7 @@ def main() -> int:
     harris_customers = county_customers(con, HARRIS)
 
     flips = {
-        "pinellas": split_point(
-            con, PINELLAS, helene_time, milton_time, bridged_slots, floor
-        ),
+        "pinellas": split_point(con, PINELLAS, helene_time, milton_time, bridged_slots, floor),
         "beryl": split_point(con, HARRIS, beryl_start, beryl_end, bridged_slots, floor),
         "big": (first_lost[5], first_lost[2], first_lost[3]),
     }
@@ -317,9 +315,7 @@ def main() -> int:
         f"Harris events overlapping Beryl's {must_count:,}+ span "
         f"({fmt_time(beryl_start)} to {fmt_time(beryl_end)} UTC)"
     )
-    print_table(
-        ["share", "events", "first start", "last end", "customer-hours"], beryl_rows
-    )
+    print_table(["share", "events", "first start", "last end", "customer-hours"], beryl_rows)
 
     print("Where each check flips (shares above the value fail or split)")
     pinellas, beryl, big = flips["pinellas"], flips["beryl"], flips["big"]
@@ -361,9 +357,7 @@ def main() -> int:
         )
     ]
     if mismatches:
-        print(
-            f"WARNING: flip points disagree with the sweep at {', '.join(mismatches)}\n"
-        )
+        print(f"WARNING: flip points disagree with the sweep at {', '.join(mismatches)}\n")
     else:
         print("The flip points agree with the sweep at every share.\n")
 

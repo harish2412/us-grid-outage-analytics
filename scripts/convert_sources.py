@@ -38,23 +38,62 @@ RELIABILITY_COLUMNS = [
     ("Utility Name", "utility_name"),
     ("State", "state"),
     ("Ownership", "ownership"),
-    ("IEEE Standard / All Events (With Major Event Days) / SAIDI (minutes per year)", "ieee_saidi_with_med"),
-    ("IEEE Standard / All Events (With Major Event Days) / SAIFI (times per year)", "ieee_saifi_with_med"),
-    ("IEEE Standard / All Events (With Major Event Days) / CAIDI (minutes per interruption)", "ieee_caidi_with_med"),
-    ("IEEE Standard / Without Major Event Days / SAIDI (minutes per year)", "ieee_saidi_without_med"),
+    (
+        "IEEE Standard / All Events (With Major Event Days) / SAIDI (minutes per year)",
+        "ieee_saidi_with_med",
+    ),
+    (
+        "IEEE Standard / All Events (With Major Event Days) / SAIFI (times per year)",
+        "ieee_saifi_with_med",
+    ),
+    (
+        "IEEE Standard / All Events (With Major Event Days) / CAIDI (minutes per interruption)",
+        "ieee_caidi_with_med",
+    ),
+    (
+        "IEEE Standard / Without Major Event Days / SAIDI (minutes per year)",
+        "ieee_saidi_without_med",
+    ),
     ("IEEE Standard / Without Major Event Days / SAIFI (times per year)", "ieee_saifi_without_med"),
-    ("IEEE Standard / Without Major Event Days / CAIDI (minutes per interruption)", "ieee_caidi_without_med"),
-    ("IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIDI (minutes per year)", "ieee_saidi_los_removed"),
-    ("IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIFI (times per year)", "ieee_saifi_los_removed"),
-    ("IEEE Standard / Loss of Supply Removed (With Major Event Days) / CAIDI (minutes per interruption)", "ieee_caidi_los_removed"),
+    (
+        "IEEE Standard / Without Major Event Days / CAIDI (minutes per interruption)",
+        "ieee_caidi_without_med",
+    ),
+    (
+        "IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIDI (minutes per year)",
+        "ieee_saidi_los_removed",
+    ),
+    (
+        "IEEE Standard / Loss of Supply Removed (With Major Event Days) / SAIFI (times per year)",
+        "ieee_saifi_los_removed",
+    ),
+    (
+        "IEEE Standard / Loss of Supply Removed (With Major Event Days) / CAIDI (minutes per interruption)",
+        "ieee_caidi_los_removed",
+    ),
     ("IEEE Standard / Number of Customers", "ieee_customers"),
     ("IEEE Standard / Highest Dist. Voltage", "ieee_highest_voltage"),
     ("IEEE Standard / Outages Recorded Automatically", "ieee_recorded_automatically"),
-    ("Other Standard / All Events (With Major Event Days) / SAIDI (minutes per year)", "other_saidi_with_med"),
-    ("Other Standard / All Events (With Major Event Days) / SAIFI (times per year)", "other_saifi_with_med"),
-    ("Other Standard / All Events (With Major Event Days) / CAIDI With MED", "other_caidi_with_med"),
-    ("Other Standard / Without Major Event Days / SAIDI (minutes per year)", "other_saidi_without_med"),
-    ("Other Standard / Without Major Event Days / SAIFI (times per year)", "other_saifi_without_med"),
+    (
+        "Other Standard / All Events (With Major Event Days) / SAIDI (minutes per year)",
+        "other_saidi_with_med",
+    ),
+    (
+        "Other Standard / All Events (With Major Event Days) / SAIFI (times per year)",
+        "other_saifi_with_med",
+    ),
+    (
+        "Other Standard / All Events (With Major Event Days) / CAIDI With MED",
+        "other_caidi_with_med",
+    ),
+    (
+        "Other Standard / Without Major Event Days / SAIDI (minutes per year)",
+        "other_saidi_without_med",
+    ),
+    (
+        "Other Standard / Without Major Event Days / SAIFI (times per year)",
+        "other_saifi_without_med",
+    ),
     ("Other Standard / Without Major Event Days / CAIDI Without MED", "other_caidi_without_med"),
     ("Other Standard / Number of Customers", "other_customers"),
     ("Other Standard / Inactive Accounts Included", "other_inactive_accounts"),
@@ -143,7 +182,9 @@ def convert_eia(cfg: dict) -> list[tuple]:
             for sheet in sheets:
                 labels, data, header_rows, _ = read_eia_sheet(path, sheet)
                 if labels != [label for label, _ in expected]:
-                    sys.exit(f"{path.name} {sheet}: the header labels changed. Update convert_sources.py.")
+                    sys.exit(
+                        f"{path.name} {sheet}: the header labels changed. Update convert_sources.py."
+                    )
                 # read_eia_sheet keeps only rows that start with a year, in sheet order.
                 for i, row in enumerate(data):
                     rows.append([*(text(v) for v in row), sheet, str(header_rows + i + 1)])

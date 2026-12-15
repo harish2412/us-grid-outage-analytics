@@ -148,6 +148,7 @@ def previous_rules(rules: list[Rule]) -> list[tuple[int, int]]:
     One window for every drop is one kind. A longer window for large drops is another kind for
     each short window.
     """
+
     def kind(rule: Rule) -> int | None:
         return None if rule[0] == rule[1] else rule[0]
 
@@ -170,7 +171,8 @@ def build_report_tables(
         """
     )
     bands = "\n".join(
-        f"WHEN s.pre_drop >= {low} THEN {rank}" for rank, (low, _) in reversed(list(enumerate(SIZE_BANDS)))
+        f"WHEN s.pre_drop >= {low} THEN {rank}"
+        for rank, (low, _) in reversed(list(enumerate(SIZE_BANDS)))
     )
     # Signs of a feed failure: the recovery returns near the pre-drop level, other counties of
     # the same state start a stretch in the same slot, and the low readings stay flat.
@@ -279,8 +281,16 @@ def report_flags(con: duckdb.DuckDBPyConnection, labels: list[str], years: list[
     print(f"Denominators that differ from {labels[0]}")
     if rows:
         print_table(
-            ["rule", "fips", "county", "state", "base customers", "base source", "customers",
-             "source"],
+            [
+                "rule",
+                "fips",
+                "county",
+                "state",
+                "base customers",
+                "base source",
+                "customers",
+                "source",
+            ],
             [(labels[r[0]], *r[1:]) for r in rows],
         )
     else:
@@ -324,8 +334,18 @@ def report_events(con: duckdb.DuckDBPyConnection, labels: list[str], years: list
         """
     ).fetchall()
     print_table(
-        ["rule", "year", "events", "change", "merged", "absorbed", "new", "customer-hours",
-         "change", "change %"],
+        [
+            "rule",
+            "year",
+            "events",
+            "change",
+            "merged",
+            "absorbed",
+            "new",
+            "customer-hours",
+            "change",
+            "change %",
+        ],
         [
             (labels[r[0]], r[1], r[2], r[3], r[4], int(r[5]), r[6], int(r[7]), int(r[8]), r[9])
             for r in rows
@@ -353,7 +373,9 @@ def report_top(con: duckdb.DuckDBPyConnection, labels: list[str]) -> None:
     ).fetchall()
     events: dict[str, dict] = {}
     for event_id, county, state, rule_id, rank, hours in rows:
-        entry = events.setdefault(event_id, {"county": county, "state": state, "rank": {}, "hours": {}})
+        entry = events.setdefault(
+            event_id, {"county": county, "state": state, "rank": {}, "hours": {}}
+        )
         entry["rank"][rule_id] = rank
         entry["hours"][rule_id] = hours
     last = len(labels) - 1
@@ -377,7 +399,9 @@ def report_top(con: duckdb.DuckDBPyConnection, labels: list[str]) -> None:
         ],
     )
 
-    print(f"Hillsborough FL ({HILLSBOROUGH}) events overlapping Milton, {MILTON[0]} to {MILTON[1]} UTC")
+    print(
+        f"Hillsborough FL ({HILLSBOROUGH}) events overlapping Milton, {MILTON[0]} to {MILTON[1]} UTC"
+    )
     rows = con.execute(
         """
         SELECT rule_id, COUNT(*), MAX(duration_hours), ROUND(SUM(customer_hours_lost)),
@@ -417,9 +441,17 @@ def report_signs(con: duckdb.DuckDBPyConnection, labels: list[str]) -> None:
     rows = con.execute(query.format(table="stretches WHERE rule_id = 0")).fetchall()
     rows += con.execute(query.format(table="added_stretches")).fetchall()
     print_table(
-        ["rule", "pre-drop", "stretches", f"recovery {NEAR_RECOVERY[0]}-{NEAR_RECOVERY[1]}x %",
-         f"recovery > {LARGER_OUTAGE}x %", "same slot in state %", "flat %", "inside an event %",
-         "Puerto Rico"],
+        [
+            "rule",
+            "pre-drop",
+            "stretches",
+            f"recovery {NEAR_RECOVERY[0]}-{NEAR_RECOVERY[1]}x %",
+            f"recovery > {LARGER_OUTAGE}x %",
+            "same slot in state %",
+            "flat %",
+            "inside an event %",
+            "Puerto Rico",
+        ],
         [(labels[r[0]], *r[1:]) for r in rows],
     )
 
@@ -439,8 +471,17 @@ def report_steps(con: duckdb.DuckDBPyConnection, labels: list[str], rules: list[
     ).fetchall()
     print("Stretches each rule newly catches over the rule before it, all years")
     print_table(
-        ["rule", "over", "new", f"recovery {low}-{high}x", f"below {low}x", f"above {high}x",
-         "same slot in state", "flat", "Puerto Rico"],
+        [
+            "rule",
+            "over",
+            "new",
+            f"recovery {low}-{high}x",
+            f"below {low}x",
+            f"above {high}x",
+            "same slot in state",
+            "flat",
+            "Puerto Rico",
+        ],
         [(labels[r[0]], labels[previous[r[0]]], *r[1:]) for r in rows],
     )
 
@@ -450,8 +491,19 @@ def report_new(con: duckdb.DuckDBPyConnection, labels: list[str], rules: list[Ru
         county, state_abbr, strftime(first_low, '%Y-%m-%d %H:%M'), low_span_hours, pre_drop,
         low_min, low_max, recovery, ROUND(recovery_ratio, 2), sync_counties, inside_event
     """
-    headers = ["county", "state", "first low", "low h", "pre-drop", "low min", "low max",
-               "recovery", "ratio", "same slot", "in event"]
+    headers = [
+        "county",
+        "state",
+        "first low",
+        "low h",
+        "pre-drop",
+        "low min",
+        "low max",
+        "recovery",
+        "ratio",
+        "same slot",
+        "in event",
+    ]
     for rule_id, prev_id in previous_rules(rules):
         name, prev = labels[rule_id], labels[prev_id]
         rows = con.execute(
@@ -467,7 +519,9 @@ def report_new(con: duckdb.DuckDBPyConnection, labels: list[str], rules: list[Ru
             [rule_id, SAMPLED],
         ).fetchall()
         if rows:
-            print(f"Newly caught by {name} over {prev}: {SAMPLED} picked by a fixed hash, pre-drop under 1,000")
+            print(
+                f"Newly caught by {name} over {prev}: {SAMPLED} picked by a fixed hash, pre-drop under 1,000"
+            )
             print_table(headers, rows)
 
 

@@ -160,7 +160,9 @@ def check() -> list[str]:
         if totals[region] != expected:
             problems.append(f"{region} adds up to {totals[region]:,}, the map prints {expected:,}")
     if sum(totals.values()) != ISLAND_TOTAL:
-        problems.append(f"island adds up to {sum(totals.values()):,}, the map prints {ISLAND_TOTAL:,}")
+        problems.append(
+            f"island adds up to {sum(totals.values()):,}, the map prints {ISLAND_TOTAL:,}"
+        )
     names = nws_names()
     if set(names) != set(fips):
         problems.append(f"FIPS codes differ from the NWS file: {sorted(set(names) ^ set(fips))}")
@@ -183,10 +185,14 @@ def main() -> int:
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT_PATH.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh, lineterminator="\n")
-        writer.writerow(["municipio_fips", "municipio", "luma_region", "region_fips", "luma_customers"])
+        writer.writerow(
+            ["municipio_fips", "municipio", "luma_region", "region_fips", "luma_customers"]
+        )
         for code, name, region, customers in MUNICIPIOS:
             writer.writerow([code, name, region, REGION_FIPS[region], customers])
-    print(f"Wrote {len(MUNICIPIOS)} municipios in {len(REGION_FIPS)} regions to {OUTPUT_PATH.relative_to(PROJECT_ROOT).as_posix()}")
+    print(
+        f"Wrote {len(MUNICIPIOS)} municipios in {len(REGION_FIPS)} regions to {OUTPUT_PATH.relative_to(PROJECT_ROOT).as_posix()}"
+    )
     return 0
 
 

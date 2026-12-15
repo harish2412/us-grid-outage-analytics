@@ -35,7 +35,16 @@ from run_log import RunLog
 from sql_params import load_config
 
 TARGETS = [
-    "setup", "download", "profile", "test", "quality", "pipeline", "export", "dbt", "all", "clean",
+    "setup",
+    "download",
+    "profile",
+    "test",
+    "quality",
+    "pipeline",
+    "export",
+    "dbt",
+    "all",
+    "clean",
 ]
 ALL = ["setup", "download", "test", "pipeline", "export", "dbt"]
 NOT_BUILT = {

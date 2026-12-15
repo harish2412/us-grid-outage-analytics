@@ -22,9 +22,7 @@ def correlation_check(field_count: int):
             raise ValueError("empty file")
         bad = sum(1 for line in lines if line.count("|") != field_count - 1)
         if bad:
-            raise ValueError(
-                f"{bad:,} of {len(lines):,} lines do not have {field_count} fields"
-            )
+            raise ValueError(f"{bad:,} of {len(lines):,} lines do not have {field_count} fields")
 
     return check
 
@@ -41,9 +39,7 @@ def main() -> None:
     )
     try:
         # YAML reads the unquoted start dates as dates.
-        for name, effective in sorted(
-            nws["versions"].items(), key=lambda item: item[1]
-        ):
+        for name, effective in sorted(nws["versions"].items(), key=lambda item: item[1]):
             dl.get(
                 f"{nws['base_url']}/{name}.dbx",
                 raw_dir / str(effective.year) / f"{name}.dbx",

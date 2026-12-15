@@ -25,7 +25,10 @@ def union_rows(rows: list[str]) -> str:
 def zone_version_rows(cfg: dict) -> str:
     versions = sorted(cfg["sources"]["nws_zones"]["versions"].items(), key=lambda v: v[1])
     return union_rows(
-        [f"SELECT '{name}' AS zone_version, DATE '{start}' AS valid_from" for name, start in versions]
+        [
+            f"SELECT '{name}' AS zone_version, DATE '{start}' AS valid_from"
+            for name, start in versions
+        ]
     )
 
 

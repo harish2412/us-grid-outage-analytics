@@ -147,10 +147,7 @@ READINGS = [
     ("48033", "10:00", 500, None),
     ("48035", "16:00", 300, None),
     ("48035", "16:15", 400, None),
-    *[
-        ("48035", f"{16 + m // 60:02d}:{m % 60:02d}", 450, None)
-        for m in range(30, 391, 15)
-    ],
+    *[("48035", f"{16 + m // 60:02d}:{m % 60:02d}", 450, None) for m in range(30, 391, 15)],
     ("48035", "22:45", 420, None),
     ("02063", "10:00", 300, None),
     ("72127", "10:00", 5000, None),
@@ -236,17 +233,12 @@ def load_synthetic_silver(con: duckdb.DuckDBPyConnection) -> None:
         )
         """
     )
-    filler = [
-        ("01001", t, 0, None)
-        for t in slot_times()
-        if not FEED_GAP[0] <= t <= FEED_GAP[1]
-    ]
+    filler = [("01001", t, 0, None) for t in slot_times() if not FEED_GAP[0] <= t <= FEED_GAP[1]]
     rows = []
     for fips, t, value, flag in filler + READINGS:
         county, state, abbr, region, fema, customers = COUNTIES[fips]
         flags = [
-            flag == name
-            for name in ("is_dropout", "is_spike", "is_implausible", "is_overcount")
+            flag == name for name in ("is_dropout", "is_spike", "is_implausible", "is_overcount")
         ]
         rows.append(
             (
@@ -267,9 +259,7 @@ def load_synthetic_silver(con: duckdb.DuckDBPyConnection) -> None:
             )
         )
     placeholders = ", ".join("?" for _ in rows[0])
-    con.executemany(
-        f"INSERT INTO {SCHEMA}.silver_outages VALUES ({placeholders})", rows
-    )
+    con.executemany(f"INSERT INTO {SCHEMA}.silver_outages VALUES ({placeholders})", rows)
     con.execute(
         f"""
         CREATE OR REPLACE TABLE {SCHEMA}.dim_county_customers (
@@ -327,9 +317,7 @@ def run_synthetic(cfg: dict) -> bool:
     )
     for fips, want in EXPECTED_THRESHOLDS.items():
         if thresholds.get(fips) != want:
-            failures.append(
-                f"threshold {fips}: {thresholds.get(fips)}, expected {want}"
-            )
+            failures.append(f"threshold {fips}: {thresholds.get(fips)}, expected {want}")
 
     rows = con.execute(
         f"""
@@ -458,9 +446,7 @@ def report(con: duckdb.DuckDBPyConnection, events_cfg: dict) -> None:
         rows,
     )
 
-    print(
-        f"Longest unchanged readings, possible frozen feeds (D-044, flag above {flat_hours} h)"
-    )
+    print(f"Longest unchanged readings, possible frozen feeds (D-044, flag above {flat_hours} h)")
     rows = con.execute(
         f"""
         SELECT county, state_abbr, strftime(event_start, '%Y-%m-%d %H:%M'),

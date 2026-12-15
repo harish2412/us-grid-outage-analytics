@@ -54,15 +54,57 @@ SEQUENCE_SHIMS = [
     "CREATE OR REPLACE TEMP MACRO explode(items) AS unnest(items)",
 ]
 NOAA_COLUMNS = [
-    "begin_yearmonth", "begin_day", "begin_time", "end_yearmonth", "end_day", "end_time",
-    "episode_id", "event_id", "state", "state_fips", "year", "month_name", "event_type",
-    "cz_type", "cz_fips", "cz_name", "wfo", "begin_date_time", "cz_timezone", "end_date_time",
-    "injuries_direct", "injuries_indirect", "deaths_direct", "deaths_indirect",
-    "damage_property", "damage_crops", "source", "magnitude", "magnitude_type", "flood_cause",
-    "category", "tor_f_scale", "tor_length", "tor_width", "tor_other_wfo", "tor_other_cz_state",
-    "tor_other_cz_fips", "tor_other_cz_name", "begin_range", "begin_azimuth", "begin_location",
-    "end_range", "end_azimuth", "end_location", "begin_lat", "begin_lon", "end_lat", "end_lon",
-    "episode_narrative", "event_narrative", "data_source",
+    "begin_yearmonth",
+    "begin_day",
+    "begin_time",
+    "end_yearmonth",
+    "end_day",
+    "end_time",
+    "episode_id",
+    "event_id",
+    "state",
+    "state_fips",
+    "year",
+    "month_name",
+    "event_type",
+    "cz_type",
+    "cz_fips",
+    "cz_name",
+    "wfo",
+    "begin_date_time",
+    "cz_timezone",
+    "end_date_time",
+    "injuries_direct",
+    "injuries_indirect",
+    "deaths_direct",
+    "deaths_indirect",
+    "damage_property",
+    "damage_crops",
+    "source",
+    "magnitude",
+    "magnitude_type",
+    "flood_cause",
+    "category",
+    "tor_f_scale",
+    "tor_length",
+    "tor_width",
+    "tor_other_wfo",
+    "tor_other_cz_state",
+    "tor_other_cz_fips",
+    "tor_other_cz_name",
+    "begin_range",
+    "begin_azimuth",
+    "begin_location",
+    "end_range",
+    "end_azimuth",
+    "end_location",
+    "begin_lat",
+    "begin_lon",
+    "end_lat",
+    "end_lon",
+    "episode_narrative",
+    "event_narrative",
+    "data_source",
 ]
 
 
@@ -99,9 +141,7 @@ def run_silver(con: duckdb.DuckDBPyConnection, cfg: dict, verbose: bool) -> None
             print(f"  {time.perf_counter() - started:6.1f}s  {first_line}")
 
 
-def load_reference_bronze(
-    con: duckdb.DuckDBPyConnection, mcc_path: Path | None
-) -> None:
+def load_reference_bronze(con: duckdb.DuckDBPyConnection, mcc_path: Path | None) -> None:
     con.execute(
         f"""
         CREATE OR REPLACE TABLE {SCHEMA}.bronze_state_regions AS
@@ -172,9 +212,7 @@ def load_source_bronze(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
         )
 
 
-def load_year_bronze(
-    con: duckdb.DuckDBPyConnection, year: int, path: Path, where: str
-) -> None:
+def load_year_bronze(con: duckdb.DuckDBPyConnection, year: int, path: Path, where: str) -> None:
     columns = ", ".join(YEAR_COLUMNS[year])
     con.execute(
         f"""
@@ -321,6 +359,7 @@ READINGS = [
     ("25001", "2024-10-01 12:00:00", 100, None),
 ]
 
+
 def low_span_readings(cfg: dict) -> list[tuple]:
     """Brazoria dropouts at the edges of the configured low spans (D-026, D-078).
 
@@ -352,7 +391,9 @@ def low_span_readings(cfg: dict) -> list[tuple]:
         for i, value in enumerate(values):
             slot = start + timedelta(minutes=interval * i)
             low = 0 < i <= len(lows)
-            readings.append(("48039", slot.strftime("%Y-%m-%d %H:%M:%S"), value, flag if low else None))
+            readings.append(
+                ("48039", slot.strftime("%Y-%m-%d %H:%M:%S"), value, flag if low else None)
+            )
     return readings
 
 
@@ -444,9 +485,7 @@ def run_synthetic(cfg: dict) -> bool:
         set_flags = [name for name, on in flags.items() if on]
         want = [flag] if flag else []
         if row[2] != value or set_flags != want:
-            failures.append(
-                f"{key}: value {row[2]} flags {set_flags}, expected {value} {want}"
-            )
+            failures.append(f"{key}: value {row[2]} flags {set_flags}, expected {value} {want}")
 
     for key, row in actual.items():
         if row[7] is None:
@@ -508,13 +547,9 @@ def report(con: duckdb.DuckDBPyConnection, years: list[int]) -> None:
             f"SELECT COUNT(*) FROM {SCHEMA}.silver_outages WHERE year = {year}"
         ).fetchone()[0]
         rows.append((year, bronze, off_grid, bronze - silver, silver))
-    print_table(
-        ["year", "bronze rows", "floored", "duplicates removed", "silver rows"], rows
-    )
+    print_table(["year", "bronze rows", "floored", "duplicates removed", "silver rows"], rows)
 
-    print(
-        "Rules in D-031 order: readings flagged, and valid readings left after each step"
-    )
+    print("Rules in D-031 order: readings flagged, and valid readings left after each step")
     rows = con.execute(
         f"""
         SELECT
@@ -682,9 +717,7 @@ def run_month(cfg: dict, month: str) -> None:
         where = f"WHERE run_start_time LIKE '{month}%'" if y == year else "LIMIT 0"
         load_year_bronze(con, y, path, where)
     run_silver(con, cfg, verbose=True)
-    print(
-        "  Denominators here come from this month only, so they can differ from the full run.\n"
-    )
+    print("  Denominators here come from this month only, so they can differ from the full run.\n")
     report(con, [year])
     con.close()
 
@@ -708,24 +741,15 @@ def run_all_years(cfg: dict) -> None:
     print()
     report(con, years)
     con.close()
-    print(
-        f"Kept {database.relative_to(PROJECT_ROOT).as_posix()} for follow-up queries."
-    )
+    print(f"Kept {database.relative_to(PROJECT_ROOT).as_posix()} for follow-up queries.")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--month", default="2024-07", help="month for the sample run, YYYY-MM"
-    )
-    parser.add_argument(
-        "--all-years", action="store_true", help="also run on all study years"
-    )
+    parser.add_argument("--month", default="2024-07", help="month for the sample run, YYYY-MM")
+    parser.add_argument("--all-years", action="store_true", help="also run on all study years")
     args = parser.parse_args()
-    if (
-        not re.fullmatch(r"\d{4}-\d{2}", args.month)
-        or int(args.month[:4]) not in YEAR_COLUMNS
-    ):
+    if not re.fullmatch(r"\d{4}-\d{2}", args.month) or int(args.month[:4]) not in YEAR_COLUMNS:
         parser.error(f"--month must be YYYY-MM within {sorted(YEAR_COLUMNS)}")
 
     cfg = load_config()

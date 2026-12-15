@@ -83,10 +83,7 @@ def resolve_url(
     for pattern in patterns:
         url = pattern.format(year=year)
         try:
-            if (
-                session.head(url, timeout=timeout, allow_redirects=True).status_code
-                == 200
-            ):
+            if session.head(url, timeout=timeout, allow_redirects=True).status_code == 200:
                 return url
         except requests.RequestException:
             continue
@@ -124,9 +121,7 @@ def main() -> None:
                 # Placed by hand while EIA was unreachable. The page stands in for the URL.
                 url = eia["page_url"]
             if url is None:
-                tried = "\n".join(
-                    "  " + p.format(year=year) for p in eia["url_patterns"]
-                )
+                tried = "\n".join("  " + p.format(year=year) for p in eia["url_patterns"])
                 raise ManualDownloadRequired(
                     f"EIA does not serve the {year} zip at any known address.",
                     f"Tried:\n{tried}\nFind the {year} zip on {eia['page_url']} and save it as "

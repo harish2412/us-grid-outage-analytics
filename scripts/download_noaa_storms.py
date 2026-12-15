@@ -47,9 +47,7 @@ def check_details_file(path: Path) -> None:
         with gzip.open(path, "rb") as fh:
             header = fh.readline().decode("ascii").strip()
             # Reading to the end makes gzip check its CRC, which catches a truncated file.
-            data_bytes = sum(
-                len(chunk) for chunk in iter(lambda: fh.read(1 << 20), b"")
-            )
+            data_bytes = sum(len(chunk) for chunk in iter(lambda: fh.read(1 << 20), b""))
     except (OSError, EOFError, UnicodeDecodeError, zlib.error) as exc:
         raise ValueError(f"not a complete gzip CSV: {exc}") from exc
     columns = {name.strip('"') for name in header.split(",")}
@@ -60,9 +58,7 @@ def check_details_file(path: Path) -> None:
         raise ValueError("no data rows")
 
 
-def listed_versions(
-    session: requests.Session, url: str, timeout: int
-) -> dict[int, list[str]]:
+def listed_versions(session: requests.Session, url: str, timeout: int) -> dict[int, list[str]]:
     """Creation dates of the details files in the NCEI folder, by data year."""
     response = session.get(url, timeout=timeout)
     response.raise_for_status()

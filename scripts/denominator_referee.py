@@ -82,9 +82,7 @@ def eia_frames() -> tuple[pd.DataFrame, pd.DataFrame]:
     )
     rel = pd.DataFrame(saidi, columns=["year", "state_abbr", "saidi", "customers"])
     rel["minutes"] = rel["saidi"] * rel["customers"]
-    rel = rel.groupby(["year", "state_abbr"], as_index=False)[
-        ["minutes", "customers"]
-    ].sum()
+    rel = rel.groupby(["year", "state_abbr"], as_index=False)[["minutes", "customers"]].sum()
     return cust, rel
 
 
@@ -97,9 +95,7 @@ def build_before(cfg: dict, database: Path) -> None:
     con = connect(cfg, database)
     con.execute(f"ATTACH {sql_path(silver_database(cfg))} AS base (READ_ONLY)")
     for table in BRONZE_TABLES:
-        con.execute(
-            f"CREATE VIEW workspace.outages.{table} AS SELECT * FROM base.outages.{table}"
-        )
+        con.execute(f"CREATE VIEW workspace.outages.{table} AS SELECT * FROM base.outages.{table}")
     run_silver(con, off, verbose=True)
     run_gold(con, off, verbose=True)
     con.close()
@@ -233,9 +229,7 @@ def report(cfg: dict, cust: pd.DataFrame, rel: pd.DataFrame, database: Path) -> 
         WHERE d.fips_code <> '72000'
     """
     for side in ["b", "a"]:
-        con.execute(
-            f"CREATE TABLE county_{side} AS {metric_sql.format(db=side)}"
-        )
+        con.execute(f"CREATE TABLE county_{side} AS {metric_sql.format(db=side)}")
         con.execute(
             f"""
             CREATE TABLE state_{side} AS
@@ -252,7 +246,9 @@ def report(cfg: dict, cust: pd.DataFrame, rel: pd.DataFrame, database: Path) -> 
             """
         )
 
-    print(f"== Top {TOP_N} states, customer-hours per 1,000 customers per year (2022-2024 average) ==")
+    print(
+        f"== Top {TOP_N} states, customer-hours per 1,000 customers per year (2022-2024 average) =="
+    )
     print_table(
         ["rank before", "state", "before", "rank after", "state", "after", "its rank before"],
         con.execute(

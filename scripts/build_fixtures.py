@@ -44,7 +44,11 @@ NWS_FIRST_LINE_COUNTIES = ["48141", "12033"]
 # The other states the OE-417 sample names keep one line per time zone and a second line for
 # their main zone, so each gets the same main zone and zone count as in the full file.
 NWS_STATES = ["AL", "KY", "MS", "PR", "TN"]
-OE417_SOURCE_ROWS = {2022: {"363"}, 2023: {"333"}, 2024: {"423", "425", "560", "561", "562", "563", "571"}}
+OE417_SOURCE_ROWS = {
+    2022: {"363"},
+    2023: {"333"},
+    2024: {"423", "425", "560", "561", "562", "563", "571"},
+}
 EIA_YEAR = 2024
 EIA_STATE = "FL"
 
@@ -81,7 +85,9 @@ def write_mcc(cfg: dict) -> None:
     source = PROJECT_ROOT / cfg["eaglei"]["raw_dir"] / "metadata" / "MCC.csv"
     header, *rows = source.read_text(encoding="utf-8").splitlines()
     wanted = eaglei_counties()
-    kept = [row for row in rows if row.split(",")[0].zfill(5) in wanted or row.startswith("Grand Total")]
+    kept = [
+        row for row in rows if row.split(",")[0].zfill(5) in wanted or row.startswith("Grand Total")
+    ]
     target = FIXTURES / "eaglei" / "metadata" / "MCC.csv"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join([header, *kept]) + "\n", encoding="utf-8", newline="\n")
@@ -91,7 +97,9 @@ def write_noaa(cfg: dict) -> None:
     noaa = cfg["sources"]["noaa_storms"]
     for year, events in NOAA_EVENTS.items():
         name = noaa["file_pattern"].format(year=year, created=noaa["created"][year])
-        with gzip.open(PROJECT_ROOT / noaa["raw_dir"] / str(year) / name, "rt", encoding="utf-8", newline="") as fh:
+        with gzip.open(
+            PROJECT_ROOT / noaa["raw_dir"] / str(year) / name, "rt", encoding="utf-8", newline=""
+        ) as fh:
             reader = csv.reader(fh)
             header = next(reader)
             event_column = header.index("EVENT_ID")
@@ -113,7 +121,11 @@ def write_nws(cfg: dict) -> None:
     state, time_zone = columns.index("state"), columns.index("time_zone")
     source = PROJECT_ROOT / cfg["sources"]["nws_zones"]["raw_dir"] / year / f"{version}.dbx"
     lines = source.read_text(encoding="utf-8").splitlines()
-    kept = [line for line in lines if line.split("|")[zone] in NWS_ZONES or line.split("|")[fips] in NWS_COUNTIES]
+    kept = [
+        line
+        for line in lines
+        if line.split("|")[zone] in NWS_ZONES or line.split("|")[fips] in NWS_COUNTIES
+    ]
     for county in NWS_FIRST_LINE_COUNTIES:
         kept.append(next(line for line in lines if line.split("|")[fips] == county))
     for name in NWS_STATES:
@@ -131,7 +143,9 @@ def write_nws(cfg: dict) -> None:
     target.write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
 
 
-def copy_parquet_rows(con: duckdb.DuckDBPyConnection, source: Path, where: str, target: Path) -> None:
+def copy_parquet_rows(
+    con: duckdb.DuckDBPyConnection, source: Path, where: str, target: Path
+) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     con.execute(
         f"""
@@ -169,7 +183,9 @@ def write_eia861(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
 
 def main() -> int:
     cfg = load_config()
-    parquet = [PROJECT_ROOT / cfg["databricks"][key] for key in ("eia861_parquet_dir", "oe417_parquet_dir")]
+    parquet = [
+        PROJECT_ROOT / cfg["databricks"][key] for key in ("eia861_parquet_dir", "oe417_parquet_dir")
+    ]
     if not all(path.exists() for path in parquet):
         sys.exit(
             "The EIA-861 and OE-417 Parquet copies are missing. Make them with: "
@@ -184,9 +200,13 @@ def main() -> int:
     write_eia861(con, cfg)
     con.close()
     for path in sorted(p for p in FIXTURES.rglob("*") if p.is_file() and p.name != "README.md"):
-        print(f"  {path.stat().st_size / 1000:8.1f} KB  {path.relative_to(PROJECT_ROOT).as_posix()}")
+        print(
+            f"  {path.stat().st_size / 1000:8.1f} KB  {path.relative_to(PROJECT_ROOT).as_posix()}"
+        )
     total = sum(p.stat().st_size for p in FIXTURES.rglob("*") if p.is_file())
-    print(f"Wrote the fixture to {FIXTURES.relative_to(PROJECT_ROOT).as_posix()}/, {total / 1000:.1f} KB in all")
+    print(
+        f"Wrote the fixture to {FIXTURES.relative_to(PROJECT_ROOT).as_posix()}/, {total / 1000:.1f} KB in all"
+    )
     return 0
 
 

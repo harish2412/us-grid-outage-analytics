@@ -83,9 +83,7 @@ def article_page_url(cfg: dict) -> str:
     return f"https://figshare.com/articles/dataset/{cfg['figshare_article_id']}/{cfg['figshare_version']}"
 
 
-def fetch_file_list(
-    session: requests.Session, cfg: dict
-) -> tuple[dict[str, RemoteFile], dict]:
+def fetch_file_list(session: requests.Session, cfg: dict) -> tuple[dict[str, RemoteFile], dict]:
     """Return the files of the pinned Figshare version, keyed by file name."""
     url = (
         f"{cfg['figshare_api_base']}/articles/{cfg['figshare_article_id']}"
@@ -130,9 +128,7 @@ def fetch_file_list(
     return files, source
 
 
-def build_jobs(
-    files: dict[str, RemoteFile], years: list[int], cfg: dict
-) -> list[DownloadJob]:
+def build_jobs(files: dict[str, RemoteFile], years: list[int], cfg: dict) -> list[DownloadJob]:
     """Map requested years and metadata files to local target paths."""
     raw_dir = PROJECT_ROOT / cfg["raw_dir"]
     wanted: list[tuple[str, Path]] = []
@@ -193,9 +189,7 @@ def replace_with_retry(src: Path, dst: Path, attempts: int = 5) -> None:
             time.sleep(attempt)
 
 
-def stream_to_part(
-    session: requests.Session, job: DownloadJob, part: Path, cfg: dict
-) -> None:
+def stream_to_part(session: requests.Session, job: DownloadJob, part: Path, cfg: dict) -> None:
     """Append the missing bytes of a file to its .part file, resuming when possible."""
     dl = cfg["download"]
     chunk_size = dl["chunk_size_mb"] * 1024 * 1024
@@ -245,10 +239,7 @@ def download_file(session: requests.Session, job: DownloadJob, cfg: dict) -> str
     part = target.with_name(target.name + ".part")
 
     if target.exists():
-        if (
-            target.stat().st_size == remote.size
-            and md5_of(target, chunk_size) == remote.md5
-        ):
+        if target.stat().st_size == remote.size and md5_of(target, chunk_size) == remote.md5:
             log.info("skip      %s (checksum OK)", rel(target))
             return "skipped"
         # Final names are only written after a checksum match, so a mismatch means corruption.
@@ -350,9 +341,7 @@ def list_files(raw_dir: Path) -> None:
     total = sum(p.stat().st_size for p in files)
     print(f"\nFiles in {raw_dir.relative_to(PROJECT_ROOT).as_posix()}/:")
     for p in files:
-        print(
-            f"  {p.relative_to(raw_dir).as_posix():45} {p.stat().st_size / 1e6:>10,.2f} MB"
-        )
+        print(f"  {p.relative_to(raw_dir).as_posix():45} {p.stat().st_size / 1e6:>10,.2f} MB")
     print(f"  {'total':45} {total / 1e6:>10,.2f} MB ({len(files)} files)")
 
 
@@ -402,9 +391,7 @@ def main() -> int:
             update_manifest(raw_dir / MANIFEST_NAME, source, results)
 
     downloaded = sum(1 for _, s, _ in results if s == "downloaded")
-    log.info(
-        "\nsummary   %d downloaded, %d skipped", downloaded, len(results) - downloaded
-    )
+    log.info("\nsummary   %d downloaded, %d skipped", downloaded, len(results) - downloaded)
     list_files(raw_dir)
     return 0
 

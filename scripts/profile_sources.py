@@ -37,9 +37,7 @@ from profile_eaglei import (
 
 # Stripped as many times as they repeat, so "Hillsborough" and "Hillsborough County" get the
 # same key ("hills") even though one of them ends in "borough".
-COUNTY_SUFFIX = re.compile(
-    r"(county|parish|borough|censusarea|cityandborough|municipality)+$"
-)
+COUNTY_SUFFIX = re.compile(r"(county|parish|borough|censusarea|cityandborough|municipality)+$")
 MONTHS = {
     "january",
     "february",
@@ -112,9 +110,7 @@ def table(headers: list[str], rows: list[tuple]) -> str:
     return md_table(
         headers,
         [
-            tuple(
-                str(v) if i in years and v is not None else v for i, v in enumerate(r)
-            )
+            tuple(str(v) if i in years and v is not None else v for i, v in enumerate(r))
             for r in rows
         ],
     )
@@ -136,9 +132,7 @@ def register_text_frame(
             return str(int(value))
         return str(value)
 
-    frame = pd.DataFrame(
-        [[cell(v) for v in row] for row in rows], columns=columns, dtype="object"
-    )
+    frame = pd.DataFrame([[cell(v) for v in row] for row in rows], columns=columns, dtype="object")
     con.register("frame_view", frame)
     con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM frame_view")
     con.unregister("frame_view")
@@ -167,9 +161,7 @@ def load_reference(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
         ["fips_code", "county", "state", "county_key"],
         [(f, c, s, county_key(c)) for f, c, s in counties],
     )
-    parquet_2024 = (
-        PROJECT_ROOT / cfg["databricks"]["parquet_dir"] / "2024" / "*.parquet"
-    )
+    parquet_2024 = PROJECT_ROOT / cfg["databricks"]["parquet_dir"] / "2024" / "*.parquet"
     con.execute(
         f"""
         CREATE TABLE eaglei_2024_counties AS
@@ -250,9 +242,7 @@ def profile_noaa(con: duckdb.DuckDBPyConnection, cfg: dict) -> str:
         (duck_rows,) = con.execute(
             "SELECT COUNT(*) FROM noaa_raw WHERE file_year = ?", [year]
         ).fetchall()[0]
-        check_counts.append(
-            (year, path.name, duck_rows, python_rows, duck_rows == python_rows)
-        )
+        check_counts.append((year, path.name, duck_rows, python_rows, duck_rows == python_rows))
 
     con.execute(
         """
@@ -339,9 +329,7 @@ def profile_noaa(con: duckdb.DuckDBPyConnection, cfg: dict) -> str:
         for i, c in enumerate(raw_columns)
         if any(per_year[y][i] for y in years)
     ]
-    out.append(
-        f"\n### Nulls by column ({len(raw_columns)} columns, only those with nulls)\n"
-    )
+    out.append(f"\n### Nulls by column ({len(raw_columns)} columns, only those with nulls)\n")
     out.append(table(["column", *map(str, years)], null_rows))
 
     out.append("\n### Location coding\n")
@@ -434,9 +422,7 @@ def profile_noaa(con: duckdb.DuckDBPyConnection, cfg: dict) -> str:
         FROM noaa GROUP BY 1 ORDER BY 6 DESC, 1
         """,
     )
-    out.append(
-        table(["event type", "2022", "2023", "2024", "zone coded", "total"], by_type)
-    )
+    out.append(table(["event type", "2022", "2023", "2024", "zone coded", "total"], by_type))
 
     out.append("\n### Damage values\n")
     out.append(
@@ -921,9 +907,7 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
             book.close()
             for sheet in sheets:
                 if sheet in ("Decoupled", "State Totals"):
-                    inventory.append(
-                        (year, path.name, sheet, "", "", "", "not profiled")
-                    )
+                    inventory.append((year, path.name, sheet, "", "", "", "not profiled"))
                     continue
                 columns, data, header_rows, footer = read_eia_sheet(path, sheet)
                 inventory.append(
@@ -966,21 +950,15 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
         columns = frames[0][0]
         for cols, _ in frames:
             if cols != columns:
-                raise ValueError(
-                    f"{name}: column layout differs between sheets or years"
-                )
-        register_text_frame(
-            con, name, columns, [row for _, data in frames for row in data]
-        )
+                raise ValueError(f"{name}: column layout differs between sheets or years")
+        register_text_frame(con, name, columns, [row for _, data in frames for row in data])
         return columns
 
     rel_cols = load("eia_reliability", rel_frames)
     sales_cols = load("eia_sales", sales_frames)
     load("eia_territory", territory_frames)
 
-    metric_cols = [
-        c for c in rel_cols if c.startswith(("IEEE Standard", "Other Standard"))
-    ]
+    metric_cols = [c for c in rel_cols if c.startswith(("IEEE Standard", "Other Standard"))]
     selects = ", ".join(
         f"""COUNT_IF(TRY_CAST("{c}" AS DOUBLE) IS NOT NULL), COUNT_IF("{c}" = '.'), COUNT_IF("{c}" IS NULL),
             COUNT_IF("{c}" IS NOT NULL AND "{c}" <> '.' AND TRY_CAST("{c}" AS DOUBLE) IS NULL)"""
@@ -1031,9 +1009,7 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
         )
     )
 
-    total_cust = next(
-        c for c in sales_cols if c.startswith("TOTAL") and c.endswith("Count")
-    )
+    total_cust = next(c for c in sales_cols if c.startswith("TOTAL") and c.endswith("Count"))
     out.append("\n### Retail sales and customers\n")
     out.append(
         table(
@@ -1167,9 +1143,7 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
             ),
         )
     )
-    out.append(
-        "\nCounty level, in the states where EAGLE-I is more than 1.5 times EIA:\n"
-    )
+    out.append("\nCounty level, in the states where EAGLE-I is more than 1.5 times EIA:\n")
     out.append(
         table(
             [
@@ -1221,9 +1195,7 @@ def profile_eia(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[tu
             )
         ],
     )
-    out.append(
-        "\n### Service territory counties against EAGLE-I (by name, measurement only)\n"
-    )
+    out.append("\n### Service territory counties against EAGLE-I (by name, measurement only)\n")
     territory = rows_of(
         con,
         """
@@ -1324,9 +1296,7 @@ def time_form(value: object) -> str:
     return "other text"
 
 
-def parse_area(
-    text: str, states: dict[str, str]
-) -> tuple[list[tuple[str, str | None]], bool]:
+def parse_area(text: str, states: dict[str, str]) -> tuple[list[tuple[str, str | None]], bool]:
     """Split an OE-417 area into (state, county key) pairs. The county is None for a whole state.
 
     2022 and 2023 write 'State: County, County;' and 2024 writes 'County, State; County, State'.
@@ -1369,11 +1339,7 @@ def profile_oe417(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[
         rows = read_summary_rows(path, ext)
         header_at = next(i for i, row in enumerate(rows) if "Area Affected" in row)
         names = [OE417_COLUMNS.get(str(c).strip(), str(c)) for c in rows[header_at]]
-        data = [
-            row
-            for row in rows[header_at + 1 :]
-            if str(row[0] or "").strip().lower() in MONTHS
-        ]
+        data = [row for row in rows[header_at + 1 :] if str(row[0] or "").strip().lower() in MONTHS]
         footer = len(rows) - header_at - 1 - len(data)
         layout.append(
             (
@@ -1384,15 +1350,12 @@ def profile_oe417(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[
                 len(data),
                 footer,
                 len(names),
-                ", ".join(c for c in names if c not in OE417_COLUMNS.values())
-                or "none",
+                ", ".join(c for c in names if c not in OE417_COLUMNS.values()) or "none",
             )
         )
         for i, row in enumerate(data):
             record = dict(zip(names, row, strict=False))
-            pairs, all_known = parse_area(
-                str(record.get("area_affected") or ""), states
-            )
+            pairs, all_known = parse_area(str(record.get("area_affected") or ""), states)
             events.append(
                 (
                     year,
@@ -1445,9 +1408,7 @@ def profile_oe417(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[
         ],
         events,
     )
-    register_text_frame(
-        con, "oe417_counties", ["year", "row_id", "state", "county_key"], areas
-    )
+    register_text_frame(con, "oe417_counties", ["year", "row_id", "state", "county_key"], areas)
 
     out = ["## DOE-417 (OE-417) annual summaries\n"]
     out.append("### Layout\n")
@@ -1586,9 +1547,7 @@ def profile_oe417(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[
         GROUP BY c.year ORDER BY c.year
         """,
     )
-    out.append(
-        "\nCounty names against EAGLE-I (by state and name, measurement only):\n"
-    )
+    out.append("\nCounty names against EAGLE-I (by state and name, measurement only):\n")
     out.append(
         table(
             [

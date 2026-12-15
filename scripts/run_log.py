@@ -30,11 +30,12 @@ def format_table(headers: list[str], rows: list[tuple]) -> str:
 
     text = [[cell(h, v) for h, v in zip(headers, row, strict=True)] for row in rows]
     widths = [
-        max(len(h), *(len(r[i]) for r in text)) if text else len(h)
-        for i, h in enumerate(headers)
+        max(len(h), *(len(r[i]) for r in text)) if text else len(h) for i, h in enumerate(headers)
     ]
     lines = ["  " + "  ".join(h.rjust(w) for h, w in zip(headers, widths, strict=True))]
-    lines += ["  " + "  ".join(v.rjust(w) for v, w in zip(row, widths, strict=True)) for row in text]
+    lines += [
+        "  " + "  ".join(v.rjust(w) for v, w in zip(row, widths, strict=True)) for row in text
+    ]
     return "\n".join(lines)
 
 

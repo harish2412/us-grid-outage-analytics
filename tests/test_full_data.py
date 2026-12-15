@@ -27,8 +27,13 @@ RUNS = [
 
 def missing_inputs(cfg: dict) -> list[str]:
     raw = PROJECT_ROOT / cfg["eaglei"]["raw_dir"]
-    needed = [raw / str(year) / cfg["eaglei"]["outage_file_pattern"].format(year=year) for year in YEAR_COLUMNS]
-    needed += [PROJECT_ROOT / cfg["databricks"][key] for key in ("eia861_parquet_dir", "oe417_parquet_dir")]
+    needed = [
+        raw / str(year) / cfg["eaglei"]["outage_file_pattern"].format(year=year)
+        for year in YEAR_COLUMNS
+    ]
+    needed += [
+        PROJECT_ROOT / cfg["databricks"][key] for key in ("eia861_parquet_dir", "oe417_parquet_dir")
+    ]
     return [path.relative_to(PROJECT_ROOT).as_posix() for path in needed if not path.exists()]
 
 
@@ -61,7 +66,9 @@ def test_row_counts_match_config(full_db) -> None:
     for layer, tables in cfg["quality"]["expected_rows"].items():
         for table, expected in tables.items():
             count = con.execute(f"SELECT COUNT(*) FROM {schema}.{table}").fetchone()[0]
-            assert count == expected, f"{layer} table {table} has {count:,} rows, config expects {expected:,}"
+            assert count == expected, (
+                f"{layer} table {table} has {count:,} rows, config expects {expected:,}"
+            )
 
 
 def test_top_event(full_db) -> None:

@@ -183,23 +183,83 @@ ZERO_READINGS = [
 # covered, NOAA file year. Episode ids are the event id plus 1000.
 STORMS = [
     (101, "Flash Flood", "2024-05-01 09:00", "2024-05-01 14:00", "48001", None, False, True, 2024),
-    (102, "Thunderstorm Wind", "2024-05-01 12:00", "2024-05-01 12:00", "48001", None, False, True, 2024),
+    (
+        102,
+        "Thunderstorm Wind",
+        "2024-05-01 12:00",
+        "2024-05-01 12:00",
+        "48001",
+        None,
+        False,
+        True,
+        2024,
+    ),
     (103, "High Wind", "2024-05-01 10:00", "2024-05-01 11:00", "48003", None, False, True, 2024),
     (104, "High Wind", "2024-05-01 11:00", "2024-05-01 13:30", "48003", None, False, True, 2024),
     (106, "Tornado", "2024-05-01 10:30", "2024-05-01 10:30", "48005", None, False, True, 2024),
     (105, "Tornado", "2024-05-01 10:30", "2024-05-01 10:30", "48005", None, False, True, 2024),
     (107, "Hail", "2024-05-01 09:50", "2024-05-01 10:00", "48007", None, False, True, 2024),
     (108, "Hail", "2024-05-01 09:50", "2024-05-01 10:00", "48009", None, False, True, 2024),
-    (109, "Thunderstorm Wind", "2024-05-01 11:00", "2024-05-01 11:20", "48011", None, False, True, 2024),
+    (
+        109,
+        "Thunderstorm Wind",
+        "2024-05-01 11:00",
+        "2024-05-01 11:20",
+        "48011",
+        None,
+        False,
+        True,
+        2024,
+    ),
     (110, "Drought", "2024-04-01 00:00", "2024-06-30 23:59", "48013", None, False, True, 2024),
     (111, "Funnel Cloud", "2024-05-01 10:30", "2024-05-01 10:30", "48013", None, False, True, 2024),
-    (112, "Thunderstorm Wind", "2024-05-01 10:30", "2024-05-01 10:30", "48015", None, False, False, 2024),
+    (
+        112,
+        "Thunderstorm Wind",
+        "2024-05-01 10:30",
+        "2024-05-01 10:30",
+        "48015",
+        None,
+        False,
+        False,
+        2024,
+    ),
     (113, "Marine Hail", "2024-05-01 10:30", "2024-05-01 10:30", "48017", None, False, True, 2024),
     # Two municipios of the San Juan region: one storm, one candidate per region.
-    (114, "Flash Flood", "2022-09-18 08:00", "2022-09-18 18:00", "72127", "72031", True, True, 2022),
-    (114, "Flash Flood", "2022-09-18 08:00", "2022-09-18 18:00", "72127", "72031", True, True, 2022),
+    (
+        114,
+        "Flash Flood",
+        "2022-09-18 08:00",
+        "2022-09-18 18:00",
+        "72127",
+        "72031",
+        True,
+        True,
+        2022,
+    ),
+    (
+        114,
+        "Flash Flood",
+        "2022-09-18 08:00",
+        "2022-09-18 18:00",
+        "72127",
+        "72031",
+        True,
+        True,
+        2022,
+    ),
     (115, "Heavy Rain", "2024-09-01 09:00", "2024-09-01 11:00", "72127", None, False, True, 2024),
-    (116, "Thunderstorm Wind", "2022-06-01 10:00", "2022-06-01 10:30", "31087", None, False, False, 2022),
+    (
+        116,
+        "Thunderstorm Wind",
+        "2022-06-01 10:00",
+        "2022-06-01 10:30",
+        "31087",
+        None,
+        False,
+        False,
+        2022,
+    ),
 ]
 # Excluded NOAA events: event id, reason, file year.
 EXCLUDED = [
@@ -231,7 +291,15 @@ OE417 = [
     ("2024-0090", 2024, "2024-09-27 12:00", "NC", 2, MAJOR, 169012),
     ("2024-0090", 2024, "2024-09-27 12:00", "SC", 2, MAJOR, 169012),
     ("2024-0080", 2024, "2024-08-01 23:30", "LA", 1, MAJOR, 120000),
-    ("2024-0010", 2024, "2024-01-10 10:00", "SC", 1, "Public appeal to reduce the use of electricity", 60000),
+    (
+        "2024-0010",
+        2024,
+        "2024-01-10 10:00",
+        "SC",
+        1,
+        "Public appeal to reduce the use of electricity",
+        60000,
+    ),
     ("2024-0011", 2024, None, None, 0, MAJOR, 70000),
     ("2024-0012", 2024, None, "OK", 1, MAJOR, 80000),
 ]
@@ -312,22 +380,118 @@ EXPECTED_UTILITY_RANKS = {
 # EAGLE-I, reported in OE-417, agreement. The non-major SC incident, the incidents with no state
 # or no start and the MS day just under 50,000 have no row.
 EXPECTED_OE417_CHECK = {
-    ("FL", "2024-10-10"): (2, "2024-0100", 400000, 1, 3, 500000, "12103-202410100000",
-                           True, True, True, True, "both"),
-    ("NC", "2024-09-27"): (1, "2024-0090", 169012, 2, None, None, None,
-                           True, False, True, None, "both"),
-    ("NC", "2024-09-28"): (None, None, None, None, 1, 80000, "37021-202409280300",
-                           False, True, None, True, "both"),
-    ("SC", "2024-09-27"): (1, "2024-0090", 169012, 2, 1, 270000, "45045-202409270800",
-                           True, True, True, True, "both"),
-    ("LA", "2024-08-01"): (1, "2024-0080", 120000, 1, 1, 5000, "22071-202408010600",
-                           True, False, False, None, "oe417_only"),
-    ("LA", "2024-08-03"): (None, None, None, None, 2, 90000, "22071-202408030600",
-                           False, True, None, False, "eaglei_only"),
-    ("TX", "2024-05-16"): (None, None, None, None, 1, 500000, "48201-202405160000",
-                           False, True, None, False, "eaglei_only"),
-    ("PR", "2023-06-01"): (None, None, None, None, 2, 900000, "72127-202306011000",
-                           False, True, None, False, "eaglei_only"),
+    ("FL", "2024-10-10"): (
+        2,
+        "2024-0100",
+        400000,
+        1,
+        3,
+        500000,
+        "12103-202410100000",
+        True,
+        True,
+        True,
+        True,
+        "both",
+    ),
+    ("NC", "2024-09-27"): (
+        1,
+        "2024-0090",
+        169012,
+        2,
+        None,
+        None,
+        None,
+        True,
+        False,
+        True,
+        None,
+        "both",
+    ),
+    ("NC", "2024-09-28"): (
+        None,
+        None,
+        None,
+        None,
+        1,
+        80000,
+        "37021-202409280300",
+        False,
+        True,
+        None,
+        True,
+        "both",
+    ),
+    ("SC", "2024-09-27"): (
+        1,
+        "2024-0090",
+        169012,
+        2,
+        1,
+        270000,
+        "45045-202409270800",
+        True,
+        True,
+        True,
+        True,
+        "both",
+    ),
+    ("LA", "2024-08-01"): (
+        1,
+        "2024-0080",
+        120000,
+        1,
+        1,
+        5000,
+        "22071-202408010600",
+        True,
+        False,
+        False,
+        None,
+        "oe417_only",
+    ),
+    ("LA", "2024-08-03"): (
+        None,
+        None,
+        None,
+        None,
+        2,
+        90000,
+        "22071-202408030600",
+        False,
+        True,
+        None,
+        False,
+        "eaglei_only",
+    ),
+    ("TX", "2024-05-16"): (
+        None,
+        None,
+        None,
+        None,
+        1,
+        500000,
+        "48201-202405160000",
+        False,
+        True,
+        None,
+        False,
+        "eaglei_only",
+    ),
+    ("PR", "2023-06-01"): (
+        None,
+        None,
+        None,
+        None,
+        2,
+        900000,
+        "72127-202306011000",
+        False,
+        True,
+        None,
+        False,
+        "eaglei_only",
+    ),
 }
 
 EXPECTED_QUALITY = {
@@ -362,9 +526,7 @@ def event_id(fips: str, start: str) -> str:
     return f"{fips}-{start.replace('-', '').replace(' ', '').replace(':', '')}"
 
 
-def load_table(
-    con: duckdb.DuckDBPyConnection, table: str, columns: str, rows: list[tuple]
-) -> None:
+def load_table(con: duckdb.DuckDBPyConnection, table: str, columns: str, rows: list[tuple]) -> None:
     con.execute(f"CREATE OR REPLACE TABLE {SCHEMA}.{table} ({columns})")
     placeholders = ", ".join("?" for _ in rows[0])
     con.executemany(f"INSERT INTO {SCHEMA}.{table} VALUES ({placeholders})", rows)
@@ -378,8 +540,17 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
             duration = (parse(end) - parse(start)).total_seconds() / 3600
             hours = min(peak, customers or peak) * duration
         events.append(
-            (event_id(fips, start), fips, COUNTIES[fips][2], int(start[:4]), parse(start),
-             parse(end), peak, hours, customers)
+            (
+                event_id(fips, start),
+                fips,
+                COUNTIES[fips][2],
+                int(start[:4]),
+                parse(start),
+                parse(end),
+                peak,
+                hours,
+                customers,
+            )
         )
     load_table(
         con,
@@ -395,9 +566,21 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
     for fips, t, value, flag in starts + PR_READINGS + ZERO_READINGS:
         county, state, abbr, region, fema, _ = COUNTIES[fips]
         readings.append(
-            (fips, county, state, abbr, region, fema, county if abbr == "PR" else None,
-             parse(t), value, int(t[:4]), flag == "is_dropout", flag == "is_spike",
-             flag == "is_implausible")
+            (
+                fips,
+                county,
+                state,
+                abbr,
+                region,
+                fema,
+                county if abbr == "PR" else None,
+                parse(t),
+                value,
+                int(t[:4]),
+                flag == "is_dropout",
+                flag == "is_spike",
+                flag == "is_implausible",
+            )
         )
     load_table(
         con,
@@ -409,7 +592,10 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
         readings,
     )
 
-    dim = [(fips, c[5], "synthetic" if c[5] else "none", c[5] is not None) for fips, c in COUNTIES.items()]
+    dim = [
+        (fips, c[5], "synthetic" if c[5] else "none", c[5] is not None)
+        for fips, c in COUNTIES.items()
+    ]
     load_table(
         con,
         "dim_county_customers",
@@ -430,8 +616,18 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
         "end_utc TIMESTAMP, eaglei_fips VARCHAR, eaglei_fips_alt VARCHAR, "
         "eaglei_match_approximate BOOLEAN, eaglei_covered BOOLEAN, source_file VARCHAR",
         [
-            (storm, storm + 1000, kind, parse(begin), parse(end), fips, alt, approximate,
-             covered, NOAA_FILE.format(year=year))
+            (
+                storm,
+                storm + 1000,
+                kind,
+                parse(begin),
+                parse(end),
+                fips,
+                alt,
+                approximate,
+                covered,
+                NOAA_FILE.format(year=year),
+            )
             for storm, kind, begin, end, fips, alt, approximate, covered, year in STORMS
         ],
     )
@@ -450,8 +646,18 @@ def load_synthetic(con: duckdb.DuckDBPyConnection) -> None:
         "size_band_rank INTEGER, saidi_with_med DOUBLE, saifi_with_med DOUBLE, "
         "saidi_without_med DOUBLE, saifi_without_med DOUBLE",
         [
-            (year, number, f"Utility {number}", "GA", "Cooperative", standard, customers, band,
-             BAND_RANKS.get(band), *metrics)
+            (
+                year,
+                number,
+                f"Utility {number}",
+                "GA",
+                "Cooperative",
+                standard,
+                customers,
+                band,
+                BAND_RANKS.get(band),
+                *metrics,
+            )
             for year, number, standard, customers, band, *metrics in UTILITIES
         ],
     )
@@ -589,9 +795,7 @@ def report_matches(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
         ORDER BY m.year NULLS LAST
         """
     ).fetchall()
-    print_table(
-        ["year", "events", "matched", "events %", "customer-hours %", "approximate"], rows
-    )
+    print_table(["year", "events", "matched", "events %", "customer-hours %", "approximate"], rows)
 
     print("Matched events by storm type, all years")
     rows = con.execute(
@@ -623,8 +827,17 @@ def report_matches(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
         """
     ).fetchall()
     print_table(
-        ["event", "county", "state", "customer-hours", "storm type", "storm id", "overlap h",
-         "candidates", "approximate"],
+        [
+            "event",
+            "county",
+            "state",
+            "customer-hours",
+            "storm type",
+            "storm id",
+            "overlap h",
+            "candidates",
+            "approximate",
+        ],
         rows,
     )
 
@@ -643,7 +856,9 @@ def storm_tables(con: duckdb.DuckDBPyConnection, match_cfg: dict) -> None:
         WHERE eaglei_covered AND eaglei_fips_alt IS NOT NULL
         """
     )
-    con.execute("CREATE OR REPLACE TEMP TABLE match_types (event_type VARCHAR, severity_rank INTEGER)")
+    con.execute(
+        "CREATE OR REPLACE TEMP TABLE match_types (event_type VARCHAR, severity_rank INTEGER)"
+    )
     con.executemany(
         "INSERT INTO match_types VALUES (?, ?)",
         [(name, rank) for rank, name in enumerate(match_cfg["severity_order"], start=1)],
@@ -666,7 +881,9 @@ def best_matches(lead: int, lag: int, severity_first: bool) -> str:
         f"epoch(LEAST(e.event_end, s.end_utc + INTERVAL ({lag}) HOUR)) "
         f"- epoch(GREATEST(e.event_start, s.begin_utc - INTERVAL ({lead}) HOUR))"
     )
-    order = f"t.severity_rank, {overlap} DESC" if severity_first else f"{overlap} DESC, t.severity_rank"
+    order = (
+        f"t.severity_rank, {overlap} DESC" if severity_first else f"{overlap} DESC, t.severity_rank"
+    )
     return f"""
         SELECT e.event_id, e.event_end, e.customer_hours_lost, s.event_type, s.begin_utc
         {window_join(lead, lag, 0)}
@@ -731,15 +948,25 @@ def report_placebo(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[list[str]
     print("Matched types together")
     print_table(
         ["events", "real", "real %", "placebo", "placebo %", "chance share"],
-        [(total, matched, round(100 * matched / total, 2), round(placebo, 1),
-          round(100 * placebo / total, 2), round(placebo / matched, 2))],
+        [
+            (
+                total,
+                matched,
+                round(100 * matched / total, 2),
+                round(placebo, 1),
+                round(100 * placebo / total, 2),
+                round(placebo / matched, 2),
+            )
+        ],
     )
     problems = []
     in_gold = con.execute(
         f"SELECT COUNT_IF(storm_event_type <> 'unmatched') FROM {SCHEMA}.gold_event_storm_match"
     ).fetchone()[0]
     if in_gold != matched:
-        problems.append(f"gold_event_storm_match has {in_gold} matches, the placebo check {matched}")
+        problems.append(
+            f"gold_event_storm_match has {in_gold} matches, the placebo check {matched}"
+        )
     return problems, warnings
 
 
@@ -783,18 +1010,32 @@ def report_windows(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
                 ).fetchone()[0]
                 after = round(100 * begins_after / real[0], 2)
             rows.append(
-                (f"begin - {lead} h to end + {lag} h", "all" if all_types else "matched",
-                 round(100 * real[0] / total_events, 2), round(100 * placebo[0] / total_events, 2),
-                 round(placebo[0] / real[0], 2), round(100 * real[1] / total_hours, 2),
-                 round(100 * placebo[1] / total_hours, 2), after)
+                (
+                    f"begin - {lead} h to end + {lag} h",
+                    "all" if all_types else "matched",
+                    round(100 * real[0] / total_events, 2),
+                    round(100 * placebo[0] / total_events, 2),
+                    round(placebo[0] / real[0], 2),
+                    round(100 * real[1] / total_hours, 2),
+                    round(100 * placebo[1] / total_hours, 2),
+                    after,
+                )
             )
     print(
         f"Match windows (D-068): share of events and customer-hours matched, real and with storms "
         f"moved {shift} days. Matched types are the config lists, all is every type."
     )
     print_table(
-        ["window", "types", "events %", "placebo events %", "chance share", "customer-hours %",
-         "placebo customer-hours %", "best storm begins after the event %"],
+        [
+            "window",
+            "types",
+            "events %",
+            "placebo events %",
+            "chance share",
+            "customer-hours %",
+            "placebo customer-hours %",
+            "best storm begins after the event %",
+        ],
         rows,
     )
 
@@ -846,8 +1087,13 @@ def report_order(con: duckdb.DuckDBPyConnection, cfg: dict) -> None:
     ).fetchall()
     print("Ten types with the most matched customer-hours under severity first")
     print_table(
-        ["storm type", "severity first events", "customer-hours %", "overlap first events",
-         "customer-hours %"],
+        [
+            "storm type",
+            "severity first events",
+            "customer-hours %",
+            "overlap first events",
+            "customer-hours %",
+        ],
         rows,
     )
 
@@ -893,8 +1139,17 @@ def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
         """
     ).fetchall()
     print_table(
-        ["year", "county rows", "rankable", "no event", "no denominator", "events",
-         "gold events", "customer-hours", "gold customer-hours"],
+        [
+            "year",
+            "county rows",
+            "rankable",
+            "no event",
+            "no denominator",
+            "events",
+            "gold events",
+            "customer-hours",
+            "gold customer-hours",
+        ],
         rows,
     )
     if any(r[5] != r[6] or r[7] != r[8] for r in rows):
@@ -912,8 +1167,17 @@ def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
         """
     ).fetchall()
     print_table(
-        ["year", "rank", "county", "state", "customers", "events", "customer-hours",
-         "per 1,000", "denominator"],
+        [
+            "year",
+            "rank",
+            "county",
+            "state",
+            "customers",
+            "events",
+            "customer-hours",
+            "per 1,000",
+            "denominator",
+        ],
         rows,
     )
 
@@ -935,7 +1199,10 @@ def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
     ).fetchall()
     print_table(
         ["county", "state", "per 1,000", "D-058", "check"],
-        [(*r, d[2], "ok" if r == d else "DIFF") for r, d in zip(rows, D058_COUNTY_TOP, strict=False)],
+        [
+            (*r, d[2], "ok" if r == d else "DIFF")
+            for r, d in zip(rows, D058_COUNTY_TOP, strict=False)
+        ],
     )
     if rows != D058_COUNTY_TOP:
         problems.append("county averages differ from D-058")
@@ -952,8 +1219,16 @@ def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
         """
     ).fetchall()
     print_table(
-        ["year", "rank", "state", "counties", "with denominator", "customers",
-         "customer-hours", "per 1,000"],
+        [
+            "year",
+            "rank",
+            "state",
+            "counties",
+            "with denominator",
+            "customers",
+            "customer-hours",
+            "per 1,000",
+        ],
         rows,
     )
 
@@ -977,8 +1252,15 @@ def report_reliability(con: duckdb.DuckDBPyConnection) -> list[str]:
         """
     ).fetchall()
     print_table(
-        ["year", "island customers", "region-capped hours", "per 1,000", "island-capped hours",
-         "per 1,000 (gold)", "rank"],
+        [
+            "year",
+            "island customers",
+            "region-capped hours",
+            "per 1,000",
+            "island-capped hours",
+            "per 1,000 (gold)",
+            "rank",
+        ],
         rows,
     )
     return problems
@@ -1012,8 +1294,17 @@ def report_utilities(con: duckdb.DuckDBPyConnection) -> list[str]:
         """
     ).fetchall()
     print_table(
-        ["year", "standard", "band", "rows", "ranked with MED", "ranked without MED",
-         "rank 1 SAIDI with MED", "state", "minutes"],
+        [
+            "year",
+            "standard",
+            "band",
+            "rows",
+            "ranked with MED",
+            "ranked without MED",
+            "rank 1 SAIDI with MED",
+            "state",
+            "minutes",
+        ],
         rows,
     )
     gold = con.execute(f"SELECT COUNT(*) FROM {SCHEMA}.gold_utility_reliability").fetchone()[0]
@@ -1037,8 +1328,18 @@ def report_oe417(con: duckdb.DuckDBPyConnection) -> None:
         """
     ).fetchall()
     print_table(
-        ["year", "OE-417 days", "confirmed", "confirmed %", "EAGLE-I large days", "reported",
-         "reported %", "both", "OE-417 only", "EAGLE-I only"],
+        [
+            "year",
+            "OE-417 days",
+            "confirmed",
+            "confirmed %",
+            "EAGLE-I large days",
+            "reported",
+            "reported %",
+            "both",
+            "OE-417 only",
+            "EAGLE-I only",
+        ],
         rows,
     )
 
@@ -1072,8 +1373,15 @@ def report_oe417(con: duckdb.DuckDBPyConnection) -> None:
         """
     ).fetchall()
     print_table(
-        ["state", "date", "first incident", "incidents", "OE-417 customers", "states named",
-         "EAGLE-I customers"],
+        [
+            "state",
+            "date",
+            "first incident",
+            "incidents",
+            "OE-417 customers",
+            "states named",
+            "EAGLE-I customers",
+        ],
         rows,
     )
 
@@ -1144,8 +1452,14 @@ def report_source_gaps(con: duckdb.DuckDBPyConnection) -> list[str]:
         """
     ).fetchall()
     print_table(
-        ["year", "Puerto Rico", "from the utility", "in September", "no state, names Puerto Rico",
-         "last start (local)"],
+        [
+            "year",
+            "Puerto Rico",
+            "from the utility",
+            "in September",
+            "no state, names Puerto Rico",
+            "last start (local)",
+        ],
         rows,
     )
     found = {r[0]: r[1:] for r in rows}
@@ -1176,8 +1490,12 @@ def report_quality(con: duckdb.DuckDBPyConnection, cfg: dict) -> list[str]:
     if any(found["storm_rows_type_not_listed"]):
         problems.append("storm types in no config list")
     excluded = [
-        (y, found["storm_events_marine_zone"][i], found["storm_events_outside_eaglei_area"][i],
-         found["storm_events_zone_not_found"][i])
+        (
+            y,
+            found["storm_events_marine_zone"][i],
+            found["storm_events_outside_eaglei_area"][i],
+            found["storm_events_zone_not_found"][i],
+        )
         for i, y in enumerate(years)
     ]
     if excluded != D061_EXCLUDED:

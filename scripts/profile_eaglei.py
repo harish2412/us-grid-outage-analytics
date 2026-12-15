@@ -70,9 +70,7 @@ def connect(cfg: dict) -> duckdb.DuckDBPyConnection:
 
 
 def memory_used_mb(con: duckdb.DuckDBPyConnection) -> float:
-    (used,) = con.execute(
-        "SELECT SUM(memory_usage_bytes) / 1e6 FROM duckdb_memory()"
-    ).fetchone()
+    (used,) = con.execute("SELECT SUM(memory_usage_bytes) / 1e6 FROM duckdb_memory()").fetchone()
     return used or 0.0
 
 
@@ -175,9 +173,7 @@ def profile_mcc(con: duckdb.DuckDBPyConnection, path: Path, cfg: dict) -> str:
     length_dist = con.execute(
         "SELECT LENGTH(fips_raw) AS len, COUNT(*) FROM mcc_raw WHERE fips5 IS NOT NULL GROUP BY 1 ORDER BY 1"
     ).fetchall()
-    out.append(
-        "\nFIPS length before padding\n\n" + md_table(["length", "rows"], length_dist)
-    )
+    out.append("\nFIPS length before padding\n\n" + md_table(["length", "rows"], length_dist))
 
     # Coverage of FIPS codes between MCC and each outage year
     coverage = con.execute(
@@ -330,9 +326,7 @@ def profile_mcc(con: duckdb.DuckDBPyConnection, path: Path, cfg: dict) -> str:
     ).fetchall()
     out.append(
         f"\nCase check, FIPS {case_fips}\n\n"
-        + md_table(
-            ["fips", "MCC", "2024 total_customers (max)", "distinct 2024 values"], case
-        )
+        + md_table(["fips", "MCC", "2024 total_customers (max)", "distinct 2024 values"], case)
     )
     return "\n".join(out)
 
@@ -374,10 +368,7 @@ def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
     top_n = prof["top_n"]
     step = ecfg["interval_minutes"]
     path = (
-        PROJECT_ROOT
-        / ecfg["raw_dir"]
-        / str(year)
-        / ecfg["outage_file_pattern"].format(year=year)
+        PROJECT_ROOT / ecfg["raw_dir"] / str(year) / ecfg["outage_file_pattern"].format(year=year)
     )
     src = sql_path(path)
     header, has_bom = read_header(path)
@@ -402,15 +393,12 @@ def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
     )
     bom_text = "starts" if has_bom else "does not start"
     out.append(
-        f"\nThe customers-out column is `{cust_col}`. "
-        f"The file {bom_text} with a UTF-8 BOM.\n"
+        f"\nThe customers-out column is `{cust_col}`. The file {bom_text} with a UTF-8 BOM.\n"
     )
 
     # Null counts per raw column, in one scan of the file read as text.
     null_exprs = ", ".join(f'COUNT(*) - COUNT("{c}")' for c in header)
-    nulls = con.execute(
-        f"SELECT {null_exprs} FROM read_csv({src}, all_varchar = true)"
-    ).fetchone()
+    nulls = con.execute(f"SELECT {null_exprs} FROM read_csv({src}, all_varchar = true)").fetchone()
 
     # Load once and keep the raw text only where a value fails to parse, to save memory.
     total_raw = "total_customers" if has_total else "NULL"
@@ -554,9 +542,7 @@ def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
         [top_n],
     ).fetchall()
     out.append("### Largest customers-out readings\n")
-    out.append(
-        md_table(["fips", "county", "state", "timestamp (UTC)", "customers out"], top)
-    )
+    out.append(md_table(["fips", "county", "state", "timestamp (UTC)", "customers out"], top))
 
     dup = con.execute(
         """
@@ -592,9 +578,7 @@ def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
             """,
             [top_n],
         ).fetchall()
-        out.append(
-            "\n" + md_table(["fips", "timestamp", "rows", "readings"], dup_examples)
-        )
+        out.append("\n" + md_table(["fips", "timestamp", "rows", "readings"], dup_examples))
 
     off = con.execute(
         """
@@ -723,9 +707,7 @@ def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
             """,
             [top_n],
         ).fetchall()
-        varying = con.execute(
-            "SELECT COUNT(*) FROM tc2024 WHERE n_values > 1"
-        ).fetchone()[0]
+        varying = con.execute("SELECT COUNT(*) FROM tc2024 WHERE n_values > 1").fetchone()[0]
         out.append(
             "Against the file's own `total_customers`\n\n"
             + md_table(
@@ -825,9 +807,7 @@ def write_doc(doc_path: Path, body: str) -> None:
         return
     doc_path.parent.mkdir(parents=True, exist_ok=True)
     doc_path.write_text(
-        "# EAGLE-I Data Profile\n\n## Key findings\n\n_To be written._\n\n"
-        + block
-        + "\n",
+        "# EAGLE-I Data Profile\n\n## Key findings\n\n_To be written._\n\n" + block + "\n",
         encoding="utf-8",
     )
 
@@ -845,9 +825,7 @@ def main() -> int:
     meta_dir = raw_dir / "metadata"
     con = connect(cfg)
     con.execute("CREATE TABLE year_fips (year INTEGER, fips5 VARCHAR)")
-    con.execute(
-        "CREATE TABLE tc2024 (fips5 VARCHAR, total_customers BIGINT, n_values BIGINT)"
-    )
+    con.execute("CREATE TABLE tc2024 (fips5 VARCHAR, total_customers BIGINT, n_values BIGINT)")
     load_mcc(con, meta_dir / "MCC.csv")
 
     started = time.perf_counter()
