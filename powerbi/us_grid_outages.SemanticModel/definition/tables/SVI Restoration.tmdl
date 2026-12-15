@@ -1,0 +1,237 @@
+/// The Q6 results from scripts/run_analysis.py, which compare restoration time across SVI quartiles within groups of storm type and size, with county bootstrap intervals (D-127). Part is quartile, contrast or strata.
+table 'SVI Restoration'
+	lineageTag: cff80484-c556-4395-89ef-a015c3394e18
+
+	/// quartile, contrast or strata, the three Q6 tables.
+	column Part
+		dataType: string
+		lineageTag: 42189a35-3bcb-4518-94ad-920cd2cebe4a
+		summarizeBy: none
+		sourceColumn: part
+
+	/// size groups outages by customers out at peak, share by the share of county customers out.
+	column View
+		dataType: string
+		lineageTag: 5f9bae96-9552-4a3a-bf60-afa9d72de658
+		summarizeBy: none
+		sourceColumn: view
+
+	/// SVI quartile, 1 least vulnerable to 4 most. Empty outside the quartile part.
+	column 'SVI quartile'
+		dataType: int64
+		formatString: 0
+		lineageTag: a9ba609e-f5d8-4d09-88d7-5818dbaae132
+		summarizeBy: none
+		sourceColumn: svi_quartile
+
+	/// Counties with events in the quartile.
+	column Counties
+		dataType: int64
+		formatString: #,0
+		lineageTag: 23abc694-f5f9-4733-8609-44d717d972f7
+		summarizeBy: none
+		sourceColumn: counties
+
+	/// Outage events compared.
+	column Events
+		dataType: int64
+		formatString: #,0
+		lineageTag: db2d579a-74c9-42b4-bf06-ed5eb07a7452
+		summarizeBy: none
+		sourceColumn: events
+
+	/// Median of each event's hours over its group's median hours. 1 means typical.
+	column 'Median relative'
+		dataType: double
+		formatString: 0.00
+		lineageTag: 4823b5cb-0185-4392-86bd-6f28120c96c6
+		summarizeBy: sum
+		sourceColumn: median_relative
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Lower end of the 95% county bootstrap interval of Median relative.
+	column 'Median low'
+		dataType: double
+		formatString: 0.00
+		lineageTag: 4905e932-3ae9-480c-a825-4accf89f5848
+		summarizeBy: sum
+		sourceColumn: median_low
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Upper end of the 95% county bootstrap interval of Median relative.
+	column 'Median high'
+		dataType: double
+		formatString: 0.00
+		lineageTag: 5bb212dc-e46b-41d1-b111-7b4682df30de
+		summarizeBy: sum
+		sourceColumn: median_high
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Share of events longer than their group's median, in percent.
+	column 'Longer %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 6f15b252-0cba-4007-913f-48141dfa5482
+		summarizeBy: sum
+		sourceColumn: longer_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Lower end of the 95% interval of Longer %.
+	column 'Longer low'
+		dataType: double
+		formatString: 0.0
+		lineageTag: b4f1b572-cc78-4da3-b08f-93879d9a13a5
+		summarizeBy: sum
+		sourceColumn: longer_low
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Upper end of the 95% interval of Longer %.
+	column 'Longer high'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 30c1d13e-5f8d-4078-8f77-2b35d8907278
+		summarizeBy: sum
+		sourceColumn: longer_high
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Storm type of the stratum.
+	column 'Storm type'
+		dataType: string
+		lineageTag: d477449a-d1ba-42df-8225-554b647819ff
+		summarizeBy: none
+		sourceColumn: storm_type
+
+	/// Size band of the stratum.
+	column Size
+		dataType: string
+		lineageTag: 77076a46-6819-4f64-90a6-6a27f9429f97
+		summarizeBy: none
+		sourceColumn: size
+
+	/// Median hours in quartile 1 for the stratum.
+	column 'Q1 median hours'
+		dataType: double
+		formatString: 0.00
+		lineageTag: 1b80ec10-e6df-49a8-95dc-15ad80f223e8
+		summarizeBy: sum
+		sourceColumn: q1_median_hours
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Median hours in quartile 2 for the stratum.
+	column 'Q2 median hours'
+		dataType: double
+		formatString: 0.00
+		lineageTag: 5fad7287-e7df-4ef4-bbe0-986437bc3125
+		summarizeBy: sum
+		sourceColumn: q2_median_hours
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Median hours in quartile 3 for the stratum.
+	column 'Q3 median hours'
+		dataType: double
+		formatString: 0.00
+		lineageTag: f9ec3a3c-5907-4342-8843-d596e3528232
+		summarizeBy: sum
+		sourceColumn: q3_median_hours
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Median hours in quartile 4 for the stratum.
+	column 'Q4 median hours'
+		dataType: double
+		formatString: 0.00
+		lineageTag: 9c7b8b29-8054-48a6-9b11-0616f98d43fa
+		summarizeBy: sum
+		sourceColumn: q4_median_hours
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Groups of storm type and size with enough events in every quartile.
+	column Strata
+		dataType: int64
+		formatString: #,0
+		lineageTag: ef863c96-e57d-4783-ad0f-da641c6f7943
+		summarizeBy: none
+		sourceColumn: strata
+
+	/// Quartile 4 Median relative over quartile 1's.
+	column 'Q4 vs Q1'
+		dataType: double
+		formatString: 0.00
+		lineageTag: c9433d6e-f13b-44fb-8c7c-e0b946652efd
+		summarizeBy: sum
+		sourceColumn: q4_vs_q1
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Lower end of the 95% interval of Q4 vs Q1.
+	column 'Q4 vs Q1 low'
+		dataType: double
+		formatString: 0.00
+		lineageTag: da83e509-35a1-4f04-9c6d-7e687f8b34ba
+		summarizeBy: sum
+		sourceColumn: q4_vs_q1_low
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Upper end of the 95% interval of Q4 vs Q1.
+	column 'Q4 vs Q1 high'
+		dataType: double
+		formatString: 0.00
+		lineageTag: cb27e1db-c223-4966-ad29-d4351e4ebc78
+		summarizeBy: sum
+		sourceColumn: q4_vs_q1_high
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Quartile 4 Longer % minus quartile 1's, in points.
+	column 'Longer gap'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 60edb8f5-57bd-4507-ada2-e7ca0f99cefd
+		summarizeBy: sum
+		sourceColumn: longer_gap
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Lower end of the 95% interval of Longer gap.
+	column 'Longer gap low'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 75b9c0ce-2398-44b2-b535-bd2371039a53
+		summarizeBy: sum
+		sourceColumn: longer_gap_low
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Upper end of the 95% interval of Longer gap.
+	column 'Longer gap high'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 75590480-6932-418d-8823-89cb80a17d35
+		summarizeBy: sum
+		sourceColumn: longer_gap_high
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'SVI Restoration' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\svi_restoration.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"part", type text}, {"view", type text}, {"svi_quartile", Int64.Type}, {"counties", Int64.Type}, {"events", Int64.Type}, {"median_relative", type number}, {"median_low", type number}, {"median_high", type number}, {"longer_pct", type number}, {"longer_low", type number}, {"longer_high", type number}, {"storm_type", type text}, {"size", type text}, {"q1_median_hours", type number}, {"q2_median_hours", type number}, {"q3_median_hours", type number}, {"q4_median_hours", type number}, {"strata", Int64.Type}, {"q4_vs_q1", type number}, {"q4_vs_q1_low", type number}, {"q4_vs_q1_high", type number}, {"longer_gap", type number}, {"longer_gap_low", type number}, {"longer_gap_high", type number}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

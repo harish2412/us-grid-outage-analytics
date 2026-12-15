@@ -1,0 +1,303 @@
+/// One row per county outage event from fct_outage_events, with the winning NOAA storm from fct_event_storm on the same row (D-142). Flags stay on every row so pages can footnote them.
+table 'Outage Events'
+	lineageTag: 36d74c33-4353-4838-b4e0-f84d400d1036
+
+	/// County FIPS code, a dash and the start time in UTC as year, month, day, hour and minute (D-042).
+	column 'Event ID'
+		dataType: string
+		lineageTag: 4f98585e-1cd0-4308-99ec-93528653838b
+		summarizeBy: none
+		sourceColumn: event_id
+
+	/// County of the event.
+	column 'FIPS code'
+		dataType: string
+		isHidden
+		lineageTag: 21045448-4150-49fb-a88f-a8aaee5bdfd4
+		summarizeBy: none
+		sourceColumn: fips_code
+
+	/// State of the event.
+	column 'State abbr'
+		dataType: string
+		isHidden
+		lineageTag: 6e98175e-0797-433d-954f-f5a9637fdd3b
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// UTC year of the event start. An event that crosses New Year counts in the year it started (D-107).
+	column Year
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 18f47535-57e2-443e-b680-56e9fec0ed69
+		summarizeBy: none
+		sourceColumn: year
+
+	/// UTC day of the event start.
+	column 'Event start date'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 22675326-5b6e-4802-ad93-b19190bf5696
+		summarizeBy: none
+		sourceColumn: event_start_date
+
+	/// UTC day of the event end.
+	column 'Event end date'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 7233d177-75b8-4385-b9d5-85caa2ba18a3
+		summarizeBy: none
+		sourceColumn: event_end_date
+
+	/// Slot of the first qualifying reading, in UTC.
+	column 'Event start'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		displayFolder: Timing
+		lineageTag: 4ae8619d-cc35-4010-98f7-291262ee48b3
+		summarizeBy: none
+		sourceColumn: event_start
+
+	/// Slot of the last qualifying reading plus 15 minutes, in UTC. The end is exclusive (D-041).
+	column 'Event end'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		displayFolder: Timing
+		lineageTag: d398e36e-7210-44d7-b702-3c47674b7aa6
+		summarizeBy: none
+		sourceColumn: event_end
+
+	/// Hours from event_start to event_end. Bridged gaps inside the event add time.
+	column 'Duration hours'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Timing
+		lineageTag: 8dab646c-01a2-4341-bb6d-9ccdca833497
+		summarizeBy: none
+		sourceColumn: duration_hours
+
+	/// Highest qualifying reading in the event, before the cap.
+	column 'Peak customers out'
+		dataType: int64
+		formatString: #,0
+		displayFolder: Size
+		lineageTag: 41ee0071-6d01-4270-8a42-63e93362f539
+		summarizeBy: none
+		sourceColumn: peak_customers_out
+
+	/// Customer-hours lost. Each qualifying reading counts 15 minutes, capped at the county's customer count (D-024, D-041). Gaps, dropouts and empty slots inside the event add none.
+	column 'Customer hours lost'
+		dataType: double
+		formatString: #,0
+		displayFolder: Size
+		lineageTag: dfeca6d0-b2a8-4f68-954f-95d0feb3c0d7
+		summarizeBy: none
+		sourceColumn: customer_hours_lost
+
+	/// Customer-hours lost before the cap.
+	column 'Customer hours lost raw'
+		dataType: double
+		formatString: #,0
+		displayFolder: Size
+		lineageTag: e444088d-b7e2-43a3-adc1-6d4bab783b9d
+		summarizeBy: none
+		sourceColumn: customer_hours_lost_raw
+
+	/// The county's denominator (D-021). Empty when it has none.
+	column 'County customers'
+		dataType: int64
+		formatString: #,0
+		displayFolder: Size
+		lineageTag: 2df94a83-293f-417c-a9ff-54303cea3879
+		summarizeBy: none
+		sourceColumn: county_customers
+
+	/// Peak customers out per 1,000 customers. Empty without a denominator.
+	column 'Peak out per 1k'
+		dataType: double
+		formatString: #,0.0
+		displayFolder: Size
+		lineageTag: 994c064d-3562-4328-ba54-651e4daa09e7
+		summarizeBy: none
+		sourceColumn: peak_out_per_1000
+
+	/// Customer-hours lost per 1,000 customers. Empty without a denominator.
+	column 'Customer hours per 1k'
+		dataType: double
+		formatString: #,0.0
+		displayFolder: Size
+		lineageTag: d4e3ec08-e67f-43ea-9fbb-3c9b96160e08
+		summarizeBy: none
+		sourceColumn: customer_hours_per_1000
+
+	/// Customers out a reading needs to qualify, the larger of 100 and 0.20% of the county's customers rounded up (D-039).
+	column 'Event threshold'
+		dataType: int64
+		formatString: #,0
+		displayFolder: Size
+		lineageTag: a2501fc7-260a-4845-b21e-729b02e32530
+		summarizeBy: none
+		sourceColumn: event_threshold
+
+	/// True when the county has at least 1,000 customers and is not a Puerto Rico region (D-042).
+	column 'Ranking eligible'
+		dataType: boolean
+		displayFolder: Data quality
+		lineageTag: 89331d26-eb17-4d45-9d08-9e1c3259bb3c
+		summarizeBy: none
+		sourceColumn: ranking_eligible
+
+	/// True when a nationwide feed gap or a short county gap sits inside the event (D-025, D-038).
+	column 'Spans feed gap'
+		dataType: boolean
+		displayFolder: Data quality
+		lineageTag: 555c47d3-5e3d-49d6-a312-42bdf2b677e6
+		summarizeBy: none
+		sourceColumn: spans_feed_gap
+
+	/// True when a feed dropout sits inside the event and was skipped (D-026, D-078).
+	column 'Spans dropout'
+		dataType: boolean
+		displayFolder: Data quality
+		lineageTag: d4a7af72-2772-425d-a33b-19a3cff0f8f7
+		summarizeBy: none
+		sourceColumn: spans_dropout
+
+	/// True when the event holds a reading above twice the customer count, left out of its figures (D-028).
+	column 'Implausible readings'
+		dataType: boolean
+		displayFolder: Data quality
+		lineageTag: 7b66076d-8b43-47df-be28-9d71ad9cdc45
+		summarizeBy: none
+		sourceColumn: implausible_readings
+
+	/// Longest run of identical readings in the event, in hours (D-044).
+	column 'Flat reading hours'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Data quality
+		lineageTag: c9635da7-da03-46fc-b8ec-953ead9dddd2
+		summarizeBy: none
+		sourceColumn: flat_reading_hours
+
+	/// True when flat_reading_hours is above 24, the frozen feed limit in config (D-044). These events stay in the data. Duration analyses leave them out or footnote them.
+	column 'Possible frozen feed'
+		dataType: boolean
+		displayFolder: Data quality
+		lineageTag: c2d4f01a-733a-4767-880f-5498ddc20d9d
+		summarizeBy: none
+		sourceColumn: possible_frozen_feed
+
+	/// Hours of empty 2025 slots inside the event, which add no customer-hours (D-103, D-104).
+	column 'Empty hours'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Data quality
+		lineageTag: 9d55666e-4b7a-48ec-90b7-ef453232ae5e
+		summarizeBy: none
+		sourceColumn: empty_hours
+
+	/// First slot at the event's peak, in UTC (D-131).
+	column 'Peak at'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		displayFolder: Timing
+		lineageTag: 50fd91cd-70cf-4e80-84ea-25bd7b31e653
+		summarizeBy: none
+		sourceColumn: peak_at
+
+	/// First slot after the peak where 90% of the peak is back, by a valid reading at or below a tenth of the peak or, once the event has ended, a collected slot with no reading. Empty when that never happens before t90_search_end (D-131).
+	column 'Restored at'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		displayFolder: Timing
+		lineageTag: 3dd02768-7aaf-4415-ba06-a041e5a83ce7
+		summarizeBy: none
+		sourceColumn: restored_at
+
+	/// Hours from peak_at to restored_at. Unlike duration_hours it leaves out the long tail, the hours when the last few customers above the county threshold wait for crews (D-131).
+	column 'T90 hours'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Timing
+		lineageTag: 8668ba9c-4bcb-420f-bbf0-7893bad9d653
+		summarizeBy: none
+		sourceColumn: t90_hours
+
+	/// True when restored_at falls before t90_search_end.
+	column 'T90 reached'
+		dataType: boolean
+		displayFolder: Timing
+		lineageTag: a9120781-7c84-4d68-8920-d4d953ba2341
+		summarizeBy: none
+		sourceColumn: t90_reached
+
+	/// The start of the county's next event or the end of the data, where the search for restored_at stops.
+	column 'T90 search end'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: ad2f3841-493f-46be-91d4-fc32c9079107
+		summarizeBy: none
+		sourceColumn: t90_search_end
+
+	/// True when the event is listed in the unverified_events seed. Its numbers stay in every total, and dashboards mark it (D-141).
+	column 'Is unverified'
+		dataType: boolean
+		displayFolder: Data quality
+		lineageTag: adabe81a-60f1-457b-96a5-f67448167da2
+		summarizeBy: none
+		sourceColumn: is_unverified
+
+	/// Why the event is unverified, from the seed. Empty for every other event.
+	column 'Unverified reason'
+		dataType: string
+		displayFolder: Data quality
+		lineageTag: 9a084f2c-3bac-49ab-9cc3-bc9223078d18
+		summarizeBy: none
+		sourceColumn: unverified_reason
+
+	/// NOAA type of the winning storm, or unmatched.
+	column 'Storm event type'
+		dataType: string
+		isHidden
+		lineageTag: 62a177e5-23d3-4d49-895b-90450d1dfad2
+		summarizeBy: none
+		sourceColumn: storm_event_type
+
+	/// True when a storm explains the event.
+	column 'Is matched'
+		dataType: boolean
+		displayFolder: Storm
+		lineageTag: 77914a03-bd49-4eed-801d-26f6b2b9cbe9
+		summarizeBy: none
+		sourceColumn: is_matched
+
+	/// Hours the storm window overlaps the event.
+	column 'Overlap hours'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Storm
+		lineageTag: 545daf4b-8bb7-494c-98cc-6b2f6ea59a21
+		summarizeBy: none
+		sourceColumn: overlap_hours
+
+	/// True when the storm's county had to be estimated, like a 2025 storm on an old Connecticut county that reaches the planning regions it overlaps (D-062, D-105).
+	column 'Match approximate'
+		dataType: boolean
+		displayFolder: Storm
+		lineageTag: 80183bf2-2be3-4b77-bf17-72edafd7c5d2
+		summarizeBy: none
+		sourceColumn: match_approximate
+
+	partition 'Outage Events' = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(ExportFolder & "\fct_outage_events.parquet"))
+				in
+				    Source
+

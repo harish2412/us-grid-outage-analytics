@@ -1,0 +1,62 @@
+/// The 50 states, DC, Puerto Rico and the US Virgin Islands, with their census and FEMA regions.
+table States
+	lineageTag: 5329f058-3ebf-4c1c-9061-59314d2466db
+
+	/// Two-letter state code.
+	column 'State abbr'
+		dataType: string
+		lineageTag: f702a197-7009-4d4c-87d2-a004146c1b1e
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// Two-digit state FIPS code as text, the first two digits of each county code.
+	column 'State FIPS'
+		dataType: string
+		isHidden
+		lineageTag: 609d5b65-b2da-4e14-89cb-52ddd30161e3
+		summarizeBy: none
+		sourceColumn: state_fips
+
+	/// State name.
+	column State
+		dataType: string
+		lineageTag: 8d3ad123-950e-4483-a79c-218548bd104a
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: state
+
+	/// Census region, or Territory for Puerto Rico and the US Virgin Islands (D-029).
+	column 'Census region'
+		dataType: string
+		lineageTag: 6b26b8b0-0b91-478b-9bd6-95e99febd434
+		summarizeBy: none
+		sourceColumn: census_region
+
+	/// Census division, or Territory for Puerto Rico and the US Virgin Islands.
+	column 'Census division'
+		dataType: string
+		lineageTag: c8be8d67-55cb-44d0-be7e-64237b5a413d
+		summarizeBy: none
+		sourceColumn: census_division
+
+	/// FEMA region number from 1 to 10.
+	column 'FEMA region'
+		dataType: int64
+		formatString: 0
+		lineageTag: 384d8ae1-567b-4092-88b3-ff2193de701d
+		summarizeBy: none
+		sourceColumn: fema_region
+
+	partition States = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\dim_state.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"state_abbr", type text}, {"state_fips", type text}, {"state", type text}, {"census_region", type text}, {"census_division", type text}, {"fema_region", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,25 @@
+/// One row per study year. It filters the dates and every yearly table, so one year slicer works on every page (D-143).
+table Years
+	lineageTag: abca735b-0b10-48a1-8da0-84bacb42906c
+
+	/// Study year, 2022 to 2025.
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 57c99ade-d8dd-4c7a-9bf2-d4e2fc25e2bf
+		summarizeBy: none
+		sourceColumn: year
+
+	partition Years = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\dim_year.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"year", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

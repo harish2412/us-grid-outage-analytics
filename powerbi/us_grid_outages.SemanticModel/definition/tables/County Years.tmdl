@@ -1,0 +1,98 @@
+/// One row per county and year it reports, from gold_county_reliability. Customer-hours per 1,000 customers come from the outage events (D-072).
+table 'County Years'
+	lineageTag: 0137ba26-526c-43e2-9054-55f7c023d27b
+
+	/// Year.
+	column Year
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 089c86d0-125f-4ba3-9663-72291bac7961
+		summarizeBy: none
+		sourceColumn: year
+
+	/// County.
+	column 'FIPS code'
+		dataType: string
+		isHidden
+		lineageTag: 5ecfcdc4-cc27-4ac9-82b8-c62dd9358c40
+		summarizeBy: none
+		sourceColumn: fips_code
+
+	/// State of the county.
+	column 'State abbr'
+		dataType: string
+		isHidden
+		lineageTag: 46d2c25b-d415-4cba-90b6-55eba883e696
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// The county's denominator, the same every year (D-021). Empty when it has none.
+	column Customers
+		dataType: int64
+		formatString: #,0
+		lineageTag: 35f3c317-e862-497f-9a16-f6b6eb39c763
+		summarizeBy: none
+		sourceColumn: customers
+
+	/// Outage events that started in the county that year.
+	column Events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 2c446f41-5dc8-443a-9c45-98a7812b5397
+		summarizeBy: none
+		sourceColumn: events
+
+	/// Customer-hours lost in those events, capped (D-024).
+	column 'Customer hours lost'
+		dataType: double
+		formatString: #,0
+		lineageTag: bfd39edf-06d0-47a4-91b1-f1330bf119e2
+		summarizeBy: none
+		sourceColumn: customer_hours_lost
+
+	/// Customer-hours lost per 1,000 customers. Empty without a denominator.
+	column 'Customer hours per 1k'
+		dataType: double
+		formatString: #,0.0
+		lineageTag: bc68f667-2926-4abd-b891-7d2cd732a2a0
+		summarizeBy: none
+		sourceColumn: customer_hours_per_1000
+
+	/// True when the county can be ranked that year. It needs at least 1,000 customers, must not be a Puerto Rico region and must not be a Connecticut row of 2025 (D-023, D-105).
+	column 'Ranking eligible'
+		dataType: boolean
+		lineageTag: f9c509ac-7d08-4e37-95b5-eefd8c76ce4c
+		summarizeBy: none
+		sourceColumn: ranking_eligible
+
+	/// Rank among eligible counties that year by customer-hours per 1,000. Rank 1 lost the most.
+	column 'Rank in year'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 60bc7524-68d0-43e3-948e-9b0d9bed013d
+		summarizeBy: none
+		sourceColumn: rank_in_year
+
+	/// superseded for Connecticut's old counties in 2025 and replacement for its planning regions. Empty otherwise (D-105).
+	column 'Geography change'
+		dataType: string
+		lineageTag: 98e46b7f-22ab-43c2-a1d0-31b573d3ebcf
+		summarizeBy: none
+		sourceColumn: geography_change
+
+	/// True when the county is in the fixed cohort of comparable counties (D-108).
+	column 'In fixed cohort'
+		dataType: boolean
+		lineageTag: ff81170e-db0a-47e8-941e-31568ad0d0cc
+		summarizeBy: none
+		sourceColumn: in_fixed_cohort
+
+	partition 'County Years' = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(ExportFolder & "\fct_county_year.parquet"))
+				in
+				    Source
+

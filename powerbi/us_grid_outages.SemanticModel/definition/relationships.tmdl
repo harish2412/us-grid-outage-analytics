@@ -1,0 +1,64 @@
+relationship Dates_Year_Years
+	fromColumn: Dates.Year
+	toColumn: Years.Year
+
+relationship CountyYears_Year_Years
+	fromColumn: 'County Years'.Year
+	toColumn: Years.Year
+
+relationship StateYears_Year_Years
+	fromColumn: 'State Years'.Year
+	toColumn: Years.Year
+
+relationship YearTotals_Year_Years
+	fromColumn: 'Year Totals'.Year
+	toColumn: Years.Year
+
+relationship UtilityReliability_Year_Years
+	fromColumn: 'Utility Reliability'.Year
+	toColumn: Years.Year
+
+relationship OutageEvents_StartDate_Dates
+	fromColumn: 'Outage Events'.'Event start date'
+	toColumn: Dates.Date
+
+relationship Counties_StateAbbr_States
+	fromColumn: Counties.'State abbr'
+	toColumn: States.'State abbr'
+
+relationship StateYears_StateAbbr_States
+	fromColumn: 'State Years'.'State abbr'
+	toColumn: States.'State abbr'
+
+relationship UtilityReliability_StateAbbr_States
+	fromColumn: 'Utility Reliability'.'State abbr'
+	toColumn: States.'State abbr'
+
+relationship OE417_StateAbbr_States
+	fromColumn: 'OE-417 Incidents'.'State abbr'
+	toColumn: States.'State abbr'
+
+relationship OutageEvents_FIPS_Counties
+	fromColumn: 'Outage Events'.'FIPS code'
+	toColumn: Counties.'FIPS code'
+
+relationship CountyYears_FIPS_Counties
+	fromColumn: 'County Years'.'FIPS code'
+	toColumn: Counties.'FIPS code'
+
+relationship OutageEvents_StormType_StormTypes
+	fromColumn: 'Outage Events'.'Storm event type'
+	toColumn: 'Storm Types'.'Storm type'
+
+relationship UtilityReliability_Number_Utilities
+	fromColumn: 'Utility Reliability'.'Utility number'
+	toColumn: Utilities.'Utility number'
+
+relationship Forecasts_EventID_OutageEvents
+	fromColumn: Forecasts.'Event ID'
+	toColumn: 'Outage Events'.'Event ID'
+
+relationship OE417_Year_Years
+	fromColumn: 'OE-417 Incidents'.Year
+	toColumn: Years.Year
+

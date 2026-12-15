@@ -1,0 +1,90 @@
+/// One row per state and year, from gold_state_reliability. Use it for state figures instead of adding up counties. Puerto Rico is capped at the island total (D-073) and Connecticut's 2025 customers count once (D-105).
+table 'State Years'
+	lineageTag: c82af43f-4d5c-4115-8f7f-4a996b28f852
+
+	/// Year.
+	column Year
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 6cedf24c-152d-4b44-896d-c6e8a3055b6e
+		summarizeBy: none
+		sourceColumn: year
+
+	/// State.
+	column 'State abbr'
+		dataType: string
+		isHidden
+		lineageTag: f89387da-69d4-40bc-9404-aeee5ae7e0ec
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// Counties of the state that report that year.
+	column 'Counties reporting'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 5b06bc3b-685a-417b-a549-cccb5b747294
+		summarizeBy: none
+		sourceColumn: counties_reporting
+
+	/// Of those, the counties with a denominator. Only they count in the state figures.
+	column 'Counties with denominator'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 240b876b-16f6-4419-8048-0de8310d265c
+		summarizeBy: none
+		sourceColumn: counties_with_denominator
+
+	/// Customers of the counties with a denominator, or the island total for Puerto Rico.
+	column Customers
+		dataType: int64
+		formatString: #,0
+		lineageTag: 81472b79-1f1d-4bd5-bf2c-6d8a17b92a6e
+		summarizeBy: none
+		sourceColumn: customers
+
+	/// Outage events in those counties that year.
+	column Events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 2500c71d-56cc-4e54-aa8a-05f536855adb
+		summarizeBy: none
+		sourceColumn: events
+
+	/// Customer-hours lost in those events, capped.
+	column 'Customer hours lost'
+		dataType: double
+		formatString: #,0
+		lineageTag: 41c61c6e-5794-46f8-8679-34c6a5cf9702
+		summarizeBy: none
+		sourceColumn: customer_hours_lost
+
+	/// Customer-hours lost per 1,000 customers.
+	column 'Customer hours per 1k'
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 4168d1bf-a9bf-4ccb-ad62-c79c75165f8c
+		summarizeBy: none
+		sourceColumn: customer_hours_per_1000
+
+	/// Rank among states that year by customer-hours per 1,000. Rank 1 lost the most.
+	column 'Rank in year'
+		dataType: int64
+		formatString: 0
+		lineageTag: 4f83451f-9d8f-48ce-8487-1f16ef82ffbf
+		summarizeBy: none
+		sourceColumn: rank_in_year
+
+	partition 'State Years' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\fct_state_year.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"year", Int64.Type}, {"state_abbr", type text}, {"counties_reporting", Int64.Type}, {"counties_with_denominator", Int64.Type}, {"customers", Int64.Type}, {"events", Int64.Type}, {"customer_hours_lost", type number}, {"customer_hours_per_1000", type number}, {"rank_in_year", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

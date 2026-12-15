@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "us_grid_outages"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "728265a7-5d15-4656-bb4a-7edbe1f68148"
+  }
+}

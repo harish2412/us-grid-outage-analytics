@@ -1,0 +1,190 @@
+/// One row per county code that reports outages in any year. That covers counties, the Puerto Rico LUMA regions and Connecticut's planning regions. The Puerto Rico island total under 72000 is a state denominator, not a county, so it stays out (D-033). State and region come from States through the relationship.
+table Counties
+	lineageTag: 73454249-b6c2-4642-9862-8e5675e996af
+
+	/// Five-digit county FIPS code as text. Every join in the project uses it.
+	column 'FIPS code'
+		dataType: string
+		lineageTag: 8eac3b96-2379-46c1-8dd4-6fec9a69df93
+		summarizeBy: none
+		sourceColumn: fips_code
+
+	/// County name as EAGLE-I spells it in the latest year the county reports.
+	column County
+		dataType: string
+		lineageTag: e24d5fe5-f004-4ea8-9c13-57487e8b8bc3
+		summarizeBy: none
+		sourceColumn: county
+
+	/// Two-letter state code, the key to States.
+	column 'State abbr'
+		dataType: string
+		isHidden
+		lineageTag: febc5fa8-d4b0-4372-af01-1286077af00c
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// State name. Hidden, use States[State].
+	column State
+		dataType: string
+		isHidden
+		lineageTag: 8c06d756-9c41-498e-b286-95f007ebf341
+		summarizeBy: none
+		sourceColumn: state
+
+	/// Census region. Hidden, use States[Census region].
+	column 'Census region'
+		dataType: string
+		isHidden
+		lineageTag: 25ace713-445a-4892-b6a2-7d84298c0872
+		summarizeBy: none
+		sourceColumn: census_region
+
+	/// Census division. Hidden, use States[Census division].
+	column 'Census division'
+		dataType: string
+		isHidden
+		lineageTag: b9522f18-3a8d-4936-af3a-a0da7124bd64
+		summarizeBy: none
+		sourceColumn: census_division
+
+	/// FEMA region number. Hidden, use States[FEMA region].
+	column 'FEMA region'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0a172b2e-6967-4deb-870f-d095c171de2f
+		summarizeBy: none
+		sourceColumn: fema_region
+
+	/// LUMA region for Puerto Rico rows. Empty everywhere else.
+	column 'PR region'
+		dataType: string
+		displayFolder: Geography
+		lineageTag: 590236fd-417d-4f2d-b5b3-8f8c02e60995
+		summarizeBy: none
+		sourceColumn: pr_region
+
+	/// county for a county or county equivalent, pr_region for a Puerto Rico LUMA region and ct_planning_region for one of Connecticut's nine planning regions (D-105).
+	column 'Geography type'
+		dataType: string
+		displayFolder: Geography
+		lineageTag: 9ab68fbe-bdcd-4310-aa41-8ff9aa856d38
+		summarizeBy: none
+		sourceColumn: geography_type
+
+	/// For an old Connecticut county, the planning regions it overlaps. For a planning region, the old counties it overlaps. Codes are sorted and separated by commas. Empty outside Connecticut.
+	column 'CT linked FIPS'
+		dataType: string
+		displayFolder: Geography
+		lineageTag: da611a64-0503-4876-bb63-c5b97b789c52
+		summarizeBy: none
+		sourceColumn: ct_linked_fips
+
+	/// The county's one denominator for every year, in customers (D-021). Empty when the county has none (D-022).
+	column Customers
+		dataType: int64
+		formatString: #,0
+		displayFolder: Denominator
+		lineageTag: 189e9ac8-fba1-45dd-832a-5e63fc19bc68
+		summarizeBy: none
+		sourceColumn: customers
+
+	/// Which rule chose the denominator (D-021, D-058, D-105, D-106).
+	column 'Denominator source'
+		dataType: string
+		displayFolder: Denominator
+		lineageTag: a302e665-a9f5-444b-a077-a88514e3f0e8
+		summarizeBy: none
+		sourceColumn: denominator_source
+
+	/// True when the county has a denominator. Per-1,000 figures need one.
+	column 'Has denominator'
+		dataType: boolean
+		displayFolder: Denominator
+		lineageTag: b1bf81e0-dc44-43fe-8c68-86c5dbc055b5
+		summarizeBy: none
+		sourceColumn: has_denominator
+
+	/// True when the county has at least 1,000 customers and is not a Puerto Rico region (D-023, D-042). The county year fact also leaves out Connecticut's rows of 2025.
+	column 'Ranking eligible'
+		dataType: boolean
+		displayFolder: Denominator
+		lineageTag: 8e77cea7-105f-4608-883c-5f01ec4bdb2a
+		summarizeBy: none
+		sourceColumn: ranking_eligible
+
+	/// True when the county reports in every study year and is comparable across them (D-108).
+	column 'In fixed cohort'
+		dataType: boolean
+		displayFolder: Denominator
+		lineageTag: 4da30b25-0d61-4d9e-b5c4-e50e86d3e8f1
+		summarizeBy: none
+		sourceColumn: in_fixed_cohort
+
+	/// First year the county reports.
+	column 'First year'
+		dataType: int64
+		formatString: 0
+		displayFolder: Geography
+		lineageTag: ee393a3b-327e-4ddf-a93f-0acf112757b0
+		summarizeBy: none
+		sourceColumn: first_year
+
+	/// Last year the county reports.
+	column 'Last year'
+		dataType: int64
+		formatString: 0
+		displayFolder: Geography
+		lineageTag: bc5b0d98-3c92-45b8-b4f8-05f13ba1c625
+		summarizeBy: none
+		sourceColumn: last_year
+
+	/// Edition year of the CDC/ATSDR Social Vulnerability Index the SVI columns come from (D-121).
+	column 'SVI edition'
+		dataType: int64
+		formatString: 0
+		displayFolder: Social vulnerability
+		lineageTag: 09e239e7-1de4-46c0-a831-a08664c82507
+		summarizeBy: none
+		sourceColumn: svi_edition
+
+	/// Overall SVI percentile rank among US counties, from 0 for the least vulnerable to 1 for the most (RPL_THEMES). Empty for Puerto Rico regions and Connecticut's old counties, which the edition does not cover.
+	column 'SVI percentile'
+		dataType: double
+		formatString: 0.000
+		displayFolder: Social vulnerability
+		lineageTag: 777e3c1b-8799-4eaf-997a-9bc3b8d15a37
+		summarizeBy: none
+		sourceColumn: svi_percentile
+
+	/// National quartile of svi_percentile, from 1 for the least vulnerable to 4 for the most.
+	column 'SVI quartile'
+		dataType: int64
+		formatString: 0
+		displayFolder: Social vulnerability
+		lineageTag: 20dade4c-0645-481e-9e37-793f733d552f
+		summarizeBy: none
+		sourceColumn: svi_quartile
+
+	/// County name and state code with the County data category, so a filled map can place it. Puerto Rico regions and Connecticut planning regions do not geocode.
+	column 'Map location' = Counties[County] & ", " & Counties[State abbr]
+		dataType: string
+		displayFolder: Geography
+		lineageTag: d8eab62a-3c42-4e6f-829c-d46a64ada685
+		dataCategory: County
+		summarizeBy: none
+
+	partition Counties = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\dim_county.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"fips_code", type text}, {"county", type text}, {"state_abbr", type text}, {"state", type text}, {"census_region", type text}, {"census_division", type text}, {"fema_region", Int64.Type}, {"pr_region", type text}, {"geography_type", type text}, {"ct_linked_fips", type text}, {"customers", Int64.Type}, {"denominator_source", type text}, {"has_denominator", type logical}, {"ranking_eligible", type logical}, {"in_fixed_cohort", type logical}, {"first_year", Int64.Type}, {"last_year", Int64.Type}, {"svi_edition", Int64.Type}, {"svi_percentile", type number}, {"svi_quartile", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

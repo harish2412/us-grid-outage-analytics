@@ -1,0 +1,99 @@
+/// Quality check results of the latest pipeline run of each layer, from workspace.outages.gold_quality_results (D-085, D-101). Passed is empty for counts that only feed footnotes.
+table 'Quality Checks'
+	lineageTag: c6545148-091c-4d43-97d9-c9072a5d9d85
+
+	/// When the run that wrote the row started, in UTC.
+	column 'Run started at'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 1e116a74-4a12-469e-9275-cb1135424cd2
+		summarizeBy: none
+		sourceColumn: run_started_at
+
+	/// setup, bronze, silver, gold or footnotes.
+	column Layer
+		dataType: string
+		lineageTag: d89daa36-074d-4246-9e1b-74d71a409f7b
+		summarizeBy: none
+		sourceColumn: layer
+
+	/// Kind of check, like row_count, unique_key, range or footnote.
+	column 'Check type'
+		dataType: string
+		lineageTag: 2ccc0d7c-2c4c-4ee6-99ca-458d3d6db34a
+		summarizeBy: none
+		sourceColumn: check_type
+
+	/// Name of the check, as in sql/databricks/90_quality_checks.sql.
+	column 'Check name'
+		dataType: string
+		lineageTag: 46eb0ed5-43ce-4210-a38a-c31e3cfad9a6
+		summarizeBy: none
+		sourceColumn: check_name
+
+	/// Table the check reads.
+	column 'Table name'
+		dataType: string
+		lineageTag: 684dd7c9-1044-4697-b75f-490759f9f019
+		summarizeBy: none
+		sourceColumn: table_name
+
+	/// Year the check covers, empty for checks over all years. It has no relationship to Years, because most checks cover every year, so filter it on its own (D-143).
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 1592f362-0242-4856-b880-7b11d6e780d9
+		summarizeBy: none
+		sourceColumn: year
+
+	/// What the check measured.
+	column Value
+		dataType: int64
+		formatString: #,0
+		lineageTag: 82a034dc-17f3-45af-a2d0-9108677a1793
+		summarizeBy: none
+		sourceColumn: value
+
+	/// Lowest value that passes, empty when there is no lower limit.
+	column 'Min value'
+		dataType: int64
+		formatString: #,0
+		lineageTag: ad87c21f-62d1-437b-a1f7-c6ba82357e72
+		summarizeBy: none
+		sourceColumn: min_value
+
+	/// Highest value that passes, empty when there is no upper limit.
+	column 'Max value'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 11fd2a3b-40a8-4720-bc06-8eac8d06b033
+		summarizeBy: none
+		sourceColumn: max_value
+
+	/// True when the value sits inside its limits. Empty for footnote counts.
+	column Passed
+		dataType: boolean
+		lineageTag: de22383b-76bd-4ec5-88fd-c4d96cc51614
+		summarizeBy: none
+		sourceColumn: passed
+
+	/// What the check guards, in a sentence.
+	column Description
+		dataType: string
+		lineageTag: 7d3637ec-c503-4f9f-9ee4-ce516e180459
+		summarizeBy: none
+		sourceColumn: description
+
+	partition 'Quality Checks' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\quality_results.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"run_started_at", type datetime}, {"layer", type text}, {"check_type", type text}, {"check_name", type text}, {"table_name", type text}, {"year", Int64.Type}, {"value", Int64.Type}, {"min_value", Int64.Type}, {"max_value", Int64.Type}, {"passed", type logical}, {"description", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

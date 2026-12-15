@@ -1,0 +1,147 @@
+/// One row per utility, state and year from EIA-861, from gold_utility_reliability. SAIDI and SAIFI are ranked within the same size band and reporting standard (D-063, D-074). EAGLE-I is county-level, so utility comparisons come only from here.
+table 'Utility Reliability'
+	lineageTag: 82e95bf4-9f8c-4983-b11d-b6dc1164e9d9
+
+	/// Year of the EIA-861 file.
+	column Year
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c274d41f-e572-4f9c-893f-6af94c1677b0
+		summarizeBy: none
+		sourceColumn: year
+
+	/// EIA utility number.
+	column 'Utility number'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: dfb0b6bd-3cfb-43d9-8b29-0277a0227357
+		summarizeBy: none
+		sourceColumn: utility_number
+
+	/// State the row reports for.
+	column 'State abbr'
+		dataType: string
+		isHidden
+		lineageTag: cfe8c808-d174-4e86-8aea-62a4de3b3eb6
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// IEEE or Other. Ranks compare only rows with the same standard.
+	column 'Reporting standard'
+		dataType: string
+		lineageTag: 0a2cbcd7-57e0-42a0-8fc5-6ebe16e1fc91
+		summarizeBy: none
+		sourceColumn: reporting_standard
+
+	/// Customers the utility reports for the state.
+	column Customers
+		dataType: int64
+		formatString: #,0
+		lineageTag: cec45cb7-b640-460c-8c10-c34d205a9de7
+		summarizeBy: none
+		sourceColumn: customers
+
+	/// Size band by customers, from config (D-063). Empty when the utility reports no customers.
+	column 'Size band'
+		dataType: string
+		lineageTag: d5c8294f-deb9-423b-8d6e-e9b747f3fcff
+		summarizeBy: none
+		sourceColumn: size_band
+		sortByColumn: 'Size band rank'
+
+	/// Order of the size band, 1 for the smallest.
+	column 'Size band rank'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 7594fdf8-e953-43b9-8391-164d433e47a8
+		summarizeBy: none
+		sourceColumn: size_band_rank
+
+	/// Minutes without power per customer in the year, major event days included.
+	column 'SAIDI with MED'
+		dataType: double
+		formatString: #,0.0
+		displayFolder: With major event days
+		lineageTag: 72733ed0-e382-4a7a-bc8a-faebecd9fb3c
+		summarizeBy: none
+		sourceColumn: saidi_with_med
+
+	/// Interruptions per customer in the year, major event days included.
+	column 'SAIFI with MED'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: With major event days
+		lineageTag: a1451268-69d8-430a-8e93-d0af07c6d5a8
+		summarizeBy: none
+		sourceColumn: saifi_with_med
+
+	/// Minutes without power per customer in the year, major event days left out.
+	column 'SAIDI without MED'
+		dataType: double
+		formatString: #,0.0
+		displayFolder: Without major event days
+		lineageTag: 7bdcc91e-c616-4dd8-86c5-e0426d3decbf
+		summarizeBy: none
+		sourceColumn: saidi_without_med
+
+	/// Interruptions per customer in the year, major event days left out.
+	column 'SAIFI without MED'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Without major event days
+		lineageTag: b9740d92-9148-4ee9-87ba-58fbee681317
+		summarizeBy: none
+		sourceColumn: saifi_without_med
+
+	/// Rank by SAIDI with MED within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+	column 'SAIDI with MED rank'
+		dataType: int64
+		formatString: 0
+		displayFolder: With major event days
+		lineageTag: f72840f1-7973-4203-b813-0b16373c0c0a
+		summarizeBy: none
+		sourceColumn: saidi_with_med_rank
+
+	/// Rank by SAIFI with MED within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+	column 'SAIFI with MED rank'
+		dataType: int64
+		formatString: 0
+		displayFolder: With major event days
+		lineageTag: bcbc5c9f-c022-4899-967b-0aae2c233cab
+		summarizeBy: none
+		sourceColumn: saifi_with_med_rank
+
+	/// Rank by SAIDI without MED within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+	column 'SAIDI without MED rank'
+		dataType: int64
+		formatString: 0
+		displayFolder: Without major event days
+		lineageTag: 34f834db-e9eb-4f70-b971-b05acfe20047
+		summarizeBy: none
+		sourceColumn: saidi_without_med_rank
+
+	/// Rank by SAIFI without MED within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+	column 'SAIFI without MED rank'
+		dataType: int64
+		formatString: 0
+		displayFolder: Without major event days
+		lineageTag: 4d69f4e2-c3af-49f7-ba7f-88507a9fafeb
+		summarizeBy: none
+		sourceColumn: saifi_without_med_rank
+
+	partition 'Utility Reliability' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\fct_utility_reliability.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"year", Int64.Type}, {"utility_number", Int64.Type}, {"state_abbr", type text}, {"reporting_standard", type text}, {"customers", Int64.Type}, {"size_band", type text}, {"size_band_rank", Int64.Type}, {"saidi_with_med", type number}, {"saifi_with_med", type number}, {"saidi_without_med", type number}, {"saifi_without_med", type number}, {"saidi_with_med_rank", Int64.Type}, {"saifi_with_med_rank", Int64.Type}, {"saidi_without_med_rank", Int64.Type}, {"saifi_without_med_rank", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,24 @@
+/// Slicer for the forecast measures. Remaining hours scores the time left after the prediction moment, Hours to T90 the time until 90% of the peak is back. It has no relationships (D-144).
+table 'Forecast Target'
+	lineageTag: dc204c1e-d2d7-4170-9f45-0e215050a75a
+
+	/// Remaining hours or Hours to T90. The forecast measures use Remaining hours when nothing is picked.
+	column Target
+		lineageTag: 63aed144-c5ef-443d-a82a-9568012b3a9c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Target]
+		sortByColumn: 'Target order'
+
+	/// Sort order of Target.
+	column 'Target order'
+		isHidden
+		lineageTag: dfc40e99-ccfe-4fb3-b698-04749ec0f46c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Target order]
+
+	partition 'Forecast Target' = calculated
+		mode: import
+		source = DATATABLE("Target", STRING, "Target order", INTEGER, {{"Remaining hours", 1}, {"Hours to T90", 2}})
+

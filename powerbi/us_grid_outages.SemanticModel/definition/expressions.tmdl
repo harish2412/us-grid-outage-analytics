@@ -1,0 +1,6 @@
+/// Folder that holds the exports from scripts/export_gold.py, with summary/ inside it. Change this one value to open the model on another machine (D-143).
+expression ExportFolder = "C:\Harish Projects\us-grid-outage-analytics\data\gold_exports" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: e477bf81-4126-4b4e-9862-187f2da1416c
+
+	annotation PBI_ResultType = Text
+

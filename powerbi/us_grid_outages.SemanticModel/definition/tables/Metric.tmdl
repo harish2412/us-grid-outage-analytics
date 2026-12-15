@@ -1,0 +1,46 @@
+/// Field parameter that switches a visual between customer-hours lost, outage hours per 1,000 customers, events and median restoration hours (D-144).
+table Metric
+	lineageTag: 6446182e-a1c8-4a2a-b4f0-0767adc3d409
+
+	/// Order of the choices in the slicer.
+	column 'Metric Order'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: b8499b75-d2fe-448d-89cc-566da1653f67
+		summarizeBy: none
+		sourceColumn: [Value3]
+
+	/// Reference to the measure behind each choice.
+	column 'Metric Fields'
+		dataType: string
+		isHidden
+		lineageTag: 45bc9105-e408-4187-8ef5-44ffd62a3923
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Metric Order'
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 3,
+				  "kind": 2
+				}
+
+	/// The measure the metric switch shows. Pick one in a slicer.
+	column Metric
+		dataType: string
+		lineageTag: 8a5bd4c8-f88a-4418-bfbd-3defaaf7bf05
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Metric Order'
+
+	partition Metric = calculated
+		mode: import
+		source =
+				{
+				    ("Customer-hours lost", NAMEOF('Metrics'[Customer Hours Lost]), 0),
+				    ("Outage hours per 1,000 customers", NAMEOF('Metrics'[Outage Hours per 1k Customers]), 1),
+				    ("Outage events", NAMEOF('Metrics'[Events]), 2),
+				    ("Median restoration hours", NAMEOF('Metrics'[Median Restoration Hours]), 3)
+				}
+

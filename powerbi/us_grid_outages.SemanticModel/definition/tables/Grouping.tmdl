@@ -1,0 +1,45 @@
+/// Field parameter that switches a visual's axis between state, census region and storm type (D-144).
+table Grouping
+	lineageTag: 1f494a64-72aa-419d-8c64-abb3d1007bd6
+
+	/// Order of the choices in the slicer.
+	column 'Grouping Order'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: aaec2d51-0ed5-4a2e-b04b-26552cfed5bb
+		summarizeBy: none
+		sourceColumn: [Value3]
+
+	/// Reference to the column behind each choice.
+	column 'Grouping Fields'
+		dataType: string
+		isHidden
+		lineageTag: 53bab462-fd7a-48d2-91b9-01c0799649fd
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Grouping Order'
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 3,
+				  "kind": 2
+				}
+
+	/// The column the grouping switch puts on the axis. Pick one in a slicer.
+	column Grouping
+		dataType: string
+		lineageTag: d0b8402a-67e1-48b8-9eae-61b53f44e1fe
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Grouping Order'
+
+	partition Grouping = calculated
+		mode: import
+		source =
+				{
+				    ("State", NAMEOF('States'[State]), 0),
+				    ("Census region", NAMEOF('States'[Census region]), 1),
+				    ("Storm type", NAMEOF('Storm Types'[Storm type]), 2)
+				}
+

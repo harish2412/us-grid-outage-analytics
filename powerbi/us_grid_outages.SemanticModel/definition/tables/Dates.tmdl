@@ -1,0 +1,105 @@
+/// One row per UTC day of the study years. The dbt dim_date runs on to the end of 2026 because some events end then, but every event and incident starts by 2025, so the extra days stay out and the year slicer has no blank member (D-143).
+table Dates
+	lineageTag: 1003cf0d-2662-4d95-b6de-d5c65634f0a7
+	dataCategory: Time
+
+	/// The day.
+	column Date
+		dataType: dateTime
+		isUnique
+		formatString: yyyy-mm-dd
+		lineageTag: 6efe7dd4-fada-4264-bda2-7080e3a1ec38
+		summarizeBy: none
+		sourceColumn: date_day
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	/// Calendar year.
+	column Year
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 330a5358-fc92-4fb1-ab8b-d70f8e6401a9
+		summarizeBy: sum
+		sourceColumn: year
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Quarter from 1 to 4.
+	column Quarter
+		dataType: int64
+		formatString: 0
+		lineageTag: 34afb1c0-54fd-476b-9be3-2fc5a1b334ab
+		summarizeBy: sum
+		sourceColumn: quarter
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Month from 1 to 12.
+	column Month
+		dataType: int64
+		formatString: 0
+		lineageTag: 33f70c92-7d72-4e64-8965-e66afa3c7ee7
+		summarizeBy: sum
+		sourceColumn: month
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Month name, like January.
+	column 'Month name'
+		dataType: string
+		lineageTag: 2a8abf3b-3da6-46d2-88c7-ac0d6c707f6d
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: Month
+
+	/// Day of the month from 1 to 31.
+	column 'Day of month'
+		dataType: int64
+		formatString: 0
+		lineageTag: c862f0cd-7de4-4dd2-8d3f-8266db8a1a18
+		summarizeBy: sum
+		sourceColumn: day_of_month
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Day of the week from 1 for Monday to 7 for Sunday.
+	column 'ISO day of week'
+		dataType: int64
+		formatString: 0
+		lineageTag: bbfdc320-42ac-43e1-9553-6ae09ff3258c
+		summarizeBy: sum
+		sourceColumn: iso_day_of_week
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Day name, like Monday.
+	column 'Day name'
+		dataType: string
+		lineageTag: e4c0d724-1d7d-424b-91bc-736994dd5a2c
+		summarizeBy: none
+		sourceColumn: day_name
+		sortByColumn: 'ISO day of week'
+
+	/// True on Saturday and Sunday.
+	column 'Is weekend'
+		dataType: boolean
+		lineageTag: 5307351b-0d6e-405c-82ed-6f1a3b49696a
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	partition Dates = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\dim_date.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"date_day", type date}, {"year", Int64.Type}, {"quarter", Int64.Type}, {"month", Int64.Type}, {"month_name", type text}, {"day_of_month", Int64.Type}, {"iso_day_of_week", Int64.Type}, {"day_name", type text}, {"is_weekend", type logical}}, "en-US"),
+				    StudyYears = List.Buffer(Years[year]),
+				    Kept = Table.SelectRows(Typed, each List.Contains(StudyYears, [year]))
+				in
+				    Kept
+
+	annotation PBI_ResultType = Table
+

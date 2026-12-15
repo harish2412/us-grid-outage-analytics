@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "us_grid_outages"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "0a4c51dd-7d9e-4440-95fe-a14fc83f011d"
+  }
+}

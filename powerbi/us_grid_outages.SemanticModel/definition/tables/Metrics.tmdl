@@ -1,0 +1,496 @@
+/// Holds the report measures. It has no data of its own (D-144).
+table Metrics
+	lineageTag: 9f454e90-a71f-488b-9771-adab1297e531
+
+	/// Customer-hours lost in the outage events in the current filters, capped at each county's customers (D-024).
+	measure 'Customer Hours Lost' = SUM('Outage Events'[Customer hours lost])
+		formatString: #,0
+		displayFolder: Outages
+		lineageTag: d49e7db6-44de-4b62-84dc-b1354b28c75d
+
+	/// Number of county outage events in the current filters.
+	measure Events = COUNTROWS('Outage Events')
+		formatString: #,0
+		displayFolder: Outages
+		lineageTag: b6291139-2da4-446d-ae23-d74918fc25e7
+
+	/// County, state and event ID of the event with the most customer-hours in the current filters. Ties go to the lower event ID, as in Q1.
+	measure 'Worst Event' =
+			VAR TopEvent =
+			    TOPN(1, 'Outage Events', 'Outage Events'[Customer hours lost], DESC, 'Outage Events'[Event ID], ASC)
+			VAR EventId = MAXX(TopEvent, 'Outage Events'[Event ID])
+			VAR CountyCode = MAXX(TopEvent, 'Outage Events'[FIPS code])
+			VAR CountyName = LOOKUPVALUE(Counties[County], Counties[FIPS code], CountyCode)
+			VAR StateCode = MAXX(TopEvent, 'Outage Events'[State abbr])
+			RETURN
+			    IF(NOT ISBLANK(EventId), CountyName & ", " & StateCode & " (" & EventId & ")")
+		displayFolder: Outages
+		lineageTag: d565ab2d-7774-46ff-ac77-16bd578204a3
+
+	/// Customer-hours of the event that Worst Event names.
+	measure 'Worst Event Customer Hours' =
+			MAXX(
+			    TOPN(1, 'Outage Events', 'Outage Events'[Customer hours lost], DESC, 'Outage Events'[Event ID], ASC),
+			    'Outage Events'[Customer hours lost]
+			)
+		formatString: #,0
+		displayFolder: Outages
+		lineageTag: 6f323688-328c-4ffb-bbbc-929c2eb31b0b
+
+	/// Customer-hours lost per 1,000 customers per year. It reads County Years when counties are filtered and State Years otherwise, so Puerto Rico stays capped at the island total (D-073). Grouped by storm type, it counts only events in counties with a denominator.
+	measure 'Outage Hours per 1k Customers' =
+			VAR ByCounty = ISFILTERED(Counties)
+			VAR ByStorm = ISFILTERED('Storm Types')
+			VAR Customers =
+			    IF(ByCounty, SUM('County Years'[Customers]), SUM('State Years'[Customers]))
+			VAR Hours =
+			    SWITCH(
+			        TRUE(),
+			        ByStorm,
+			            CALCULATE(
+			                [Customer Hours Lost],
+			                KEEPFILTERS(NOT ISBLANK('Outage Events'[County customers]))
+			            ),
+			        ByCounty,
+			            CALCULATE(
+			                SUM('County Years'[Customer hours lost]),
+			                KEEPFILTERS(NOT ISBLANK('County Years'[Customers]))
+			            ),
+			        SUM('State Years'[Customer hours lost])
+			    )
+			RETURN
+			    DIVIDE(Hours, Customers) * 1000
+		formatString: #,0.0
+		displayFolder: Normalized
+		lineageTag: 578ac3ca-d438-4dea-9d10-ed651fec9303
+
+	/// Customer-hours lost per 1,000 customers in the fixed cohort, the same 3,001 counties every year, so years compare without coverage growth (D-108).
+	measure 'Fixed Cohort Hours per 1k' =
+			CALCULATE(
+			    DIVIDE(SUM('Year Totals'[Customer hours lost]), SUM('Year Totals'[Customers])) * 1000,
+			    KEEPFILTERS('Year Totals'[County set] = "fixed_cohort")
+			)
+		formatString: #,0.0
+		displayFolder: Normalized
+		lineageTag: 83963047-1df6-4467-be9a-3da5f1e9db34
+
+	/// Fixed Cohort Hours per 1k over its value in the first study year, the times 2022 column of Q2.
+	measure 'Fixed-Cohort Ratio to First Year' =
+			VAR FirstYear = CALCULATE(MIN(Years[Year]), REMOVEFILTERS(Years))
+			VAR FirstValue =
+			    CALCULATE([Fixed Cohort Hours per 1k], REMOVEFILTERS(Years), Years[Year] = FirstYear)
+			RETURN
+			    DIVIDE([Fixed Cohort Hours per 1k], FirstValue)
+		formatString: 0.00
+		displayFolder: Normalized
+		lineageTag: 64459028-9ecd-4973-b756-06bf489eb846
+
+	/// Change in Fixed Cohort Hours per 1k against the year before, for one selected year.
+	measure 'Fixed-Cohort YoY Change' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR Previous =
+			    CALCULATE([Fixed Cohort Hours per 1k], REMOVEFILTERS(Years), Years[Year] = ThisYear - 1)
+			RETURN
+			    IF(NOT ISBLANK(ThisYear), DIVIDE([Fixed Cohort Hours per 1k] - Previous, Previous))
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Normalized
+		lineageTag: 1184d304-0e63-4c24-8a15-6a34398f45ad
+
+	/// Share of customer-hours lost in events that a NOAA storm explains (D-068).
+	measure 'Matched to Storm %' =
+			DIVIDE(
+			    CALCULATE([Customer Hours Lost], KEEPFILTERS('Outage Events'[Is matched] = TRUE())),
+			    [Customer Hours Lost]
+			)
+		formatString: 0.0%
+		displayFolder: Storms
+		lineageTag: 108f359b-c845-48ba-aef8-87565fc4f927
+
+	/// Events whose duration can be trusted, leaving out possible frozen feeds and events with empty 2025 slots (D-044, D-104).
+	measure 'Usable Events' =
+			CALCULATE(
+			    COUNTROWS('Outage Events'),
+			    KEEPFILTERS('Outage Events'[Possible frozen feed] = FALSE()),
+			    KEEPFILTERS('Outage Events'[Empty hours] = 0)
+			)
+		formatString: #,0
+		displayFolder: Restoration
+		lineageTag: 6bd8a9f0-790b-402f-8d44-b51da452f0c4
+
+	/// Median event duration in hours over usable events, as in Q4.
+	measure 'Median Restoration Hours' =
+			CALCULATE(
+			    MEDIAN('Outage Events'[Duration hours]),
+			    KEEPFILTERS('Outage Events'[Possible frozen feed] = FALSE()),
+			    KEEPFILTERS('Outage Events'[Empty hours] = 0)
+			)
+		formatString: #,0.00
+		displayFolder: Restoration
+		lineageTag: 32fc0624-b1f5-42c9-86ac-c48698cefdc5
+
+	/// 90th percentile of event duration in hours over usable events, as in Q4.
+	measure 'P90 Restoration Hours' =
+			CALCULATE(
+			    PERCENTILE.INC('Outage Events'[Duration hours], 0.9),
+			    KEEPFILTERS('Outage Events'[Possible frozen feed] = FALSE()),
+			    KEEPFILTERS('Outage Events'[Empty hours] = 0)
+			)
+		formatString: #,0.00
+		displayFolder: Restoration
+		lineageTag: 4850b09f-fa9e-47b1-936e-a9fb0ff6b508
+
+	/// Median hours from the peak until 90% of the peak is back, over usable events that reach it (D-131).
+	measure 'T90 Hours' =
+			CALCULATE(
+			    MEDIAN('Outage Events'[T90 hours]),
+			    KEEPFILTERS('Outage Events'[Possible frozen feed] = FALSE()),
+			    KEEPFILTERS('Outage Events'[Empty hours] = 0)
+			)
+		formatString: #,0.00
+		displayFolder: Restoration
+		lineageTag: 5b767aaf-e9e6-43e2-a50f-ac78bcc50ead
+
+	/// 90th percentile of T90 hours over usable events that reach it.
+	measure 'P90 T90 Hours' =
+			CALCULATE(
+			    PERCENTILE.INC('Outage Events'[T90 hours], 0.9),
+			    KEEPFILTERS('Outage Events'[Possible frozen feed] = FALSE()),
+			    KEEPFILTERS('Outage Events'[Empty hours] = 0)
+			)
+		formatString: #,0.00
+		displayFolder: Restoration
+		lineageTag: 6d444557-d3e7-40e8-9452-bd97441d153c
+
+	/// One utility row's SAIDI with major event days over the median of its peers, same year, standard and size band, with at least five peers, as in Q5.
+	measure 'Utility SAIDI vs Peer Median' =
+			VAR OneRow = COUNTROWS('Utility Reliability') = 1
+			VAR PeerYear = SELECTEDVALUE('Utility Reliability'[Year])
+			VAR PeerStandard = SELECTEDVALUE('Utility Reliability'[Reporting standard])
+			VAR PeerBand = SELECTEDVALUE('Utility Reliability'[Size band])
+			VAR UtilitySaidi = SELECTEDVALUE('Utility Reliability'[SAIDI with MED])
+			-- MEDIANX over table rows counts a blank SAIDI as a value, so blank rows go first
+			VAR Peers =
+			    CALCULATETABLE(
+			        'Utility Reliability',
+			        REMOVEFILTERS(),
+			        'Utility Reliability'[Year] = PeerYear,
+			        'Utility Reliability'[Reporting standard] = PeerStandard,
+			        'Utility Reliability'[Size band] = PeerBand,
+			        NOT ISBLANK('Utility Reliability'[SAIDI with MED])
+			    )
+			VAR PeerMedian = MEDIANX(Peers, 'Utility Reliability'[SAIDI with MED])
+			RETURN
+			    IF(
+			        OneRow && NOT ISBLANK(PeerStandard) && NOT ISBLANK(PeerBand) && COUNTROWS(Peers) >= 5,
+			        DIVIDE(UtilitySaidi, PeerMedian)
+			    )
+		formatString: 0.00
+		displayFolder: Utilities
+		lineageTag: aaa653ae-5696-4a56-8324-d2a81621a757
+
+	/// The same ratio with major event days left out, over the same peer groups.
+	measure 'Utility SAIDI vs Peer Median without MED' =
+			VAR OneRow = COUNTROWS('Utility Reliability') = 1
+			VAR PeerYear = SELECTEDVALUE('Utility Reliability'[Year])
+			VAR PeerStandard = SELECTEDVALUE('Utility Reliability'[Reporting standard])
+			VAR PeerBand = SELECTEDVALUE('Utility Reliability'[Size band])
+			VAR UtilitySaidi = SELECTEDVALUE('Utility Reliability'[SAIDI without MED])
+			VAR PeerRows =
+			    CALCULATETABLE(
+			        'Utility Reliability',
+			        REMOVEFILTERS(),
+			        'Utility Reliability'[Year] = PeerYear,
+			        'Utility Reliability'[Reporting standard] = PeerStandard,
+			        'Utility Reliability'[Size band] = PeerBand
+			    )
+			-- The peer group is the same as with major event days, so its size counts SAIDI with MED
+			VAR PeerCount = COUNTROWS(FILTER(PeerRows, NOT ISBLANK('Utility Reliability'[SAIDI with MED])))
+			VAR PeerMedian =
+			    MEDIANX(FILTER(PeerRows, NOT ISBLANK('Utility Reliability'[SAIDI without MED])), 'Utility Reliability'[SAIDI without MED])
+			RETURN
+			    IF(
+			        OneRow && NOT ISBLANK(PeerStandard) && NOT ISBLANK(PeerBand) && PeerCount >= 5,
+			        DIVIDE(UtilitySaidi, PeerMedian)
+			    )
+		formatString: 0.00
+		displayFolder: Utilities
+		lineageTag: 0a9cfdb4-a8fc-4a3b-8647-5f3d7e1ef2ef
+
+	/// Share of utility rows whose SAIDI with major event days is more than twice their peer median.
+	measure 'Share Above Twice Peer Median' =
+			VAR Ratios =
+			    ADDCOLUMNS(
+			        SUMMARIZE(
+			            'Utility Reliability',
+			            'Utility Reliability'[Year],
+			            'Utility Reliability'[Utility number],
+			            'Utility Reliability'[State abbr]
+			        ),
+			        "@Ratio", [Utility SAIDI vs Peer Median]
+			    )
+			RETURN
+			    DIVIDE(COUNTROWS(FILTER(Ratios, [@Ratio] > 2)), COUNTROWS(FILTER(Ratios, NOT ISBLANK([@Ratio]))))
+		formatString: 0.0%
+		displayFolder: Utilities
+		lineageTag: dc2fca48-4690-484b-8678-fcf7b24ca7b0
+
+	/// Share of utility rows whose SAIDI without major event days is more than twice their peer median.
+	measure 'Share Above Twice Peer Median without MED' =
+			VAR Ratios =
+			    ADDCOLUMNS(
+			        SUMMARIZE(
+			            'Utility Reliability',
+			            'Utility Reliability'[Year],
+			            'Utility Reliability'[Utility number],
+			            'Utility Reliability'[State abbr]
+			        ),
+			        "@Ratio", [Utility SAIDI vs Peer Median without MED]
+			    )
+			RETURN
+			    DIVIDE(COUNTROWS(FILTER(Ratios, [@Ratio] > 2)), COUNTROWS(FILTER(Ratios, NOT ISBLANK([@Ratio]))))
+		formatString: 0.0%
+		displayFolder: Utilities
+		lineageTag: f54cf0a5-fb22-4e28-a0ba-c550b932192e
+
+	/// 2025 events scored for the picked target and model, the ones whose actual hours are known. LightGBM when no model is picked.
+	measure 'Forecast Events' =
+			VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours"
+			VAR UseMain = NOT ISFILTERED(Forecasts[Model])
+			VAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = "lightgbm")
+			RETURN
+			    IF(
+			        IsRemaining,
+			        CALCULATE(COUNTROWS(Forecasts), KEEPFILTERS(PickedModels), KEEPFILTERS(Forecasts[Remaining observed] = TRUE())),
+			        CALCULATE(
+			            COUNTROWS(Forecasts),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),
+			            KEEPFILTERS(Forecasts[T90 observed] = TRUE())
+			        )
+			    )
+		formatString: #,0
+		displayFolder: Forecast
+		lineageTag: cc7d7dac-3a99-434d-a768-4867f783e544
+
+	/// Share of scored events whose actual hours came at or under the calibrated p90, with each storm type's shifts (D-140). The target is 90%.
+	measure 'Forecast p90 Coverage' =
+			VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours"
+			VAR UseMain = NOT ISFILTERED(Forecasts[Model])
+			VAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = "lightgbm")
+			RETURN
+			    IF(
+			        IsRemaining,
+			        CALCULATE(
+			            DIVIDE(
+			                COUNTROWS(FILTER(Forecasts, Forecasts[Actual remaining hours] <= Forecasts[Remaining P90])),
+			                COUNTROWS(Forecasts)
+			            ),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[Remaining observed] = TRUE())
+			        ),
+			        CALCULATE(
+			            DIVIDE(
+			                COUNTROWS(FILTER(Forecasts, Forecasts[Actual hours to T90] <= Forecasts[T90 P90])),
+			                COUNTROWS(Forecasts)
+			            ),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),
+			            KEEPFILTERS(Forecasts[T90 observed] = TRUE())
+			        )
+			    )
+		formatString: 0.0%
+		displayFolder: Forecast
+		lineageTag: dbb7139a-57f4-4a0b-bd68-e0ddc02965ab
+
+	/// The same coverage with one conformal shift for all events, as before D-140, for comparison.
+	measure 'Forecast p90 Coverage One Shift' =
+			VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours"
+			VAR UseMain = NOT ISFILTERED(Forecasts[Model])
+			VAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = "lightgbm")
+			RETURN
+			    IF(
+			        IsRemaining,
+			        CALCULATE(
+			            DIVIDE(
+			                COUNTROWS(FILTER(Forecasts, Forecasts[Actual remaining hours] <= Forecasts[Remaining P90 single shift])),
+			                COUNTROWS(Forecasts)
+			            ),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[Remaining observed] = TRUE())
+			        ),
+			        CALCULATE(
+			            DIVIDE(
+			                COUNTROWS(FILTER(Forecasts, Forecasts[Actual hours to T90] <= Forecasts[T90 P90 single shift])),
+			                COUNTROWS(Forecasts)
+			            ),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),
+			            KEEPFILTERS(Forecasts[T90 observed] = TRUE())
+			        )
+			    )
+		formatString: 0.0%
+		displayFolder: Forecast
+		lineageTag: f1383af1-11d8-4c7c-b2fd-9b8163516d16
+
+	/// Median absolute gap in hours between the p50 forecast and the actual hours over scored events.
+	measure 'Forecast Median Error' =
+			VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours"
+			VAR UseMain = NOT ISFILTERED(Forecasts[Model])
+			VAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = "lightgbm")
+			RETURN
+			    IF(
+			        IsRemaining,
+			        CALCULATE(
+			            MEDIANX(Forecasts, ABS(Forecasts[Remaining P50] - Forecasts[Actual remaining hours])),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[Remaining observed] = TRUE())
+			        ),
+			        CALCULATE(
+			            MEDIANX(Forecasts, ABS(Forecasts[T90 P50] - Forecasts[Actual hours to T90])),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),
+			            KEEPFILTERS(Forecasts[T90 observed] = TRUE())
+			        )
+			    )
+		formatString: #,0.00
+		displayFolder: Forecast
+		lineageTag: 09f787e3-bdf4-410f-9959-35465c744fa9
+
+	/// Mean absolute gap between the logs of the p50 forecast and the actual hours, the error the models are tuned on.
+	measure 'Forecast Mean Log Error' =
+			VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours"
+			VAR UseMain = NOT ISFILTERED(Forecasts[Model])
+			VAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = "lightgbm")
+			RETURN
+			    IF(
+			        IsRemaining,
+			        CALCULATE(
+			            AVERAGEX(Forecasts, ABS(LN(Forecasts[Remaining P50]) - LN(Forecasts[Actual remaining hours]))),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[Remaining observed] = TRUE())
+			        ),
+			        CALCULATE(
+			            AVERAGEX(Forecasts, ABS(LN(Forecasts[T90 P50]) - LN(Forecasts[Actual hours to T90]))),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),
+			            KEEPFILTERS(Forecasts[T90 observed] = TRUE())
+			        )
+			    )
+		formatString: 0.000
+		displayFolder: Forecast
+		lineageTag: 18b010a0-2e8a-4ce2-888c-cfa239ab1c7e
+
+	/// [1] when the selection holds the Beryl events in Harris or Montgomery, Texas, which NOAA filed no storm record for.
+	measure 'Footnote Beryl' =
+			VAR Hits =
+			    CALCULATE(
+			        COUNTROWS('Outage Events'),
+			        KEEPFILTERS('Outage Events'[Event ID] IN {"48201-202407081415", "48339-202407081015"})
+			    )
+			RETURN
+			    IF(Hits > 0, "[1]")
+		displayFolder: Footnotes
+		lineageTag: f4784420-8aa4-4b8c-88c4-4cde922c57f0
+
+	/// [2] when the selection holds an unverified event, today the Los Angeles event of January 2025 (D-141).
+	measure 'Footnote Unverified' =
+			VAR Hits =
+			    CALCULATE(COUNTROWS('Outage Events'), KEEPFILTERS('Outage Events'[Is unverified] = TRUE()))
+			RETURN
+			    IF(Hits > 0, "[2]")
+		displayFolder: Footnotes
+		lineageTag: 4e5aa935-6a84-41e3-a186-f4f04057c431
+
+	/// [3] when the selection holds events in the Puerto Rico LUMA regions (D-033, D-073).
+	measure 'Footnote Puerto Rico' =
+			VAR Hits =
+			    CALCULATE(COUNTROWS('Outage Events'), KEEPFILTERS(Counties[Geography type] = "pr_region"))
+			RETURN
+			    IF(Hits > 0, "[3]")
+		displayFolder: Footnotes
+		lineageTag: 8696fc6d-07d6-425d-9e44-169afdca2b0d
+
+	/// [4] when the selection holds events in Connecticut's planning regions (D-105).
+	measure 'Footnote Connecticut' =
+			VAR Hits =
+			    CALCULATE(COUNTROWS('Outage Events'), KEEPFILTERS(Counties[Geography type] = "ct_planning_region"))
+			RETURN
+			    IF(Hits > 0, "[4]")
+		displayFolder: Footnotes
+		lineageTag: c9b2c579-0b95-4757-981f-4101188c9a50
+
+	/// All footnote markers that apply to the selection, for titles and cards.
+	measure 'Footnote Markers' = [Footnote Beryl] & [Footnote Unverified] & [Footnote Puerto Rico] & [Footnote Connecticut]
+		displayFolder: Footnotes
+		lineageTag: 00ff8b02-9240-48ac-adcd-a85a13c70074
+
+	/// The footnotes that apply to the selection, one per line, for the footnote strip of each page.
+	measure 'Footnote Text' =
+			VAR Lines =
+			    {
+			        ([Footnote Beryl], 1, "[1] Beryl, July 2024. NOAA filed no storm record for Harris and Montgomery, so these events count as unmatched."),
+			        ([Footnote Unverified], 2, "[2] Los Angeles, January 2025. Seven readings of about 1.71 million have no utility figure behind them. The event stays in every total and is marked unverified (D-141)."),
+			        ([Footnote Puerto Rico], 3, "[3] Puerto Rico is reported by LUMA region. State figures cap the regions at the island total (D-073)."),
+			        ([Footnote Connecticut], 4, "[4] Connecticut reports by planning region from 2025, and its customers count once in state figures (D-105).")
+			    }
+			RETURN
+			    CONCATENATEX(FILTER(Lines, NOT ISBLANK([Value1])), [Value3], UNICHAR(10), [Value2], ASC)
+		displayFolder: Footnotes
+		lineageTag: 9928dad5-9d6f-4714-9b22-d9ae19148e98
+
+	/// The years in the current filters as text, like 2024 or 2022 to 2025.
+	measure 'Selected Years Text' =
+			VAR FirstYear = MIN(Years[Year])
+			VAR LastYear = MAX(Years[Year])
+			VAR Picked = COUNTROWS(VALUES(Years[Year]))
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        Picked = 1, FORMAT(FirstYear, "0"),
+			        Picked = LastYear - FirstYear + 1, FORMAT(FirstYear, "0") & " to " & FORMAT(LastYear, "0"),
+			        CONCATENATEX(VALUES(Years[Year]), FORMAT(Years[Year], "0"), ", ", Years[Year], ASC)
+			    )
+		displayFolder: Titles
+		lineageTag: e811d6a1-4f29-4259-bda0-961a454f973a
+
+	/// The states or census regions in the current filters as text, or all states and territories.
+	measure 'Selected Region Text' =
+			VAR StateCount = COUNTROWS(VALUES(States[State]))
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        ISFILTERED(States[State]) && StateCount <= 3,
+			            CONCATENATEX(VALUES(States[State]), States[State], ", ", States[State], ASC),
+			        ISFILTERED(States[State]), FORMAT(StateCount, "0") & " states",
+			        ISFILTERED(States[Census region]),
+			            CONCATENATEX(VALUES(States[Census region]), States[Census region], ", ", States[Census region], ASC),
+			        "all states and territories"
+			    )
+		displayFolder: Titles
+		lineageTag: ef3611b7-5c8b-4a89-959b-eff48bc542de
+
+	/// Dynamic title for the metric switch visual. It names the picked metric, grouping, years and region, and adds the footnote markers.
+	measure 'Title Metric by Grouping' =
+			VAR MetricName = SELECTEDVALUE('Metric'[Metric], "Customer-hours lost")
+			VAR GroupingName = LOWER(SELECTEDVALUE('Grouping'[Grouping], "State"))
+			RETURN
+			    MetricName & " by " & GroupingName & ", " & [Selected Years Text] & ", " & [Selected Region Text] & " " & [Footnote Markers]
+		displayFolder: Titles
+		lineageTag: ea68f497-a7d9-4be9-a336-a13d5179773d
+
+	/// Subtitle for the header band of every page, the years and region in the filters.
+	measure 'Title Page' = [Selected Years Text] & " · " & [Selected Region Text]
+		displayFolder: Titles
+		lineageTag: 9c6c4559-ee86-40b4-be61-17f8e81da6ef
+
+	/// Empty column the measure table needs.
+	column Placeholder
+		isHidden
+		lineageTag: 6364dc92-d76c-4bfb-a813-3a5f6f182fda
+		isNameInferred
+		sourceColumn: [Placeholder]
+
+	partition Metrics = calculated
+		mode: import
+		source = ROW("Placeholder", BLANK())
+

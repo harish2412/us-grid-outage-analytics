@@ -1,0 +1,277 @@
+/// Restoration forecasts for 2025, one row per event in scope and model, from fct_restoration_predictions (D-138, D-140). Hours run from the prediction moment, two hours after the event starts.
+table Forecasts
+	lineageTag: 15429813-2d94-420f-ab41-90116aaa0e41
+
+	/// The event, as in Outage Events.
+	column 'Event ID'
+		dataType: string
+		isHidden
+		lineageTag: 11ef3e56-b614-48ad-951e-187babc9b2e7
+		summarizeBy: none
+		sourceColumn: event_id
+
+	/// County of the event.
+	column 'FIPS code'
+		dataType: string
+		isHidden
+		lineageTag: 9ba09b3a-30f3-4f22-a5cf-5e913b83366c
+		summarizeBy: none
+		sourceColumn: fips_code
+
+	/// State of the event.
+	column 'State abbr'
+		dataType: string
+		isHidden
+		lineageTag: d54759fd-fd44-43e3-b0d5-ffb35a5aa739
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// UTC year of the event start, 2025 for every row.
+	column Year
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: b079e443-94d0-4a37-9cde-ff9afb429479
+		summarizeBy: none
+		sourceColumn: year
+
+	/// Slot of the first qualifying reading, in UTC.
+	column 'Event start'
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: e8fd96e6-e46c-468c-ab48-7cb613dfe2cb
+		summarizeBy: none
+		sourceColumn: event_start
+
+	/// The prediction moment, event start plus two hours, in UTC.
+	column 'Prediction at'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 52ea8ee8-b1b6-416a-b227-e5411c23026f
+		summarizeBy: none
+		sourceColumn: prediction_at
+
+	/// baseline, ridge, random_forest, lightgbm or xgboost_aft. LightGBM is the main model.
+	column Model
+		dataType: string
+		lineageTag: fadb4c10-3bd1-423f-b286-10f6e27879dd
+		summarizeBy: none
+		sourceColumn: model
+
+	/// True for a possible frozen feed or an event with empty slots. Its actual hours cannot be trusted (D-136).
+	column 'Is suspect'
+		dataType: boolean
+		lineageTag: 5b0beb87-390e-42de-8d8c-0166eaeb5367
+		summarizeBy: none
+		sourceColumn: is_suspect
+
+	/// Most severe NOAA storm type matched to the county that began before the moment, or none.
+	column 'Storm type so far'
+		dataType: string
+		displayFolder: Inputs
+		lineageTag: 85e88cac-540e-497e-931f-3cb02f69508f
+		summarizeBy: none
+		sourceColumn: storm_type_so_far
+
+	/// Census region of the county, or Territory.
+	column 'Census region'
+		dataType: string
+		displayFolder: Inputs
+		lineageTag: 7cf7f67b-901b-4883-b379-70833d4bb752
+		summarizeBy: none
+		sourceColumn: census_region
+
+	/// Most customers out in the eight readings before the moment.
+	column 'Peak so far'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Inputs
+		lineageTag: a2783017-9037-4248-bc46-68fc36eeaee4
+		summarizeBy: none
+		sourceColumn: peak_so_far
+
+	/// Band of the peak so far, under 1,000, 1,000 to 9,999 or 10,000 or more.
+	column 'Size band'
+		dataType: string
+		displayFolder: Inputs
+		lineageTag: 1ff0c168-6aa8-4314-9cf1-bd362b1f3787
+		summarizeBy: none
+		sourceColumn: size_band
+
+	/// Hours the event lasted after the moment.
+	column 'Actual remaining hours'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: 0860a3b4-873d-447e-a6ac-65d62e8f13f7
+		summarizeBy: none
+		sourceColumn: actual_remaining_hours
+
+	/// False when the end of the data cut the event off, so the actual is a lower bound.
+	column 'Remaining observed'
+		dataType: boolean
+		displayFolder: Remaining hours
+		lineageTag: b644e623-f763-432d-b58b-7d2fe43609c6
+		summarizeBy: none
+		sourceColumn: remaining_observed
+
+	/// False when T90 came at or before the moment. The T90 columns are then empty.
+	column 'T90 in scope'
+		dataType: boolean
+		displayFolder: Hours to T90
+		lineageTag: ad8c9697-7466-4a72-901f-2bb7b385d5f8
+		summarizeBy: none
+		sourceColumn: t90_in_scope
+
+	/// Hours from the moment until 90% of the peak was back.
+	column 'Actual hours to T90'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: 8de77604-e64a-42c8-9753-a4920e150829
+		summarizeBy: none
+		sourceColumn: actual_hours_to_t90
+
+	/// False when T90 never came, so the actual is a lower bound.
+	column 'T90 observed'
+		dataType: boolean
+		displayFolder: Hours to T90
+		lineageTag: 0782c3e8-166a-4fd4-9353-f4df912a4fe7
+		summarizeBy: none
+		sourceColumn: t90_observed
+
+	/// Calibrated p10 of remaining hours, with the storm type's conformal shift (D-140).
+	column 'Remaining P10'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: 272c0b25-b00e-4f51-9a61-c225792094f5
+		summarizeBy: none
+		sourceColumn: remaining_p10
+
+	/// p50 of remaining hours, the middle guess. It is never shifted.
+	column 'Remaining P50'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: 877dc054-1cf4-4172-88a1-0fa07ff66b71
+		summarizeBy: none
+		sourceColumn: remaining_p50
+
+	/// Calibrated p90 of remaining hours, with the storm type's conformal shift (D-140).
+	column 'Remaining P90'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: 0a6c165d-7c50-4123-8fe7-5448c8a434ac
+		summarizeBy: none
+		sourceColumn: remaining_p90
+
+	/// The model's own p10 of remaining hours, before any shift.
+	column 'Remaining P10 raw'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: 7a33ec1b-77b4-4588-b03a-c6644035588d
+		summarizeBy: none
+		sourceColumn: remaining_p10_raw
+
+	/// The model's own p90 of remaining hours, before any shift.
+	column 'Remaining P90 raw'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: fd9d404c-bb6f-4ea8-9484-3a6bde8549d1
+		summarizeBy: none
+		sourceColumn: remaining_p90_raw
+
+	/// p10 of remaining hours with one shift for all events, as before D-140.
+	column 'Remaining P10 single shift'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: e0ea54a6-aaba-4e54-8a2b-6cea7073077f
+		summarizeBy: none
+		sourceColumn: remaining_p10_single_shift
+
+	/// p90 of remaining hours with one shift for all events, as before D-140.
+	column 'Remaining P90 single shift'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Remaining hours
+		lineageTag: 5156dd88-7223-4ffd-8705-600648592ca7
+		summarizeBy: none
+		sourceColumn: remaining_p90_single_shift
+
+	/// Calibrated p10 of hours to T90, with the storm type's conformal shift (D-140).
+	column 'T90 P10'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: 42f53744-804d-4bee-8a22-5c7bb42e1a58
+		summarizeBy: none
+		sourceColumn: t90_p10
+
+	/// p50 of hours to T90. It is never shifted.
+	column 'T90 P50'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: 1d93fa92-9a41-4ff3-aff0-7e9854f27297
+		summarizeBy: none
+		sourceColumn: t90_p50
+
+	/// Calibrated p90 of hours to T90, with the storm type's conformal shift (D-140).
+	column 'T90 P90'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: 6538f5f1-461f-4534-a6c8-1642439c830d
+		summarizeBy: none
+		sourceColumn: t90_p90
+
+	/// The model's own p10 of hours to T90, before any shift.
+	column 'T90 P10 raw'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: 51f876f9-cd08-4f5f-8b7c-1a70f9a28ab0
+		summarizeBy: none
+		sourceColumn: t90_p10_raw
+
+	/// The model's own p90 of hours to T90, before any shift.
+	column 'T90 P90 raw'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: 64ee61c2-aba2-43c3-b7c8-c2d35a1efb23
+		summarizeBy: none
+		sourceColumn: t90_p90_raw
+
+	/// p10 of hours to T90 with one shift for all events, as before D-140.
+	column 'T90 P10 single shift'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: fcdf54e2-4c55-4009-973a-4702ecf1929f
+		summarizeBy: none
+		sourceColumn: t90_p10_single_shift
+
+	/// p90 of hours to T90 with one shift for all events, as before D-140.
+	column 'T90 P90 single shift'
+		dataType: double
+		formatString: #,0.00
+		displayFolder: Hours to T90
+		lineageTag: 32cb17cd-c413-4a55-a376-f0a908cb0fc6
+		summarizeBy: none
+		sourceColumn: t90_p90_single_shift
+
+	partition Forecasts = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(ExportFolder & "\fct_restoration_predictions.parquet"))
+				in
+				    Source
+

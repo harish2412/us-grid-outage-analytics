@@ -1,0 +1,40 @@
+/// The NOAA storm types that explain at least one outage event, in their severity order, plus unmatched for events no storm explains (D-068 to D-070).
+table 'Storm Types'
+	lineageTag: 4e372206-21c6-40c6-af0d-620a35a3a02b
+
+	/// Place in the severity order in config. 1 is the most severe and wins when several storms match one event. Empty for unmatched.
+	column 'Severity rank'
+		dataType: int64
+		formatString: 0
+		lineageTag: 84a88e5f-16fa-4418-bdc0-3267aa11e747
+		summarizeBy: none
+		sourceColumn: severity_rank
+
+	/// NOAA event type, like Thunderstorm Wind, or unmatched.
+	column 'Storm type'
+		dataType: string
+		lineageTag: e2c26370-6a48-4478-add9-e4a5580f968c
+		summarizeBy: none
+		sourceColumn: storm_event_type
+		sortByColumn: 'Severity rank'
+
+	/// False only for unmatched.
+	column 'Is storm'
+		dataType: boolean
+		lineageTag: 2875c5e8-4c5f-44e5-9bdc-68e43abb2b71
+		summarizeBy: none
+		sourceColumn: is_storm
+
+	partition 'Storm Types' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\dim_event_type.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"storm_event_type", type text}, {"severity_rank", Int64.Type}, {"is_storm", type logical}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

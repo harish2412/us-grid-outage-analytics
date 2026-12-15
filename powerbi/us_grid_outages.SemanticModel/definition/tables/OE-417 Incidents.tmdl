@@ -1,0 +1,169 @@
+/// One row per DOE-417 incident and state it names, from fct_oe417_incident. Utilities file these reports themselves. Customers affected and demand loss belong to the whole incident and repeat on each of its state rows, so never add them across the rows of one incident (D-064).
+table 'OE-417 Incidents'
+	lineageTag: 0acade01-e718-40f7-b27f-1ec3140b1d54
+
+	/// Incident number from the DOE-417 summary, like 2025-0013.
+	column 'Incident ID'
+		dataType: string
+		lineageTag: 62823376-7bc4-4fb4-9fee-24c9b11a7736
+		summarizeBy: none
+		sourceColumn: incident_id
+
+	/// A state the incident names. Empty when the area names no state and no single-state utility (D-080, D-083).
+	column 'State abbr'
+		dataType: string
+		isHidden
+		lineageTag: a45cd1a7-3223-4641-8b6b-c5712d3a5fef
+		summarizeBy: none
+		sourceColumn: state_abbr
+
+	/// Year of the DOE-417 summary the incident comes from, the key to Years. 50 incidents give no start date, so the year and not the date links them (D-143).
+	column Year
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a494d9a7-5a49-4e0a-be71-f78e2d9e4d81
+		summarizeBy: sum
+		sourceColumn: year
+
+		annotation SummarizationSetBy = Automatic
+
+	/// UTC day the incident started. Empty when the summary gives no start.
+	column 'Start date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 610594b3-ad32-4c9f-9a8d-ddf36f26977f
+		summarizeBy: none
+		sourceColumn: start_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	/// Start time in UTC, converted from local time in an assumed zone (D-064).
+	column 'Start UTC'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 2ee10907-9bf4-4928-b158-7b0d158e6d70
+		summarizeBy: none
+		sourceColumn: start_utc
+
+	/// Restore time in UTC. Empty when the summary gives none or it came before the start (D-109).
+	column 'Restore UTC'
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 900d0ca0-1b25-4fbd-9387-6eec0e7c2166
+		summarizeBy: none
+		sourceColumn: restore_utc
+
+	/// True when the restore time is known.
+	column 'Restore known'
+		dataType: boolean
+		lineageTag: a7cdc8d6-7335-486e-a92e-fb860f460e4b
+		summarizeBy: none
+		sourceColumn: restore_known
+
+	/// True when the incident names states in more than one time zone, so its UTC times may be off by an hour or more.
+	column 'Times approximate'
+		dataType: boolean
+		lineageTag: 750a8f6f-7f9b-4aad-ae90-b8f858aed4e8
+		summarizeBy: none
+		sourceColumn: times_approximate
+
+	/// Time zone the local times were read in.
+	column 'Assumed time zone'
+		dataType: string
+		lineageTag: 7da990f5-2839-46b3-9608-6a5b97ed3826
+		summarizeBy: none
+		sourceColumn: assumed_time_zone
+
+	/// How many states the incident names.
+	column 'State count'
+		dataType: int64
+		formatString: 0
+		lineageTag: 6e023d2e-b58e-4272-a552-db1edb8366ad
+		summarizeBy: sum
+		sourceColumn: state_count
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Area as the utility wrote it.
+	column 'Area affected'
+		dataType: string
+		lineageTag: 822c3fe5-b22b-4aec-af05-a345baef944e
+		summarizeBy: none
+		sourceColumn: area_affected
+
+	/// NERC region as the utility wrote it.
+	column 'NERC region'
+		dataType: string
+		lineageTag: 9de5c1d9-091d-40d7-bd98-26adbea65d4b
+		summarizeBy: none
+		sourceColumn: nerc_region
+
+	/// The reporting criteria the utility ticked.
+	column 'Alert criteria'
+		dataType: string
+		lineageTag: 7c5ed202-41c6-4088-b006-b0ba9a12dcf7
+		summarizeBy: none
+		sourceColumn: alert_criteria
+
+	/// Event type as the utility wrote it.
+	column 'Event type'
+		dataType: string
+		lineageTag: a7bb2504-c045-4a05-b6e1-4c0956ea7269
+		summarizeBy: none
+		sourceColumn: event_type
+
+	/// One cause per incident, from the crosswalk in data/reference/oe417_event_types.csv (D-065).
+	column 'Cause category'
+		dataType: string
+		lineageTag: 94084744-d060-4e68-955c-91a93114a8ba
+		summarizeBy: none
+		sourceColumn: cause_category
+
+	/// True when the cause is weather or a natural disaster.
+	column 'Is weather'
+		dataType: boolean
+		lineageTag: 21f11f3f-b428-4d77-b000-afc7556092c9
+		summarizeBy: none
+		sourceColumn: is_weather
+
+	/// True when the utility filed under the criterion of losing service to more than 50,000 customers (D-075).
+	column 'Is major'
+		dataType: boolean
+		lineageTag: 96ff8e75-aaa3-4cd9-80b3-1b1c06c619a9
+		summarizeBy: none
+		sourceColumn: is_major
+
+	/// Demand lost in megawatts, for the whole incident.
+	column 'Demand loss MW'
+		dataType: double
+		formatString: #,0.00
+		lineageTag: c89d23ed-d4a8-4ecc-a845-5f165d1c9392
+		summarizeBy: sum
+		sourceColumn: demand_loss_mw
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Customers affected, for the whole incident, as the utility reported it.
+	column 'Customers affected'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 539e4406-8c15-4631-adcc-b47b99113a39
+		summarizeBy: sum
+		sourceColumn: customers_affected
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'OE-417 Incidents' = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(ExportFolder & "\summary\fct_oe417_incident.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+				    Blanks = Table.TransformColumns(Promoted, {}, each if _ = "" then null else _),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"incident_id", type text}, {"state_abbr", type text}, {"year", Int64.Type}, {"start_date", type date}, {"start_utc", type datetime}, {"restore_utc", type datetime}, {"restore_known", type logical}, {"times_approximate", type logical}, {"assumed_time_zone", type text}, {"state_count", Int64.Type}, {"area_affected", type text}, {"nerc_region", type text}, {"alert_criteria", type text}, {"event_type", type text}, {"cause_category", type text}, {"is_weather", type logical}, {"is_major", type logical}, {"demand_loss_mw", type number}, {"customers_affected", Int64.Type}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

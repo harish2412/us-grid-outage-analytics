@@ -1,0 +1,38 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode","MCP-PBIModeling"]
+
+annotation PBI_QueryOrder = ["ExportFolder","Counties","Year Totals","State Years","Utility Reliability","OE-417 Incidents","Quality Checks","SVI Restoration","Forecast Importance","Years","Dates","States","Storm Types","Utilities"]
+
+ref table Counties
+ref table 'Year Totals'
+ref table 'State Years'
+ref table 'Utility Reliability'
+ref table 'OE-417 Incidents'
+ref table 'Quality Checks'
+ref table 'SVI Restoration'
+ref table 'Forecast Importance'
+ref table Years
+ref table Dates
+ref table States
+ref table 'Storm Types'
+ref table Utilities
+ref table 'Outage Events'
+ref table 'County Years'
+ref table Forecasts
+ref table Metrics
+ref table 'Forecast Target'
+ref table Metric
+ref table Grouping
+
+ref cultureInfo en-US
+
