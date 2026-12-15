@@ -1,6 +1,6 @@
 # EAGLE-I Data Profile
 
-I profiled the raw EAGLE-I files for 2022, 2023 and 2024 (Figshare v4) plus the metadata files with DuckDB, reading every column as text so nothing was silently converted. The tables below the summary are refreshed by `scripts/profile_eaglei.py`. This summary is mine. Each known data finding is checked against these counts in `docs/decisions.md` (D-015).
+I profiled the raw EAGLE-I files for 2022 to 2025 (Figshare v4) plus the metadata files with DuckDB, reading every column as text so nothing was silently converted. I profiled 2025 the same way before loading it. Findings 1 to 5 come from 2022 to 2024, and findings 6 and 7 cover what changed in 2025. The tables below the summary are refreshed by `scripts/profile_eaglei.py`. This summary is mine. Each known data finding is checked against these counts in `docs/decisions.md` (D-015).
 
 ## Key findings
 
@@ -24,10 +24,18 @@ Against the file's own 2024 `total_customers`, 8,441 rows in 68 counties report 
 
 There are no duplicate (fips, timestamp) pairs, no unparseable timestamps or counts, no negative counts, and no nulls except 73 rows of `total_customers` in 2024 (the two no-denominator counties above). FIPS codes keep their leading zeros in the outage files. Only MCC lost them (312 of 3,233 codes). Each FIPS maps to exactly one county and state name. The customers-out column is `customers_out` in 2022 and 2024 but `sum` in 2023. Two limits matter for reporting. `coverage_history.csv` and `DQI.csv` end in 2022, so ORNL publishes no coverage or quality figures for 2023 and 2024. And only 6 to 7 of Puerto Rico's 78 municipios appear in the outage data. At first this looked like thin coverage, but a closer check (D-029) shows these rows are LUMA's operating regions filed under the namesake municipio. Their 2024 `total_customers` sum to 1,485,249, against an MCC island total of 1,485,262. Puerto Rico is fully covered, but only at region level, so it cannot be mapped or ranked by municipio.
 
+### 6. 2025 has empty values, new codes and a few duplicate readings
+
+The 2025 file drops `total_customers` and has 1,972,650 rows (6.5%) with an empty `customers_out`, in 3,027 counties. Earlier years had none. No slot is empty everywhere, so these are not collection gaps. Most come in runs, and 2,724 runs last more than a day. Silver keeps them apart from the readings (D-103), and gold keeps runs of up to 24 hours inside events (D-104). Puerto Rico's island-wide blackout shows why. All six regions go empty for 15 hours from 2025-04-17 00:00 UTC, right after 1,157,939 customers were out. Without the skip each region would split into two events. With it, each region is one event of 40.5 to 77.75 hours, and the six hold 16,701,432 customer-hours. OE-417 has no Puerto Rico incident on the day the blackout started. Connecticut switches from 8 counties to 9 planning regions on 2025-05-29 at 17:00 UTC, and both report until 18:30 (D-105). Six other counties appear for the first time and Bristol VA drops out. Los Angeles has 121 off-grid readings in September, and each one lands in a slot that already has an on-grid reading (D-103).
+
+### 7. Southern California's January 2025 readings look high
+
+The largest 2025 reading is Los Angeles at 1,717,886 customers out on 2025-01-08 21:00 UTC, during the wind and fire days. That is 45% of its 3,799,750 customers. The event it belongs to is 2025's largest, with 23,252,040 customer-hours over 432 hours. San Bernardino reads up to 1,383,556 against 845,358 customers in the same days, so 5 of its readings are flagged as overcounts and capped. Los Angeles stays under its count, so no rule touches it. I keep both as published, but the findings should footnote them until they are checked against utility reports.
+
 <!-- profile:start -->
 ## Profile tables
 
-Last refreshed 2026-11-25 04:21 UTC by `uv run python scripts/profile_eaglei.py --years 2022 2023 2024` (DuckDB 2.0.1, memory_limit 8GB, threads 8). Raw files are read as text and never modified. Timestamps are shown as stored (UTC).
+Last refreshed 2026-12-15 01:57 UTC by `uv run python scripts/profile_eaglei.py --years 2022 2023 2024 2025` (DuckDB 2.0.1, memory_limit 8GB, threads 8). Raw files are read as text and never modified. Timestamps are shown as stored (UTC).
 
 ## 2022: eaglei_outages_2022.csv
 
@@ -107,6 +115,10 @@ _none_
 | pairs with more than one row | 0 |
 | extra rows beyond the first | 0 |
 | pairs with conflicting customers out | 0 |
+
+### Empty customers-out values
+
+No row has an empty customers-out value.
 
 ### Off-grid timestamps
 
@@ -241,6 +253,10 @@ _none_
 | pairs with more than one row | 0 |
 | extra rows beyond the first | 0 |
 | pairs with conflicting customers out | 0 |
+
+### Empty customers-out values
+
+No row has an empty customers-out value.
 
 ### Off-grid timestamps
 
@@ -388,6 +404,10 @@ _none_
 | extra rows beyond the first | 0 |
 | pairs with conflicting customers out | 0 |
 
+### Empty customers-out values
+
+No row has an empty customers-out value.
+
 ### Off-grid timestamps
 
 | metric | value |
@@ -486,6 +506,218 @@ Counties with the highest ratio (worst reading each, top 10)
 | 2024-07-10 02:45:00 | 1,041,416 |
 
 
+## 2025: eaglei_outages_2025.csv
+
+### Columns
+
+| column | type DuckDB would guess |
+|---|---|
+| fips_code | VARCHAR |
+| county | VARCHAR |
+| state | VARCHAR |
+| customers_out | BIGINT |
+| run_start_time | TIMESTAMP |
+
+
+The customers-out column is `customers_out`. The file does not start with a UTF-8 BOM.
+
+### Overview
+
+| metric | value |
+|---|---|
+| rows | 30,482,141 |
+| distinct FIPS (raw text) | 3,076 |
+| distinct FIPS (5-digit) | 3,076 |
+| distinct state values | 53 |
+| min timestamp | 2025-01-01 00:00:00 |
+| max timestamp | 2025-12-31 23:45:00 |
+| distinct timestamps | 35,149 |
+| timestamps that fail to parse | 0 |
+| timestamps outside 2025 | 0 |
+| customers out that fail to parse | 0 |
+| rows with customers out = 0 | 1,139,675 |
+|   zero right after a positive reading (15 min earlier) | 32,020 |
+|   zero right after another zero (15 min earlier) | 1,107,377 |
+|   zero with no reading 15 min earlier | 211 |
+| rows with customers out < 0 | 0 |
+| max customers out | 1,717,886 |
+| non-numeric FIPS | 0 |
+| FIPS shorter than 5 digits (leading zeros lost) | 0 |
+| Puerto Rico counties (72xxx) | 6 |
+| US Virgin Islands districts (78xxx) | 3 |
+
+
+Null counts (raw text)
+
+| column | nulls |
+|---|---|
+| fips_code | 0 |
+| county | 0 |
+| state | 0 |
+| customers_out | 1,972,650 |
+| run_start_time | 0 |
+
+
+FIPS with more than one county or state name
+
+_none_
+
+### Largest customers-out readings
+
+| fips | county | state | timestamp (UTC) | customers out |
+|---|---|---|---|---|
+| 06037 | Los Angeles | California | 2025-01-08 21:00:00 | 1,717,886 |
+| 06037 | Los Angeles | California | 2025-01-08 22:30:00 | 1,717,445 |
+| 06037 | Los Angeles | California | 2025-01-08 22:00:00 | 1,715,196 |
+| 06037 | Los Angeles | California | 2025-01-08 21:45:00 | 1,714,897 |
+| 06037 | Los Angeles | California | 2025-01-08 21:30:00 | 1,714,492 |
+| 06037 | Los Angeles | California | 2025-01-08 22:15:00 | 1,714,346 |
+| 06037 | Los Angeles | California | 2025-01-08 21:15:00 | 1,713,949 |
+| 06037 | Los Angeles | California | 2025-01-10 01:00:00 | 1,454,429 |
+| 06037 | Los Angeles | California | 2025-01-10 01:45:00 | 1,451,254 |
+| 06037 | Los Angeles | California | 2025-01-10 02:00:00 | 1,449,949 |
+
+### Duplicate (fips, timestamp) pairs
+
+| metric | value |
+|---|---|
+| pairs with more than one row | 0 |
+| extra rows beyond the first | 0 |
+| pairs with conflicting customers out | 0 |
+
+### Empty customers-out values
+
+| metric | value |
+|---|---|
+| rows with an empty value | 1,972,650 |
+| counties with at least one | 3,027 |
+| timestamps with at least one | 34,078 |
+| timestamps where every row is empty | 0 |
+
+
+Runs of consecutive empty slots per county
+
+| run length | runs | slots |
+|---|---|---|
+| 1 slot | 174,689 | 174,689 |
+| 2 to 4 slots (up to 1 h) | 65,693 | 170,017 |
+| 5 to 96 slots (up to 24 h) | 51,604 | 917,715 |
+| over 96 slots | 2,724 | 710,229 |
+
+
+Timestamps with the largest share of empty rows (top 10)
+
+| timestamp (UTC) | empty rows | rows |
+|---|---|---|
+| 2025-08-01 19:15:00 | 2,138 | 2,641 |
+| 2025-10-16 08:15:00 | 848 | 1,265 |
+| 2025-11-13 09:15:00 | 726 | 1,116 |
+| 2025-01-28 10:45:00 | 586 | 902 |
+| 2025-02-26 01:45:00 | 952 | 1,470 |
+| 2025-01-28 11:00:00 | 586 | 905 |
+| 2025-01-13 11:00:00 | 609 | 948 |
+| 2025-02-27 09:30:00 | 584 | 956 |
+| 2025-01-02 09:30:00 | 627 | 1,030 |
+| 2025-12-11 09:15:00 | 634 | 1,049 |
+
+### Off-grid timestamps
+
+| metric | value |
+|---|---|
+| distinct timestamps not on a 15-minute mark | 121 |
+| rows at those timestamps | 121 |
+| rows that would collide with an existing on-grid row after flooring | 121 |
+
+| timestamp | rows |
+|---|---|
+| 2025-09-06 21:00:44 | 1 |
+| 2025-09-06 21:15:40 | 1 |
+| 2025-09-06 21:30:40 | 1 |
+| 2025-09-06 21:45:48 | 1 |
+| 2025-09-06 22:00:41 | 1 |
+| 2025-09-06 22:15:40 | 1 |
+| 2025-09-06 22:30:43 | 1 |
+| 2025-09-06 22:45:45 | 1 |
+| 2025-09-06 23:00:42 | 1 |
+| 2025-09-06 23:15:41 | 1 |
+
+### Timestamps missing nationwide
+
+| metric | value |
+|---|---|
+| expected 15-minute slots in 2025 | 35,040 |
+| slots with no row in any county | 12 |
+| share of slots missing (%) | 0.034 |
+| separate gaps | 1 |
+| gaps of a single slot | 0 |
+| longest gap (15-minute slots) | 12 |
+
+
+Longest gaps (top 10)
+
+| gap start (UTC) | gap end (UTC) | slots | hours |
+|---|---|---|---|
+| 2025-03-20 20:30:00 | 2025-03-20 23:30:00 | 12 | 3.00 |
+
+### Customers out greater than total customers
+
+
+Against MCC modeled customers
+
+| metric | value |
+|---|---|
+| rows | 17,509 |
+| counties | 197 |
+
+Counties with the highest ratio (worst reading each, top 10)
+
+| fips | county | state | timestamp | customers out | MCC | ratio |
+|---|---|---|---|---|---|---|
+| 51530 | Buena Vista | Virginia | 2025-11-14 10:00:00 | 719 | 1 | 719.00 |
+| 51820 | Waynesboro | Virginia | 2025-05-12 19:15:00 | 3,006 | 6 | 501.00 |
+| 37089 | Henderson | North Carolina | 2025-05-17 23:00:00 | 10,372 | 24 | 432.17 |
+| 51678 | Lexington | Virginia | 2025-07-18 20:30:00 | 1,068 | 16 | 66.75 |
+| 48377 | Presidio | Texas | 2025-03-04 17:15:00 | 3,599 | 131 | 27.47 |
+| 48243 | Jeff Davis | Texas | 2025-05-05 04:00:00 | 827 | 44 | 18.80 |
+| 37001 | Alamance | North Carolina | 2025-07-07 15:15:00 | 12,360 | 925 | 13.36 |
+| 56043 | Washakie | Wyoming | 2025-04-19 14:30:00 | 2,607 | 265 | 9.84 |
+| 31165 | Sioux | Nebraska | 2025-05-19 00:15:00 | 1,274 | 143 | 8.91 |
+| 48443 | Terrell | Texas | 2025-04-24 11:00:00 | 617 | 70 | 8.81 |
+
+
+## FIPS codes that appear or disappear between years
+
+A code is new when no earlier profiled year has it, and gone when the year before had it but this year does not. First and last timestamps are within the year the row is listed under for new codes, and within the year before for gone codes.
+
+| year | change | fips | county | state | first timestamp | last timestamp | rows |
+|---|---|---|---|---|---|---|---|
+| 2023 | new | 28117 | Prentiss | Mississippi | 2023-11-13 14:45:00 | 2023-11-29 16:30:00 | 498 |
+| 2023 | new | 30033 | Garfield | Montana | 2023-08-25 17:00:00 | 2023-11-29 19:30:00 | 14 |
+| 2023 | gone | 72031 | Carolina | Puerto Rico | 2022-01-01 04:00:00 | 2022-12-31 22:00:00 | 32,621 |
+| 2024 | new | 02063 | Chugach | Alaska | 2024-09-26 09:00:00 | 2024-12-27 18:30:00 | 66 |
+| 2024 | new | 28081 | Lee | Mississippi | 2024-01-23 19:15:00 | 2024-12-31 23:45:00 | 25,063 |
+| 2024 | new | 28141 | Tishomingo | Mississippi | 2024-02-15 17:00:00 | 2024-12-31 20:30:00 | 391 |
+| 2024 | new | 53047 | Okanogan | Washington | 2024-05-06 14:00:00 | 2024-11-13 13:30:00 | 6 |
+| 2024 | gone | 02261 | Valdez-Cordova | Alaska | 2023-02-16 20:30:00 | 2023-12-13 23:00:00 | 137 |
+| 2025 | new | 09110 | Capitol | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 23:45:00 | 16,943 |
+| 2025 | new | 09120 | Greater Bridgeport | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 19:30:00 | 7,310 |
+| 2025 | new | 09130 | Lower Connecticut River Valley | Connecticut | 2025-05-29 19:45:00 | 2025-12-31 22:45:00 | 10,034 |
+| 2025 | new | 09140 | Naugatuck Valley | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 23:45:00 | 12,955 |
+| 2025 | new | 09150 | Northeastern Connecticut | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 23:45:00 | 9,093 |
+| 2025 | new | 09160 | Northwest Hills | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 19:30:00 | 11,418 |
+| 2025 | new | 09170 | South Central Connecticut | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 19:15:00 | 10,863 |
+| 2025 | new | 09180 | Southeastern Connecticut | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 22:45:00 | 10,525 |
+| 2025 | new | 09190 | Western Connecticut | Connecticut | 2025-05-29 17:00:00 | 2025-12-31 23:45:00 | 17,100 |
+| 2025 | new | 20025 | Clark | Kansas | 2025-03-14 21:30:00 | 2025-12-19 02:00:00 | 140 |
+| 2025 | new | 20057 | Ford | Kansas | 2025-03-03 20:15:00 | 2025-12-31 23:45:00 | 24,445 |
+| 2025 | new | 20097 | Kiowa | Kansas | 2025-03-14 21:30:00 | 2025-12-26 20:45:00 | 5,001 |
+| 2025 | new | 20119 | Meade | Kansas | 2025-03-14 21:30:00 | 2025-12-19 02:00:00 | 159 |
+| 2025 | new | 47091 | Johnson | Tennessee | 2025-07-10 17:45:00 | 2025-12-20 01:15:00 | 12,805 |
+| 2025 | new | 48403 | Sabine | Texas | 2025-03-11 19:00:00 | 2025-12-31 21:15:00 | 5,123 |
+| 2025 | new | 53039 | Klickitat | Washington | 2025-04-25 21:45:00 | 2025-11-28 03:30:00 | 732 |
+| 2025 | gone | 51520 | Bristol | Virginia | 2024-10-08 13:45:00 | 2024-10-17 12:45:00 | 841 |
+
+
 ## MCC.csv (modeled customers per county)
 
 | metric | value |
@@ -528,6 +760,7 @@ FIPS coverage between MCC and the outage files
 | 2022 | 9 | 185 |
 | 2023 | 9 | 184 |
 | 2024 | 10 | 182 |
+| 2025 | 19 | 176 |
 
 
 MCC compared with 2024 total_customers (largest value per county)
@@ -541,7 +774,7 @@ MCC compared with 2024 total_customers (largest value per county)
 |   of which 2024 value is larger (MCC undercounts) | 357 |
 |   of which MCC is larger | 15 |
 | median ratio (larger / smaller) | 1.20 |
-| no usable denominator under the denominator rule | 2 |
+| no usable denominator under the denominator rule | 11 |
 | denominator below 1,000 under the rule | 71 |
 
 
@@ -549,8 +782,17 @@ Outage counties with no denominator (has_denominator = false under the rule)
 
 | fips | outage years |
 |---|---|
-| 02063 | 2024 |
-| 51720 | 2022, 2023, 2024 |
+| 02063 | 2024, 2025 |
+| 09110 | 2025 |
+| 09120 | 2025 |
+| 09130 | 2025 |
+| 09140 | 2025 |
+| 09150 | 2025 |
+| 09160 | 2025 |
+| 09170 | 2025 |
+| 09180 | 2025 |
+| 09190 | 2025 |
+| 51720 | 2022, 2023, 2024, 2025 |
 
 
 Largest differences (top 10)

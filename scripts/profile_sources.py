@@ -414,15 +414,16 @@ def profile_noaa(con: duckdb.DuckDBPyConnection, cfg: dict) -> str:
     )
 
     out.append("\n### Event types\n")
+    years = [str(y) for (y,) in rows_of(con, "SELECT DISTINCT year FROM noaa ORDER BY 1")]
+    year_counts = ", ".join(f"COUNT_IF(year = {y})" for y in years)
     by_type = rows_of(
         con,
-        """
-        SELECT event_type, COUNT_IF(year = 2022), COUNT_IF(year = 2023), COUNT_IF(year = 2024),
-               COUNT_IF(cz_type = 'Z'), COUNT(*)
-        FROM noaa GROUP BY 1 ORDER BY 6 DESC, 1
+        f"""
+        SELECT event_type, {year_counts}, COUNT_IF(cz_type = 'Z'), COUNT(*)
+        FROM noaa GROUP BY 1 ORDER BY {len(years) + 3} DESC, 1
         """,
     )
-    out.append(table(["event type", "2022", "2023", "2024", "zone coded", "total"], by_type))
+    out.append(table(["event type", *years, "zone coded", "total"], by_type))
 
     out.append("\n### Damage values\n")
     out.append(
@@ -627,7 +628,7 @@ def profile_zones(con: duckdb.DuckDBPyConnection) -> str:
     return "\n".join(out)
 
 
-def profile_noaa_joins(con: duckdb.DuckDBPyConnection) -> tuple[str, list[tuple]]:
+def profile_noaa_joins(con: duckdb.DuckDBPyConnection, span: str) -> tuple[str, list[tuple]]:
     con.execute(
         """
         CREATE TABLE noaa_keys AS
@@ -828,7 +829,7 @@ def profile_noaa_joins(con: duckdb.DuckDBPyConnection) -> tuple[str, list[tuple]
         """
     ).fetchall()[0]
     out.append(
-        f"\n{reached:,} of {total:,} EAGLE-I counties have at least one storm event in 2022-2024, by county code or through a zone.\n"
+        f"\n{reached:,} of {total:,} EAGLE-I counties have at least one storm event in {span}, by county code or through a zone.\n"
     )
 
     summary = []
@@ -1491,13 +1492,15 @@ def profile_oe417(con: duckdb.DuckDBPyConnection, cfg: dict) -> tuple[str, list[
         )
     )
     out.append("\n### Event types (most common raw values)\n")
+    years = [str(year) for year in oe["years"]]
+    year_counts = ", ".join(f"COUNT_IF(year = '{y}')" for y in years)
     out.append(
         table(
-            ["event type", "2022", "2023", "2024"],
+            ["event type", *years],
             rows_of(
                 con,
-                """
-                SELECT TRIM(event_type), COUNT_IF(year = '2022'), COUNT_IF(year = '2023'), COUNT_IF(year = '2024')
+                f"""
+                SELECT TRIM(event_type), {year_counts}
                 FROM oe417 GROUP BY 1 ORDER BY COUNT(*) DESC, 1 LIMIT 20
                 """,
             ),
@@ -1611,7 +1614,9 @@ def main() -> int:
     print("profiling NWS zones ...")
     load_zones(con, cfg)
     zones_text = profile_zones(con)
-    joins_text, noaa_summary = profile_noaa_joins(con)
+    years = sorted(int(year) for year in cfg["eaglei"]["years"])
+    span = f"{years[0]}-{years[-1]}"
+    joins_text, noaa_summary = profile_noaa_joins(con, span)
     print("profiling EIA-861 ...")
     eia_text, eia_summary = profile_eia(con, cfg)
     print("profiling OE-417 ...")
@@ -1623,7 +1628,7 @@ def main() -> int:
         f"Last refreshed {datetime.now(UTC):%Y-%m-%d %H:%M} UTC by `uv run python scripts/profile_sources.py` "
         f"(DuckDB {duckdb.__version__}, memory_limit {db['memory_limit']}, threads {db['threads']}). "
         "Raw files are read as text and never modified. EAGLE-I counties are the "
-        f"{con.execute('SELECT COUNT(*) FROM eaglei_counties').fetchall()[0][0]:,} FIPS codes in the 2022-2024 files.\n"
+        f"{con.execute('SELECT COUNT(*) FROM eaglei_counties').fetchall()[0][0]:,} FIPS codes in the {span} files.\n"
     )
     sections = [
         header,

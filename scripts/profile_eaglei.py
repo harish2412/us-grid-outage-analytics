@@ -362,6 +362,142 @@ def profile_small_metadata(con: duckdb.DuckDBPyConnection, meta_dir: Path) -> st
     return "\n".join(out)
 
 
+def profile_empty_values(
+    con: duckdb.DuckDBPyConnection, empty_rows: int, step: int, top_n: int
+) -> str:
+    """Rows whose customers-out value is empty, and how long the runs of them last per county."""
+    out = ["### Empty customers-out values\n"]
+    if not empty_rows:
+        out.append("No row has an empty customers-out value.\n")
+        return "\n".join(out)
+    summary = con.execute(
+        """
+        SELECT COUNT(DISTINCT fips5), COUNT(DISTINCT ts)
+        FROM y WHERE customers_out IS NULL AND customers_bad IS NULL
+        """
+    ).fetchone()
+    # A run is a stretch of consecutive slots in which one county reports only empty values.
+    runs = con.execute(
+        f"""
+        WITH
+        empty_slots AS (
+            SELECT fips5, TIME_BUCKET(INTERVAL {step} MINUTE, ts) AS slot
+            FROM y
+            WHERE fips5 IS NOT NULL AND ts IS NOT NULL
+            GROUP BY fips5, slot
+            HAVING COUNT(customers_out) = 0 AND COUNT(customers_bad) = 0
+        ),
+        islands AS (
+            SELECT fips5, slot,
+                   CAST(EPOCH(slot) AS BIGINT) // {step * 60}
+                       - ROW_NUMBER() OVER (PARTITION BY fips5 ORDER BY slot) AS grp
+            FROM empty_slots
+        ),
+        run_lengths AS (
+            SELECT fips5, grp, COUNT(*) AS slots
+            FROM islands
+            GROUP BY fips5, grp
+        )
+        SELECT
+            CASE
+                WHEN slots = 1 THEN '1 slot'
+                WHEN slots <= 4 THEN '2 to 4 slots (up to 1 h)'
+                WHEN slots <= 96 THEN '5 to 96 slots (up to 24 h)'
+                ELSE 'over 96 slots'
+            END AS run_length,
+            COUNT(*) AS runs,
+            SUM(slots) AS slots
+        FROM run_lengths
+        GROUP BY run_length
+        ORDER BY MIN(slots)
+        """
+    ).fetchall()
+    worst = con.execute(
+        """
+        SELECT ts, COUNT(*) FILTER (WHERE customers_out IS NULL) AS empty, COUNT(*) AS rows
+        FROM y WHERE ts IS NOT NULL
+        GROUP BY ts
+        HAVING COUNT(*) FILTER (WHERE customers_out IS NULL) > 0
+        ORDER BY empty * 1.0 / rows DESC, ts LIMIT ?
+        """,
+        [top_n],
+    ).fetchall()
+    every_county_empty = con.execute(
+        """
+        SELECT COUNT(*) FROM (
+            SELECT ts FROM y WHERE ts IS NOT NULL GROUP BY ts HAVING COUNT(customers_out) = 0
+        )
+        """
+    ).fetchone()[0]
+    out.append(
+        md_table(
+            ["metric", "value"],
+            [
+                ("rows with an empty value", empty_rows),
+                ("counties with at least one", summary[0]),
+                ("timestamps with at least one", summary[1]),
+                ("timestamps where every row is empty", every_county_empty),
+            ],
+        )
+    )
+    out.append(
+        "\nRuns of consecutive empty slots per county\n\n"
+        + md_table(["run length", "runs", "slots"], runs)
+    )
+    out.append(
+        f"\nTimestamps with the largest share of empty rows (top {top_n})\n\n"
+        + md_table(["timestamp (UTC)", "empty rows", "rows"], worst)
+    )
+    return "\n".join(out)
+
+
+def profile_fips_changes(con: duckdb.DuckDBPyConnection, years: list[int]) -> str:
+    """FIPS codes that start or stop reporting from one profiled year to the next."""
+    out = ["## FIPS codes that appear or disappear between years\n"]
+    if len(years) < 2:
+        out.append("Only one year was profiled.\n")
+        return "\n".join(out)
+    rows = con.execute(
+        """
+        WITH
+        pairs AS (
+            SELECT year, LAG(year) OVER (ORDER BY year) AS prev_year
+            FROM (SELECT DISTINCT year FROM year_fips)
+        )
+        SELECT p.year::VARCHAR AS year, 'new' AS change, c.fips5, c.county, c.state, c.first_ts, c.last_ts, c.rows
+        FROM pairs AS p
+        JOIN year_fips AS c ON c.year = p.year
+        WHERE p.prev_year IS NOT NULL
+          AND c.fips5 NOT IN (SELECT fips5 FROM year_fips WHERE year < p.year)
+        UNION ALL
+        SELECT p.year::VARCHAR, 'gone', c.fips5, c.county, c.state, c.first_ts, c.last_ts, c.rows
+        FROM pairs AS p
+        JOIN year_fips AS c ON c.year = p.prev_year
+        WHERE c.fips5 NOT IN (SELECT fips5 FROM year_fips WHERE year = p.year)
+        ORDER BY 1, 2 DESC, 3
+        """
+    ).fetchall()
+    out.append(
+        "A code is new when no earlier profiled year has it, and gone when the year before had it "
+        "but this year does not. First and last timestamps are within the year the row is listed "
+        "under for new codes, and within the year before for gone codes.\n\n"
+        + md_table(
+            [
+                "year",
+                "change",
+                "fips",
+                "county",
+                "state",
+                "first timestamp",
+                "last timestamp",
+                "rows",
+            ],
+            rows,
+        )
+    )
+    return "\n".join(out)
+
+
 def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
     ecfg = cfg["eaglei"]
     prof = ecfg["profile"]
@@ -429,7 +565,12 @@ def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
     print(f"  {year}: loaded in {load_s:.0f}s, DuckDB memory {mem_mb:,.0f} MB")
 
     con.execute(
-        "INSERT INTO year_fips SELECT DISTINCT ?, fips5 FROM y WHERE fips5 IS NOT NULL",
+        """
+        INSERT INTO year_fips
+        SELECT ?, fips5, MIN(county), MIN(state), MIN(ts), MAX(ts), COUNT(*)
+        FROM y WHERE fips5 IS NOT NULL
+        GROUP BY fips5
+        """,
         [year],
     )
     if has_total:
@@ -579,6 +720,8 @@ def profile_year(con: duckdb.DuckDBPyConnection, year: int, cfg: dict) -> str:
             [top_n],
         ).fetchall()
         out.append("\n" + md_table(["fips", "timestamp", "rows", "readings"], dup_examples))
+
+    out.append(profile_empty_values(con, nulls[header.index(cust_col)], step, top_n))
 
     off = con.execute(
         """
@@ -824,7 +967,10 @@ def main() -> int:
     raw_dir = PROJECT_ROOT / ecfg["raw_dir"]
     meta_dir = raw_dir / "metadata"
     con = connect(cfg)
-    con.execute("CREATE TABLE year_fips (year INTEGER, fips5 VARCHAR)")
+    con.execute(
+        "CREATE TABLE year_fips (year INTEGER, fips5 VARCHAR, county VARCHAR, state VARCHAR, "
+        "first_ts TIMESTAMP, last_ts TIMESTAMP, rows BIGINT)"
+    )
     con.execute("CREATE TABLE tc2024 (fips5 VARCHAR, total_customers BIGINT, n_values BIGINT)")
     load_mcc(con, meta_dir / "MCC.csv")
 
@@ -835,6 +981,7 @@ def main() -> int:
         print(f"profiling {year} ...")
         sections.append(profile_year(con, year, cfg))
         print(f"  {year}: done in {time.perf_counter() - t0:.0f}s")
+    sections.append(profile_fips_changes(con, years))
     print("profiling metadata ...")
     sections.append(profile_mcc(con, meta_dir / "MCC.csv", cfg))
     sections.append(profile_small_metadata(con, meta_dir))
