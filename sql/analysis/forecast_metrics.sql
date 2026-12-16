@@ -57,10 +57,12 @@ measured AS (
         ABS(p50 - actual_hours) AS abs_error,
         ABS(LN(p50) - LN(actual_hours)) AS abs_log_error,
         p90 - p10 AS width,
-        CASE WHEN actual_hours <= p90 THEN 1.0 ELSE 0.0 END AS under_p90,
-        CASE WHEN actual_hours BETWEEN p10 AND p90 THEN 1.0 ELSE 0.0 END AS inside,
-        CASE WHEN actual_hours <= p90_raw THEN 1.0 ELSE 0.0 END AS under_raw_p90,
-        CASE WHEN actual_hours <= p90_single THEN 1.0 ELSE 0.0 END AS under_single_p90,
+        -- Integer flags, because Databricks averages a 1.0 decimal to five places and the share
+        -- is then rounded twice (D-149).
+        CASE WHEN actual_hours <= p90 THEN 1 ELSE 0 END AS under_p90,
+        CASE WHEN actual_hours BETWEEN p10 AND p90 THEN 1 ELSE 0 END AS inside,
+        CASE WHEN actual_hours <= p90_raw THEN 1 ELSE 0 END AS under_raw_p90,
+        CASE WHEN actual_hours <= p90_single THEN 1 ELSE 0 END AS under_single_p90,
         CASE model
             WHEN 'baseline' THEN 1
             WHEN 'ridge' THEN 2
