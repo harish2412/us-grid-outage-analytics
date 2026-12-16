@@ -98,7 +98,7 @@ Drill-through fields are Outage Events[Event ID] and Counties[FIPS code], with K
 | Column chart, county history | 656, 312, 1232, 348 | Axis Dates[Date] by month, value Customer Hours Lost, filter to the county only, with Edit interactions so the event filter does not apply | Customer-hours lost by month in the same county over the four years. |
 | Table, forecast range | 656, 676, 1232, 348 | Forecasts[Model], Forecasts[Prediction at], Remaining P10, Remaining P50, Remaining P90, Actual remaining hours | The 2025 forecast of remaining hours two hours into the event, by model, next to what happened. Empty for events before 2025 or out of scope. |
 
-**Footnotes:** Footnote Text, which names Beryl, the unverified Los Angeles and San Bernardino events, Puerto Rico regions and Connecticut planning regions when the event is one of them.
+**Footnotes:** Footnote Text, which names Beryl, the unverified Southern California events of January 2025, Puerto Rico regions and Connecticut planning regions when the event is one of them.
 
 ## 5. Utility benchmark
 

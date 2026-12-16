@@ -1,0 +1,282 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 2030.7237299365088,
+            "y": 626.632580064824
+          },
+          "nodeIndex": "Metrics",
+          "nodeLineageTag": "9f454e90-a71f-488b-9771-adab1297e531",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1174.2239033940346,
+            "y": 748.384360000596
+          },
+          "nodeIndex": "Counties",
+          "nodeLineageTag": "73454249-b6c2-4642-9862-8e5675e996af",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 888.37137899346374,
+            "y": 748.48398861868611
+          },
+          "nodeIndex": "County Years",
+          "nodeLineageTag": "0137ba26-526c-43e2-9054-55f7c023d27b",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1197.010833524806,
+            "y": 398.69550438515409
+          },
+          "nodeIndex": "Dates",
+          "nodeLineageTag": "1003cf0d-2662-4d95-b6de-d5c65634f0a7",
+          "size": {
+            "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 2288.7237299365088,
+            "y": 635.632580064824
+          },
+          "nodeIndex": "Forecast Importance",
+          "nodeLineageTag": "e17e988c-2275-4294-94ac-40f6d785ddad",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 2572.7237299365088,
+            "y": 659.632580064824
+          },
+          "nodeIndex": "Forecast Target",
+          "nodeLineageTag": "dc204c1e-d2d7-4170-9f45-0e215050a75a",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1770.7237299365088,
+            "y": 751.11242699646857
+          },
+          "nodeIndex": "Forecasts",
+          "nodeLineageTag": "15429813-2d94-420f-ab41-90116aaa0e41",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 2856.7237299365088,
+            "y": 647.632580064824
+          },
+          "nodeIndex": "Grouping",
+          "nodeLineageTag": "1f494a64-72aa-419d-8c64-abb3d1007bd6",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 3140.7237299365088,
+            "y": 647.632580064824
+          },
+          "nodeIndex": "Metric",
+          "nodeLineageTag": "6446182e-a1c8-4a2a-b4f0-0767adc3d409",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 167.00021744386208,
+            "y": 611.82196066389542
+          },
+          "nodeIndex": "OE-417 Incidents",
+          "nodeLineageTag": "0acade01-e718-40f7-b27f-1ec3140b1d54",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1483.6281195917816,
+            "y": 644.46716334085636
+          },
+          "nodeIndex": "Outage Events",
+          "nodeLineageTag": "36d74c33-4353-4838-b4e0-f84d400d1036",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 3424.7237299365088,
+            "y": 573.632580064824
+          },
+          "nodeIndex": "Quality Checks",
+          "nodeLineageTag": "c6545148-091c-4d43-97d9-c9072a5d9d85",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 605.28551294983333,
+            "y": 1101.2651601296479
+          },
+          "nodeIndex": "State Years",
+          "nodeLineageTag": "c82af43f-4d5c-4115-8f7f-4a996b28f852",
+          "size": {
+            "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 603.60861354026224,
+            "y": 666.89555800204289
+          },
+          "nodeIndex": "States",
+          "nodeLineageTag": "5329f058-3ebf-4c1c-9061-59314d2466db",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1770.6992944795647,
+            "y": 532.56337383482492
+          },
+          "nodeIndex": "Storm Types",
+          "nodeLineageTag": "4e372206-21c6-40c6-af0d-620a35a3a02b",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 3708.7237299365088,
+            "y": 573.632580064824
+          },
+          "nodeIndex": "SVI Restoration",
+          "nodeLineageTag": "cff80484-c556-4395-89ef-a015c3394e18",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 165.73487812294411,
+            "y": 962.658847720435
+          },
+          "nodeIndex": "Utilities",
+          "nodeLineageTag": "ceb192ce-233d-44fa-9f67-a9fafc99299e",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 258.13601814156982
+          },
+          "nodeIndex": "Utility Reliability",
+          "nodeLineageTag": "82e95bf4-9f8c-4983-b11d-b6dc1164e9d9",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 337.05763830140825,
+            "y": -50
+          },
+          "nodeIndex": "Year Totals",
+          "nodeLineageTag": "a6195d5f-e257-4d7f-8c1c-01f7aa663900",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 454.03742094346137,
+            "y": 504.52065276186909
+          },
+          "nodeIndex": "Years",
+          "nodeLineageTag": "abca735b-0b10-48a1-8da0-84bacb42906c",
+          "size": {
+            "height": 104,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 25.348095444133161,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

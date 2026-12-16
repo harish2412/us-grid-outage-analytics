@@ -43,6 +43,8 @@ table 'Outage Events'
 		summarizeBy: none
 		sourceColumn: event_start_date
 
+		annotation UnderlyingDateTimeDataType = Date
+
 	/// UTC day of the event end.
 	column 'Event end date'
 		dataType: dateTime
@@ -51,6 +53,8 @@ table 'Outage Events'
 		lineageTag: 7233d177-75b8-4385-b9d5-85caa2ba18a3
 		summarizeBy: none
 		sourceColumn: event_end_date
+
+		annotation UnderlyingDateTimeDataType = Date
 
 	/// Slot of the first qualifying reading, in UTC.
 	column 'Event start'

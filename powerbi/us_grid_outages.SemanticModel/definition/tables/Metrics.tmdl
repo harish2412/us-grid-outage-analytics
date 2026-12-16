@@ -392,7 +392,7 @@ table Metrics
 		displayFolder: Footnotes
 		lineageTag: f4784420-8aa4-4b8c-88c4-4cde922c57f0
 
-	/// [2] when the selection holds an unverified event, today the Los Angeles and San Bernardino events of January 2025 (D-141).
+	/// [2] when the selection holds an unverified event, today six Southern California events of January 2025 whose peak is set by a shared jump that the plateau rule misses (D-141, D-148).
 	measure 'Footnote Unverified' =
 			VAR Hits =
 			    CALCULATE(COUNTROWS('Outage Events'), KEEPFILTERS('Outage Events'[Is unverified] = TRUE()))
@@ -429,7 +429,7 @@ table Metrics
 			VAR Lines =
 			    {
 			        ([Footnote Beryl], 1, "[1] Beryl, July 2024. NOAA filed no storm record for Harris and Montgomery, so these events count as unmatched."),
-			        ([Footnote Unverified], 2, "[2] Los Angeles and San Bernardino, January 2025. Seven readings from 21:00 to 22:30 UTC on January 8 have no utility figure behind them. The events stay in every total and are marked unverified (D-141)."),
+			        ([Footnote Unverified], 2, "[2] Southern California, January 2025. The event's peak comes from two readings that several counties share in the same slots and the plateau rule misses (D-148), so it is not trusted. The event stays in every total, and its unverified reason gives the customer-hours the two readings add (D-141)."),
 			        ([Footnote Puerto Rico], 3, "[3] Puerto Rico is reported by LUMA region. State figures cap the regions at the island total (D-073)."),
 			        ([Footnote Connecticut], 4, "[4] Connecticut reports by planning region from 2025, and its customers count once in state figures (D-105).")
 			    }
