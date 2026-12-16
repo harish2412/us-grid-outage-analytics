@@ -6,7 +6,8 @@
 -- because too few counties jump that far in the same slots (D-148), and I keep them in the data
 -- but do not trust them (D-130, D-141). Leaving them out skips them like a flagged reading, so
 -- the event keeps its hours and loses their customer-hours and peak. Only this part reads silver,
--- and only that county's 2025 readings.
+-- and only that county's 2025 readings. The notes of the first part mark every unverified event
+-- (D-141).
 --
 -- Runs on the dbt marts. Decimals are cast to a fixed scale so both engines print the same.
 WITH totals AS (
@@ -119,6 +120,7 @@ SELECT
     CAST(100 * t.running_customer_hours / o.all_customer_hours AS DECIMAL(10, 2)) AS running_share_pct,
     CONCAT_WS(
         ', ',
+        CASE WHEN t.is_unverified THEN 'unverified peak' END,
         CASE WHEN t.peak_customers_out > t.county_customers THEN 'peak above customers' END,
         CASE WHEN c.denominator_source = 'mcc_referee' THEN 'customers from MCC' END,
         CASE WHEN c.geography_type = 'pr_region' THEN 'Puerto Rico region' END,

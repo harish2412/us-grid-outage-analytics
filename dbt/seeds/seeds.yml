@@ -17,7 +17,7 @@ seeds:
           - unique
           - not_null
       - name: unverified_reason
-        description: Why the event's numbers cannot be trusted, in one or two plain sentences.
+        description: Why the event's numbers cannot be trusted, in a few plain sentences.
         data_tests:
           - not_null
       - name: decision
