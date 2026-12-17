@@ -1,4 +1,12 @@
 Item,Value
+calendar 2022 worst day,2022-09-17
+calendar 2022 worst day millions,232.6
+calendar 2023 worst day,2023-03-03
+calendar 2023 worst day millions,51.8
+calendar 2024 worst day,2024-09-27
+calendar 2024 worst day millions,359.0
+calendar 2025 worst day,2025-04-29
+calendar 2025 worst day millions,31.5
 change 2023 cohort customer-hours pct,6.4
 change 2023 cohort events pct,-3.5
 change 2023 cohort hours per 1k pct,6.4
@@ -18,6 +26,67 @@ event default peak,270977
 event default spans dropout,true
 event default start,2025-04-29 20:15
 event default storm type,Thunderstorm Wind
+fiona territory large thunderstorm pct,83.4
+fiona territory september pct,85.1
+howlong all p10,0.25
+howlong all p50,1.50
+howlong all p90,6.75
+howlong all t90,1.50
+howlong all usable,634019
+howlong band 1 pct,30.6
+howlong band 2 pct,40.7
+howlong band 3 pct,16.7
+howlong band 4 pct,7.6
+howlong band 5 pct,2.7
+howlong band 6 pct,1.1
+howlong band 7 pct,0.4
+howlong band 8 pct,0.1
+howlong longest 01 event,37161-202409270745
+howlong longest 01 hours,952.50
+howlong longest 02 event,72097-202209171230
+howlong longest 02 hours,786.00
+howlong longest 03 event,37089-202409270445
+howlong longest 03 hours,691.50
+howlong longest 04 event,72025-202209170345
+howlong longest 04 hours,620.75
+howlong longest 05 event,06111-202405190745
+howlong longest 05 hours,609.25
+howlong longest 06 event,72013-202209170945
+howlong longest 06 hours,592.25
+howlong longest 07 event,26097-202503300300
+howlong longest 07 hours,591.50
+howlong longest 08 event,12071-202209280630
+howlong longest 08 hours,560.00
+howlong longest 09 event,37021-202409252200
+howlong longest 09 hours,554.25
+howlong longest 10 event,37199-202409270930
+howlong longest 10 hours,512.50
+howlong longest 11 event,26119-202503290900
+howlong longest 11 hours,511.75
+howlong longest 12 event,13069-202409270330
+howlong longest 12 hours,500.00
+howlong longest 13 event,37111-202409270515
+howlong longest 13 hours,476.25
+howlong longest 14 event,26031-202503290315
+howlong longest 14 hours,475.75
+howlong longest 15 event,13001-202409270300
+howlong longest 15 hours,473.00
+howlong pick ice south p10 text,1.25 hours
+howlong pick ice south p50 text,16.88 hours
+howlong pick ice south p90 text,"94.73 hours, 3.9 days"
+howlong pick ice south usable,212
+howlong pick thunderstorm 10k-100k midwest p10 text,13.45 hours
+howlong pick thunderstorm 10k-100k midwest p50 text,47.25 hours
+howlong pick thunderstorm 10k-100k midwest p90 text,"113.50 hours, 4.7 days"
+howlong pick thunderstorm 10k-100k midwest usable,395
+howlong pick tropical 100k+ south p10 text,"100.50 hours, 4.2 days"
+howlong pick tropical 100k+ south p50 text,"176.00 hours, 7.3 days"
+howlong pick tropical 100k+ south p90 text,"310.00 hours, 12.9 days"
+howlong pick tropical 100k+ south usable,31
+howlong pick unmatched 100k+ p10 text,Too few past outages to estimate
+howlong pick unmatched 100k+ p50 text,Too few past outages to estimate
+howlong pick unmatched 100k+ p90 text,Too few past outages to estimate
+howlong pick unmatched 100k+ usable,29
 month 2022-09 customer-hours,499724420
 month 2022-09 label,Fiona and Ian
 month 2022-12 customer-hours,94044395
@@ -34,6 +103,35 @@ month 2024-09 customer-hours,467897756
 month 2024-09 label,Helene
 month 2024-10 customer-hours,217968049
 month 2024-10 label,Milton
+region Midwest top family,Thunderstorm
+region Midwest top family pct,57.1
+region Northeast top family,Thunderstorm
+region Northeast top family pct,32.0
+region South top family,Tropical
+region South top family pct,52.1
+region Territory top family,Thunderstorm
+region Territory top family pct,48.7
+region West top family,Wind
+region West top family pct,50.8
+season Midwest peak month,August
+season Midwest peak month pct,16.6
+season Northeast peak month,December
+season Northeast peak month pct,20.5
+season South peak month,September
+season South peak month pct,31.2
+season Territory peak month,September
+season Territory peak month pct,50.2
+season West peak month,January
+season West peak month pct,20.7
+similar 06037-202501071930 family peers,8
+similar 06037-202501071930 size peers,111
+similar 06037-202501071930 sooner pct,not compared
+similar 12071-202209280630 family peers,35
+similar 12071-202209280630 size peers,111
+similar 12071-202209280630 sooner pct,94.3
+similar 42003-202504292015 family peers,27
+similar 42003-202504292015 size peers,111
+similar 42003-202504292015 sooner pct,72.1
 story 1 customer-hours,207912606
 story 1 events,146
 story 1 largest customer-hours,137447054
@@ -64,3 +162,27 @@ story 6 events,159970
 story 6 largest customer-hours,137447054
 story 6 largest event,"Harris, TX"
 story 6 matched pct,66.2
+utility worst 01 label,Great Lakes Energy Coop (MI)
+utility worst 01 ratio,24.02
+utility worst 02 label,Puerto Rico Electric Pwr Authority (PR)
+utility worst 02 ratio,16.38
+utility worst 03 label,City Utilities of Springfield (MO)
+utility worst 03 ratio,7.03
+utility worst 04 label,Monongahela Power Co (WV)
+utility worst 04 ratio,6.83
+utility worst 05 label,Appalachian Power Co (VA)
+utility worst 05 ratio,6.09
+utility worst 06 label,Appalachian Power Co (WV)
+utility worst 06 ratio,5.65
+utility worst 07 label,Duquesne Light Co (PA)
+utility worst 07 ratio,5.35
+utility worst 08 label,Avista Corp (ID)
+utility worst 08 ratio,5.31
+utility worst 09 label,Southern Indiana Gas & Elec Co (IN)
+utility worst 09 ratio,5.18
+utility worst 10 label,Indiana Michigan Power Co (MI)
+utility worst 10 ratio,5.09
+utility worst 11 label,Kentucky Power Co (KY)
+utility worst 11 ratio,4.97
+utility worst 12 label,Consumers Energy Co (MI)
+utility worst 12 ratio,3.78
