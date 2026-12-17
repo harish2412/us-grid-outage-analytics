@@ -2282,7 +2282,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 
 - **What:**
   - `powerbi/tools/gen.js` holds every page, visual, filter, interaction and bookmark of the report. `powerbi/tools/build.js` writes them with the theme, images and maps into `powerbi/us_grid_outages.Report`. It stops on a page that repeats a visual name.
-  - `powerbi/tools/backgrounds.js` writes `powerbi/backgrounds/daylight.svg` and `storm-legend.svg` from the constants in gen.js. It prints the contrast of every text color on every surface it uses. It replaces `scripts/powerbi_backgrounds.py` from D-145, which I deleted once nothing referred to it. The nine dark backgrounds of the first build are no longer in the report.
+  - `powerbi/tools/backgrounds.js` writes `powerbi/backgrounds/daylight.svg` and `storm-legend.svg` from the constants in gen.js. It prints the contrast of every text color on every surface it uses. It replaces `scripts/powerbi_backgrounds.py` from D-145, which I deleted once nothing referred to it. The nine dark backgrounds of the first build were no longer in the report, so I deleted them from `powerbi/backgrounds/`.
   - `build.js` copies the county maps of D-150 from `powerbi/maps/` as they are. Parsed, they equal the files Desktop wrote before, only without the extra whitespace.
   - The flags on Event detail are measures with the format `"Yes";"Yes";"No"`, so a blank shows as No instead of an empty card.
   - A card value stops at about four lines and a card subtitle at three. So the footnotes tooltip is a one-cell table, whose row grows with its text, on a 720 by 300 page. Each help tooltip page is as tall as its text.
