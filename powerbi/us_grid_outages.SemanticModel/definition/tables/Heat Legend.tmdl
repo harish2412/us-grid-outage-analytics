@@ -1,0 +1,111 @@
+/// Bin edges, colors and labels of every heat scale. The map and table color measures read it, so a legend built on it always matches the colors (D-151).
+table 'Heat Legend'
+	lineageTag: bce6e073-b4c2-4df5-b333-37c545472ebf
+
+	/// Metric the scale belongs to, named as in the Metric chips where the two overlap.
+	column Metric
+		lineageTag: 285c8c2b-c130-47d3-a0c5-3a55de036b04
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Metric]
+
+	/// Bin number, 0 for no value and higher for more.
+	column Bin
+		isHidden
+		formatString: 0
+		lineageTag: e828f4aa-cdbd-4f5f-b3ae-6e2596661fef
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Bin]
+
+	/// Range of the bin in words, for the legend tables.
+	column Label
+		lineageTag: dae557e9-e984-4135-9114-d1b9c29fa77b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Label]
+		sortByColumn: 'Legend order'
+
+	/// Lowest value in the bin. A value belongs to the highest bin whose low it reaches.
+	column Low
+		isHidden
+		lineageTag: b360082a-3266-48c0-ac82-401af0abb1a7
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Low]
+
+	/// Fill of the bin.
+	column Color
+		isHidden
+		lineageTag: c023d297-2c86-49f6-adbc-f345acd4440b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Color]
+
+	/// Text color that reads on the fill.
+	column 'Label color'
+		isHidden
+		lineageTag: adb822e4-980d-4ca1-a4ac-121aca02cd28
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Label color]
+
+	/// Row order in the legend, with the no value row last.
+	column 'Legend order'
+		isHidden
+		formatString: 0
+		lineageTag: e1e7cfbe-55fe-437a-a849-677286bd6b54
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Legend order]
+
+	partition 'Heat Legend' = calculated
+		mode: import
+		source =
+				DATATABLE(
+				    "Metric", STRING,
+				    "Bin", INTEGER,
+				    "Label", STRING,
+				    "Low", DOUBLE,
+				    "Color", STRING,
+				    "Label color", STRING,
+				    "Legend order", INTEGER,
+				    {
+				        { "Outage hours per 1,000 customers", 0, "No events or outside selection", 0, "#F2F3F5", "#1F2933", 9 },
+				        { "Outage hours per 1,000 customers", 1, "Under 2,000", 0, "#CFE3F4", "#1F2933", 1 },
+				        { "Outage hours per 1,000 customers", 2, "2,000 to 5,000", 2000, "#F7D58A", "#1F2933", 2 },
+				        { "Outage hours per 1,000 customers", 3, "5,000 to 10,000", 5000, "#EFA332", "#1F2933", 3 },
+				        { "Outage hours per 1,000 customers", 4, "10,000 to 25,000", 10000, "#D5621C", "#1F2933", 4 },
+				        { "Outage hours per 1,000 customers", 5, "25,000 to 100,000", 25000, "#9E2F0A", "#FFFFFF", 5 },
+				        { "Outage hours per 1,000 customers", 6, "100,000 or more", 100000, "#5E1A06", "#FFFFFF", 6 },
+				        { "Customer-hours lost", 0, "No events or outside selection", 0, "#F2F3F5", "#1F2933", 9 },
+				        { "Customer-hours lost", 1, "Under 2.5 million", 0, "#CFE3F4", "#1F2933", 1 },
+				        { "Customer-hours lost", 2, "2.5 to 5 million", 2500000, "#F7D58A", "#1F2933", 2 },
+				        { "Customer-hours lost", 3, "5 to 10 million", 5000000, "#EFA332", "#1F2933", 3 },
+				        { "Customer-hours lost", 4, "10 to 25 million", 10000000, "#D5621C", "#1F2933", 4 },
+				        { "Customer-hours lost", 5, "25 million or more", 25000000, "#9E2F0A", "#FFFFFF", 5 },
+				        { "Outage events", 0, "No events or outside selection", 0, "#F2F3F5", "#1F2933", 9 },
+				        { "Outage events", 1, "Under 600", 0, "#CFE3F4", "#1F2933", 1 },
+				        { "Outage events", 2, "600 to 1,500", 600, "#F7D58A", "#1F2933", 2 },
+				        { "Outage events", 3, "1,500 to 3,000", 1500, "#EFA332", "#1F2933", 3 },
+				        { "Outage events", 4, "3,000 to 5,000", 3000, "#D5621C", "#1F2933", 4 },
+				        { "Outage events", 5, "5,000 or more", 5000, "#9E2F0A", "#FFFFFF", 5 },
+				        { "Median restoration hours", 0, "No events or outside selection", 0, "#F2F3F5", "#1F2933", 9 },
+				        { "Median restoration hours", 1, "Under 1.25", 0, "#CFE3F4", "#1F2933", 1 },
+				        { "Median restoration hours", 2, "1.25 to 1.50", 1.25, "#F7D58A", "#1F2933", 2 },
+				        { "Median restoration hours", 3, "1.50 to 1.75", 1.5, "#EFA332", "#1F2933", 3 },
+				        { "Median restoration hours", 4, "1.75 to 2.00", 1.75, "#D5621C", "#1F2933", 4 },
+				        { "Median restoration hours", 5, "2.00 or more", 2, "#9E2F0A", "#FFFFFF", 5 },
+				        { "Times peer SAIDI", 0, "No SAIDI reported", 0, "#F2F3F5", "#1F2933", 9 },
+				        { "Times peer SAIDI", 1, "Under 1", 0, "#CFE3F4", "#1F2933", 1 },
+				        { "Times peer SAIDI", 2, "1 to 2", 1, "#F7D58A", "#1F2933", 2 },
+				        { "Times peer SAIDI", 3, "2 to 4", 2, "#EFA332", "#1F2933", 3 },
+				        { "Times peer SAIDI", 4, "4 or more", 4, "#D5621C", "#1F2933", 4 },
+				        { "Share of forecast row", 0, "No events", 0, "#F2F3F5", "#1F2933", 9 },
+				        { "Share of forecast row", 1, "Under 10%", 0, "#CFE3F4", "#1F2933", 1 },
+				        { "Share of forecast row", 2, "10% to 20%", 0.1, "#F7D58A", "#1F2933", 2 },
+				        { "Share of forecast row", 3, "20% to 30%", 0.2, "#EFA332", "#1F2933", 3 },
+				        { "Share of forecast row", 4, "30% or more", 0.3, "#D5621C", "#1F2933", 4 }
+				    }
+				)
+

@@ -485,24 +485,33 @@ table Metrics
 		displayFolder: Titles
 		lineageTag: 9c6c4559-ee86-40b4-be61-17f8e81da6ef
 
-	/// Overview headline. The worst fixed cohort year in the selection, its hours per 1,000 customers and its ratio to the first study year (D-108). The fixed cohort is national, so the region slicer does not change it.
+	/// Overview headline. Cohort Hours per 1k of the picked year, whether it was the worst year and its ratio to the first study year (D-108). It follows the region filters.
 	measure 'Title Overview' =
 			VAR FirstYear = CALCULATE(MIN(Years[Year]), REMOVEFILTERS(Years))
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
 			VAR ByYear =
-			    ADDCOLUMNS(
-			        VALUES(Years[Year]),
-			        "@Value", [Fixed Cohort Hours per 1k],
-			        "@Ratio", [Fixed-Cohort Ratio to First Year]
+			    ADDCOLUMNS(CALCULATETABLE(VALUES(Years[Year]), REMOVEFILTERS(Years)), "@Amount", [Cohort Hours per 1k])
+			VAR WorstYear = MAXX(TOPN(1, FILTER(ByYear, NOT ISBLANK([@Amount])), [@Amount], DESC, Years[Year], ASC), Years[Year])
+			VAR Amount = [Cohort Hours per 1k]
+			VAR FirstAmount = CALCULATE([Cohort Hours per 1k], REMOVEFILTERS(Years), Years[Year] = FirstYear)
+			VAR RegionText = [Selected Region Text]
+			VAR Place =
+			    SWITCH(
+			        TRUE(),
+			        RegionText = "all states and territories", "",
+			        ISFILTERED(States[State]), " in " & RegionText,
+			        " in the " & RegionText
 			    )
-			VAR Worst = TOPN(1, FILTER(ByYear, NOT ISBLANK([@Value])), [@Value], DESC, Years[Year], ASC)
-			VAR WorstYear = MAXX(Worst, Years[Year])
-			VAR WorstValue = MAXX(Worst, [@Value])
-			VAR WorstRatio = MAXX(Worst, [@Ratio])
+			VAR AmountText = FORMAT(Amount, "#,0.0") & " hours per 1,000 customers"
 			RETURN
-			    IF(
-			        NOT ISBLANK(WorstYear),
-			        "In " & FORMAT(WorstYear, "0") & " the fixed cohort lost " & FORMAT(WorstValue, "#,0.0") & " hours per 1,000 customers, "
-			            & IF(WorstYear = FirstYear, "the first study year", FORMAT(WorstRatio, "0.00") & " times " & FORMAT(FirstYear, "0"))
+			    SWITCH(
+			        TRUE(),
+			        ISBLANK(ThisYear), "Pick one year to see how it compares",
+			        ThisYear = FirstYear, FORMAT(ThisYear, "0") & Place & " saw " & AmountText & ", the baseline year",
+			        ThisYear = WorstYear,
+			            FORMAT(ThisYear, "0") & " was the worst year" & Place & ", " & AmountText & ", " & FORMAT(DIVIDE(Amount, FirstAmount), "0.00")
+			                & " times " & FORMAT(FirstYear, "0"),
+			        FORMAT(ThisYear, "0") & Place & " saw " & AmountText & ", " & FORMAT(DIVIDE(Amount, FirstAmount), "0.00") & " times " & FORMAT(FirstYear, "0")
 			    )
 		displayFolder: Titles
 		lineageTag: b6199559-9a62-4249-b12c-65895836bf0b
@@ -551,7 +560,7 @@ table Metrics
 			RETURN
 			    IF(
 			        NOT ISBLANK(TopType),
-			        "Large " & TopType & " outages ran a median " & FORMAT(MAXX(Leader, [@Median]), "0.00") & " hours, with 90% back in " & FORMAT(MAXX(Leader, [@T90]), "0.00")
+			        TopType & " outages last longest, " & FORMAT(MAXX(Leader, [@Median]), "0.00") & " hours median, 90% back in " & FORMAT(MAXX(Leader, [@T90]), "0.00")
 			    )
 		displayFolder: Titles
 		lineageTag: 930e3c9a-a82a-437a-a576-e228955d39c6
@@ -574,7 +583,7 @@ table Metrics
 		displayFolder: Titles
 		lineageTag: 7bb33e40-df0b-4fb6-9d78-22dbe8aeda53
 
-	/// Utilities headline. Names the rule the page's bars use, utilities with 100,000 or more customers above twice their peer median SAIDI, and the one furthest above, as in Q5.
+	/// Utilities headline. The utility with 100,000 or more customers furthest above twice its peer median SAIDI, as in Q5.
 	measure 'Title Utilities' =
 			VAR Ratios =
 			    CALCULATETABLE(
@@ -602,8 +611,7 @@ table Metrics
 			RETURN
 			    IF(
 			        NOT ISBLANK(TopName),
-			        "Large utilities above twice peer SAIDI, led by " & TopName & " at " & FORMAT(MAXX(Leader, [@Ratio]), "0.00")
-			            & " in " & FORMAT(MAXX(Leader, 'Utility Reliability'[Year]), "0"),
+			        TopName & " ran " & FORMAT(MAXX(Leader, [@Ratio]), "0.00") & " times its peers' SAIDI in " & FORMAT(MAXX(Leader, 'Utility Reliability'[Year]), "0"),
 			        "No utility with 100,000+ customers runs above twice peer SAIDI in " & [Selected Years Text]
 			    )
 		displayFolder: Titles
@@ -617,16 +625,16 @@ table Metrics
 			        ModelCode,
 			        "lightgbm", "LightGBM",
 			        "xgboost_aft", "XGBoost AFT",
-			        "random_forest", "random forest",
-			        "ridge", "ridge",
-			        "baseline", "baseline",
-			        "picked model"
+			        "random_forest", "Random forest",
+			        "ridge", "Ridge",
+			        "baseline", "Baseline",
+			        "The picked model"
 			    )
 			VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours"
 			VAR TestYear = MAX(Forecasts[Year])
 			RETURN
-			    "Two hours into a " & FORMAT(TestYear, "0") & " outage, the " & ModelName & " p90" & IF(IsRemaining, "", " for hours to T90")
-			        & " held for " & FORMAT([Forecast p90 Coverage], "0.0%") & " of clean events"
+			    ModelName & "'s p90" & IF(IsRemaining, "", " for hours to T90") & " held for " & FORMAT([Forecast p90 Coverage], "0.0%") & " of clean "
+			        & FORMAT(TestYear, "0") & " outages"
 		displayFolder: Titles
 		lineageTag: 94693f6e-31c9-4b9b-849f-2564728c61b7
 
@@ -706,12 +714,12 @@ table Metrics
 		displayFolder: Colors
 		lineageTag: 797c3888-0b85-4bc4-ae5a-97bb9c128d9b
 
-	/// Amber for the months that the drilled event covers, grey for the other months of the county history.
+	/// Teal for the months that the drilled event covers, slate for the other months of the county history.
 	measure 'Event Month Color' =
 			VAR EventStart = CALCULATE(MIN('Outage Events'[Event start date]), REMOVEFILTERS(Dates))
 			VAR EventEnd = CALCULATE(MAX('Outage Events'[Event end date]), REMOVEFILTERS(Dates))
 			RETURN
-			    IF(MIN(Dates[Date]) <= EventEnd && MAX(Dates[Date]) >= EventStart, "#FFB000", "#6E7A88")
+			    IF(MIN(Dates[Date]) <= EventEnd && MAX(Dates[Date]) >= EventStart, "#0F766E", "#627D98")
 		displayFolder: Colors
 		lineageTag: e79f99db-cccb-48cc-b061-8856fce47596
 
@@ -828,6 +836,711 @@ table Metrics
 		formatString: #,0
 		displayFolder: Quality
 		lineageTag: e010b82f-b94c-43e1-9961-9206f015d593
+
+	/// Customer-hours lost in the fixed cohort of 3,001 counties. It follows the region filters and with none it equals the published cohort total (D-108).
+	measure 'Cohort Customer Hours' = CALCULATE(SUM('County Years'[Customer hours lost]), KEEPFILTERS('County Years'[In fixed cohort] = TRUE()))
+		formatString: #,0
+		displayFolder: Normalized
+		lineageTag: b00649ec-6b34-43f2-8858-1a8ddb74c6af
+
+	/// Outage events in the fixed cohort of 3,001 counties. It follows the region filters and with none it equals the published cohort count (D-108).
+	measure 'Cohort Events' = CALCULATE(SUM('County Years'[Events]), KEEPFILTERS('County Years'[In fixed cohort] = TRUE()))
+		formatString: #,0
+		displayFolder: Normalized
+		lineageTag: c281f247-4e54-404c-badc-a2a28d6c30d7
+
+	/// Customer-hours lost per 1,000 customers in the fixed cohort. It follows the region filters and with none it equals Fixed Cohort Hours per 1k (D-108).
+	measure 'Cohort Hours per 1k' =
+			VAR Customers = CALCULATE(SUM('County Years'[Customers]), KEEPFILTERS('County Years'[In fixed cohort] = TRUE()))
+			RETURN
+			    DIVIDE([Cohort Customer Hours], Customers) * 1000
+		formatString: #,0.0
+		displayFolder: Normalized
+		lineageTag: bf88a69f-3724-4700-b14c-4c5dc24e7407
+
+	/// Cohort Hours per 1k for the year on the Trend Years axis, whatever year the chips pick. Feeds the trend line of a card.
+	measure 'Trend Cohort Hours per 1k' =
+			VAR TrendYear = SELECTEDVALUE('Trend Years'[Year])
+			RETURN
+			    IF(NOT ISBLANK(TrendYear), CALCULATE([Cohort Hours per 1k], REMOVEFILTERS(Years), Years[Year] = TrendYear))
+		formatString: #,0.0
+		displayFolder: Cards
+		lineageTag: c2d8544e-6b7b-455b-91e1-0996c30b961f
+
+	/// Cohort Customer Hours for the year on the Trend Years axis, whatever year the chips pick. Feeds the trend line of a card.
+	measure 'Trend Cohort Customer Hours' =
+			VAR TrendYear = SELECTEDVALUE('Trend Years'[Year])
+			RETURN
+			    IF(NOT ISBLANK(TrendYear), CALCULATE([Cohort Customer Hours], REMOVEFILTERS(Years), Years[Year] = TrendYear))
+		formatString: #,0
+		displayFolder: Cards
+		lineageTag: e1d17c45-979f-4e06-af84-e8472c6af152
+
+	/// Cohort Events for the year on the Trend Years axis, whatever year the chips pick. Feeds the trend line of a card.
+	measure 'Trend Cohort Events' =
+			VAR TrendYear = SELECTEDVALUE('Trend Years'[Year])
+			RETURN
+			    IF(NOT ISBLANK(TrendYear), CALCULATE([Cohort Events], REMOVEFILTERS(Years), Years[Year] = TrendYear))
+		formatString: #,0
+		displayFolder: Cards
+		lineageTag: e975fb93-b073-4bde-b8c6-82b47c08ee7a
+
+	/// Matched to Storm % for the year on the Trend Years axis, whatever year the chips pick. Feeds the trend line of a card.
+	measure 'Trend Matched to Storm %' =
+			VAR TrendYear = SELECTEDVALUE('Trend Years'[Year])
+			RETURN
+			    IF(NOT ISBLANK(TrendYear), CALCULATE([Matched to Storm %], REMOVEFILTERS(Years), Years[Year] = TrendYear))
+		formatString: 0.0%
+		displayFolder: Cards
+		lineageTag: 4eebeec9-e9bc-4240-8b38-449cfd103536
+
+	/// Outage Hours per 1k Customers for the year on the Trend Years axis, for the four-year charts in the state and county tooltips.
+	measure 'Trend Hours per 1k' =
+			VAR TrendYear = SELECTEDVALUE('Trend Years'[Year])
+			RETURN
+			    IF(NOT ISBLANK(TrendYear), CALCULATE([Outage Hours per 1k Customers], REMOVEFILTERS(Years), Years[Year] = TrendYear))
+		formatString: #,0.0
+		displayFolder: Cards
+		lineageTag: 73c4c310-b10b-4d37-a5cf-bc506c2d053d
+
+	/// Change in Cohort Hours per 1k from the year before. Empty unless one year is picked.
+	measure 'Change Cohort Hours per 1k' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR Previous = CALCULATE([Cohort Hours per 1k], REMOVEFILTERS(Years), Years[Year] = ThisYear - 1)
+			RETURN
+			    IF(NOT ISBLANK(ThisYear), DIVIDE([Cohort Hours per 1k] - Previous, Previous))
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Cards
+		lineageTag: 98b1c6a9-8c5f-4a0e-b997-2c2d0422ffe0
+
+	/// Change in Cohort Customer Hours from the year before. Empty unless one year is picked.
+	measure 'Change Cohort Customer Hours' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR Previous = CALCULATE([Cohort Customer Hours], REMOVEFILTERS(Years), Years[Year] = ThisYear - 1)
+			RETURN
+			    IF(NOT ISBLANK(ThisYear), DIVIDE([Cohort Customer Hours] - Previous, Previous))
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Cards
+		lineageTag: d2ea989f-dc33-4894-b0a8-ccd3762f6e64
+
+	/// Change in Cohort Events from the year before. Empty unless one year is picked.
+	measure 'Change Cohort Events' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR Previous = CALCULATE([Cohort Events], REMOVEFILTERS(Years), Years[Year] = ThisYear - 1)
+			RETURN
+			    IF(NOT ISBLANK(ThisYear), DIVIDE([Cohort Events] - Previous, Previous))
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Cards
+		lineageTag: 0150c20c-d537-43a4-bc78-64459c09a8fe
+
+	/// Matched to Storm % minus its value the year before, a difference in percentage points. Empty unless one year is picked.
+	measure 'Change Matched to Storm' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR Previous = CALCULATE([Matched to Storm %], REMOVEFILTERS(Years), Years[Year] = ThisYear - 1)
+			RETURN
+			    IF(NOT ISBLANK(ThisYear) && NOT ISBLANK(Previous), [Matched to Storm %] - Previous)
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Cards
+		lineageTag: 2a82d459-14e2-47a8-afac-fd3e484adfa4
+
+	/// Arrow, size and direction of Change Cohort Hours per 1k for the card, with worse or better in words so color is not the only cue.
+	measure 'Change Label Hours per 1k' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR FirstYear = CALCULATE(MIN(Years[Year]), REMOVEFILTERS(Years))
+			VAR Change = [Change Cohort Hours per 1k]
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        ISBLANK(ThisYear), "Pick one year to compare",
+			        ThisYear = FirstYear, "First study year, nothing earlier to compare",
+			        ISBLANK(Change), BLANK(),
+			        Change = 0, "No change vs " & FORMAT(ThisYear - 1, "0"),
+			        IF(Change > 0, "▲ ", "▼ ") & FORMAT(ABS(Change), "0.0%") & " vs " & FORMAT(ThisYear - 1, "0") & IF(Change > 0, ", worse", ", better")
+			    )
+		displayFolder: Cards
+		lineageTag: 94a28613-389c-43a1-8ec9-90f2dba49981
+
+	/// Arrow, size and direction of Change Cohort Customer Hours for the card, with worse or better in words so color is not the only cue.
+	measure 'Change Label Customer Hours' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR FirstYear = CALCULATE(MIN(Years[Year]), REMOVEFILTERS(Years))
+			VAR Change = [Change Cohort Customer Hours]
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        ISBLANK(ThisYear), "Pick one year to compare",
+			        ThisYear = FirstYear, "First study year, nothing earlier to compare",
+			        ISBLANK(Change), BLANK(),
+			        Change = 0, "No change vs " & FORMAT(ThisYear - 1, "0") & " in the fixed cohort",
+			        IF(Change > 0, "▲ ", "▼ ") & FORMAT(ABS(Change), "0.0%") & " vs " & FORMAT(ThisYear - 1, "0") & " in the fixed cohort" & IF(Change > 0, ", worse", ", better")
+			    )
+		displayFolder: Cards
+		lineageTag: ee32d7ea-17e5-4eee-be7d-622b94d88cf8
+
+	/// Arrow, size and direction of Change Cohort Events for the card, with worse or better in words so color is not the only cue.
+	measure 'Change Label Events' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR FirstYear = CALCULATE(MIN(Years[Year]), REMOVEFILTERS(Years))
+			VAR Change = [Change Cohort Events]
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        ISBLANK(ThisYear), "Pick one year to compare",
+			        ThisYear = FirstYear, "First study year, nothing earlier to compare",
+			        ISBLANK(Change), BLANK(),
+			        Change = 0, "No change vs " & FORMAT(ThisYear - 1, "0") & " in the fixed cohort",
+			        IF(Change > 0, "▲ ", "▼ ") & FORMAT(ABS(Change), "0.0%") & " vs " & FORMAT(ThisYear - 1, "0") & " in the fixed cohort" & IF(Change > 0, ", worse", ", better")
+			    )
+		displayFolder: Cards
+		lineageTag: 3973281c-97ca-4a52-8756-70e4ba90277a
+
+	/// Arrow and size of Change Matched to Storm in percentage points. A higher share is neither better nor worse, so the label carries no verdict.
+	measure 'Change Label Matched' =
+			VAR ThisYear = SELECTEDVALUE(Years[Year])
+			VAR FirstYear = CALCULATE(MIN(Years[Year]), REMOVEFILTERS(Years))
+			VAR Change = [Change Matched to Storm]
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        ISBLANK(ThisYear), "Pick one year to compare",
+			        ThisYear = FirstYear, "First study year, nothing earlier to compare",
+			        ISBLANK(Change), BLANK(),
+			        IF(Change >= 0, "▲ ", "▼ ") & FORMAT(ABS(Change) * 100, "0.0") & " points vs " & FORMAT(ThisYear - 1, "0")
+			    )
+		displayFolder: Cards
+		lineageTag: 039d3461-99d3-4a52-8cd0-bd91f90698ee
+
+	/// Red when Change Cohort Hours per 1k is up, green when down, grey otherwise.
+	measure 'Change Color Hours per 1k' =
+			VAR Change = [Change Cohort Hours per 1k]
+			RETURN
+			    SWITCH(TRUE(), ISBLANK(Change) || Change = 0, "#52606D", Change > 0, "#B42318", "#1A7F37")
+		displayFolder: Colors
+		lineageTag: 1122adc7-d6c2-43ca-9dae-3adfc1d85fbe
+
+	/// Red when Change Cohort Customer Hours is up, green when down, grey otherwise.
+	measure 'Change Color Customer Hours' =
+			VAR Change = [Change Cohort Customer Hours]
+			RETURN
+			    SWITCH(TRUE(), ISBLANK(Change) || Change = 0, "#52606D", Change > 0, "#B42318", "#1A7F37")
+		displayFolder: Colors
+		lineageTag: ec21745e-c1f9-41d8-b542-2c377eb99038
+
+	/// Red when Change Cohort Events is up, green when down, grey otherwise.
+	measure 'Change Color Events' =
+			VAR Change = [Change Cohort Events]
+			RETURN
+			    SWITCH(TRUE(), ISBLANK(Change) || Change = 0, "#52606D", Change > 0, "#B42318", "#1A7F37")
+		displayFolder: Colors
+		lineageTag: f7429c0d-0956-4ff1-8880-0ef049fe75fc
+
+	/// The metric picked in the Metric chips, or outage hours per 1,000 customers when none or several are picked.
+	measure 'Map Metric Name' =
+			VAR MetricPicked = SUMMARIZE('Metric', 'Metric'[Metric], 'Metric'[Metric Fields])
+			RETURN
+			    IF(COUNTROWS(MetricPicked) = 1, MAXX(MetricPicked, 'Metric'[Metric]), "Outage hours per 1,000 customers")
+		displayFolder: Map
+		lineageTag: 8d8e0e22-46a1-4224-8ee4-fd54d374cb26
+
+	/// Value of the metric that Map Metric Name names, for the hex map and the bars beside it.
+	measure 'Map Metric Value' =
+			SWITCH(
+			    [Map Metric Name],
+			    "Customer-hours lost", [Customer Hours Lost],
+			    "Outage events", [Events],
+			    "Median restoration hours", [Median Restoration Hours],
+			    [Outage Hours per 1k Customers]
+			)
+		displayFolder: Map
+		lineageTag: ad248192-b4f4-4c97-9aec-07c15d0b97c0
+
+		formatStringDefinition = SWITCH([Map Metric Name], "Median restoration hours", "#,0.00", "Outage hours per 1,000 customers", "#,0.0", "#,0")
+
+	/// Heat Legend bin of Map Metric Value for the picked metric, 0 when there is no value.
+	measure 'Heat Bin' =
+			VAR MetricName = [Map Metric Name]
+			VAR Amount = [Map Metric Value]
+			VAR Reached =
+			    FILTER(ALL('Heat Legend'), 'Heat Legend'[Metric] = MetricName && 'Heat Legend'[Bin] >= 1 && 'Heat Legend'[Low] <= Amount)
+			RETURN
+			    IF(ISBLANK(Amount), 0, MAXX(Reached, 'Heat Legend'[Bin]))
+		formatString: 0
+		displayFolder: Map
+		lineageTag: bdab331a-dc5e-40a3-a2d4-246f61efe81d
+
+	/// 1 on the Heat Legend rows of the picked metric, as a visual filter that keeps the legend in step with the map.
+	measure 'Legend In Metric' =
+			VAR MetricName = [Map Metric Name]
+			RETURN
+			    IF(MetricName IN VALUES('Heat Legend'[Metric]), 1, 0)
+		formatString: 0
+		displayFolder: Map
+		lineageTag: 074c24f4-c290-48db-922e-5448836df436
+
+	/// Heat color of the state on the hex map, from its Heat Bin and the Heat Legend table.
+	measure 'Hex Color' = LOOKUPVALUE('Heat Legend'[Color], 'Heat Legend'[Metric], [Map Metric Name], 'Heat Legend'[Bin], [Heat Bin])
+		displayFolder: Colors
+		lineageTag: e2af61bf-e91a-4a67-9e2c-5fc0f44138bb
+
+	/// Color of the state letters on the hex map, dark on light bins and white on the two darkest.
+	measure 'Hex Label Color' = LOOKUPVALUE('Heat Legend'[Label color], 'Heat Legend'[Metric], [Map Metric Name], 'Heat Legend'[Bin], [Heat Bin])
+		displayFolder: Colors
+		lineageTag: 8772c7b9-f695-4bad-8796-57003070c363
+
+	/// Heat color of Outage Hours per 1k Customers on the hours per 1,000 scale of the Heat Legend table, for county maps and tables.
+	measure 'Hours per 1k Color' =
+			VAR Amount = [Outage Hours per 1k Customers]
+			VAR Reached =
+			    FILTER(
+			        ALL('Heat Legend'),
+			        'Heat Legend'[Metric] = "Outage hours per 1,000 customers" && 'Heat Legend'[Bin] >= 1 && 'Heat Legend'[Low] <= Amount
+			    )
+			VAR Bin = IF(ISBLANK(Amount), 0, MAXX(Reached, 'Heat Legend'[Bin]))
+			RETURN
+			    LOOKUPVALUE('Heat Legend'[Color], 'Heat Legend'[Metric], "Outage hours per 1,000 customers", 'Heat Legend'[Bin], Bin)
+		displayFolder: Colors
+		lineageTag: 08251ec1-8a25-405d-ab7b-165481adff18
+
+	/// Text color that reads on Hours per 1k Color, white on the two darkest bins.
+	measure 'Hours per 1k Text Color' =
+			VAR Amount = [Outage Hours per 1k Customers]
+			VAR Reached =
+			    FILTER(
+			        ALL('Heat Legend'),
+			        'Heat Legend'[Metric] = "Outage hours per 1,000 customers" && 'Heat Legend'[Bin] >= 1 && 'Heat Legend'[Low] <= Amount
+			    )
+			VAR Bin = IF(ISBLANK(Amount), 0, MAXX(Reached, 'Heat Legend'[Bin]))
+			RETURN
+			    LOOKUPVALUE('Heat Legend'[Label color], 'Heat Legend'[Metric], "Outage hours per 1,000 customers", 'Heat Legend'[Bin], Bin)
+		displayFolder: Colors
+		lineageTag: ba640e49-2d2f-4c17-92d2-16dad7615a85
+
+	/// Heat color of Utility SAIDI vs Peer Median on the times peer SAIDI scale of the Heat Legend table.
+	measure 'Utility Ratio Color' =
+			VAR Amount = [Utility SAIDI vs Peer Median]
+			VAR Reached =
+			    FILTER(ALL('Heat Legend'), 'Heat Legend'[Metric] = "Times peer SAIDI" && 'Heat Legend'[Bin] >= 1 && 'Heat Legend'[Low] <= Amount)
+			VAR Bin = IF(ISBLANK(Amount), 0, MAXX(Reached, 'Heat Legend'[Bin]))
+			RETURN
+			    LOOKUPVALUE('Heat Legend'[Color], 'Heat Legend'[Metric], "Times peer SAIDI", 'Heat Legend'[Bin], Bin)
+		displayFolder: Colors
+		lineageTag: 65dec851-81e6-472f-af41-49db268f00e2
+
+	/// Heat color of Utility SAIDI vs Peer Median without MED on the times peer SAIDI scale of the Heat Legend table.
+	measure 'Utility Ratio Color without MED' =
+			VAR Amount = [Utility SAIDI vs Peer Median without MED]
+			VAR Reached =
+			    FILTER(ALL('Heat Legend'), 'Heat Legend'[Metric] = "Times peer SAIDI" && 'Heat Legend'[Bin] >= 1 && 'Heat Legend'[Low] <= Amount)
+			VAR Bin = IF(ISBLANK(Amount), 0, MAXX(Reached, 'Heat Legend'[Bin]))
+			RETURN
+			    LOOKUPVALUE('Heat Legend'[Color], 'Heat Legend'[Metric], "Times peer SAIDI", 'Heat Legend'[Bin], Bin)
+		displayFolder: Colors
+		lineageTag: 47fed49b-cc94-474c-952e-f8acce5a621c
+
+	/// Fill of a Heat Legend row, for the legend tables next to the maps.
+	measure 'Legend Color' = SELECTEDVALUE('Heat Legend'[Color])
+		displayFolder: Colors
+		lineageTag: bcd89407-048f-4bec-943f-c49466a27eee
+
+	/// Text color that reads on Legend Color.
+	measure 'Legend Text Color' = SELECTEDVALUE('Heat Legend'[Label color])
+		displayFolder: Colors
+		lineageTag: 34563160-61c2-4fe9-83cf-0c5acb79bcaa
+
+	/// Color of the storm family in the current row, whether the row is a family, a storm type or one event. Slate when several families mix.
+	measure 'Storm Color' =
+			VAR Family =
+			    COALESCE(
+			        SELECTEDVALUE('Storm Types'[Storm family]),
+			        LOOKUPVALUE('Storm Types'[Storm family], 'Storm Types'[Storm type], SELECTEDVALUE('Outage Events'[Storm event type]))
+			    )
+			VAR FamilyColor =
+			    MAXX(FILTER(ALL('Storm Types'[Storm family], 'Storm Types'[Family color]), 'Storm Types'[Storm family] = Family), 'Storm Types'[Family color])
+			RETURN
+			    COALESCE(FamilyColor, "#627D98")
+		displayFolder: Colors
+		lineageTag: d63cf2cc-826c-4da7-a6d7-6bdf9939ef3d
+
+	/// Icon of the storm family in the current row, whether the row is a family, a storm type or one event.
+	measure 'Storm Icon' =
+			VAR Family =
+			    COALESCE(
+			        SELECTEDVALUE('Storm Types'[Storm family]),
+			        LOOKUPVALUE('Storm Types'[Storm family], 'Storm Types'[Storm type], SELECTEDVALUE('Outage Events'[Storm event type]))
+			    )
+			RETURN
+			    MAXX(FILTER(ALL('Storm Types'[Storm family], 'Storm Types'[Family icon]), 'Storm Types'[Storm family] = Family), 'Storm Types'[Family icon])
+		displayFolder: Storms
+		lineageTag: c2cef84c-c634-4009-9add-7a1a210f59cf
+		dataCategory: ImageUrl
+
+	/// Teal for the bar with the highest Map Metric Value in the picked grouping, slate for the rest.
+	measure 'Accent Top Color' =
+			VAR GroupingPicked = SUMMARIZE('Grouping', 'Grouping'[Grouping], 'Grouping'[Grouping Fields])
+			VAR GroupingName = IF(COUNTROWS(GroupingPicked) = 1, MAXX(GroupingPicked, 'Grouping'[Grouping]), "State")
+			VAR Amount = [Map Metric Value]
+			VAR Highest =
+			    SWITCH(
+			        GroupingName,
+			        "Census region", MAXX(ALLSELECTED(States[Census region]), [Map Metric Value]),
+			        "Storm type", MAXX(ALLSELECTED('Storm Types'[Storm type]), [Map Metric Value]),
+			        MAXX(ALLSELECTED(States[State]), [Map Metric Value])
+			    )
+			RETURN
+			    IF(NOT ISBLANK(Amount) && Amount = Highest, "#0F766E", "#627D98")
+		displayFolder: Colors
+		lineageTag: eeb21f58-970b-43c2-a160-2fc0146e7aec
+
+	/// Teal for the Trend Years bar of the year the chips pick, slate for the other years.
+	measure 'Accent Year Color' =
+			VAR TrendYear = SELECTEDVALUE('Trend Years'[Year])
+			RETURN
+			    IF(TrendYear = SELECTEDVALUE(Years[Year]), "#0F766E", "#627D98")
+		displayFolder: Colors
+		lineageTag: 140d7f95-6625-416e-86a5-4b34c269e3da
+
+	/// Name over a month of the 48-month timeline. With no region filter it marks months of 125 million customer-hours or more and Elliott, by storm name or worst county. With a region filter it marks the three largest months by worst county.
+	measure 'Month Label' =
+			VAR MonthStart = SELECTEDVALUE(Dates[Month start])
+			VAR MonthHours = [Customer Hours Lost]
+			VAR ByRegion = ISFILTERED(States) || ISFILTERED(Counties)
+			VAR TopMonths =
+			    TOPN(3, ADDCOLUMNS(ALLSELECTED(Dates[Month start]), "@Hours", [Customer Hours Lost]), [@Hours], DESC, Dates[Month start], ASC)
+			VAR Labelled =
+			    IF(
+			        ByRegion,
+			        MonthStart IN SELECTCOLUMNS(TopMonths, "@Month", Dates[Month start]),
+			        MonthHours >= 125000000 || MonthStart = DATE(2022, 12, 1)
+			    )
+			VAR TopEvent = TOPN(1, 'Outage Events', 'Outage Events'[Customer hours lost], DESC, 'Outage Events'[Event ID], ASC)
+			VAR CountyCode = MAXX(TopEvent, 'Outage Events'[FIPS code])
+			VAR CountyText = LOOKUPVALUE(Counties[County], Counties[FIPS code], CountyCode) & ", " & MAXX(TopEvent, 'Outage Events'[State abbr])
+			VAR StormName =
+			    IF(
+			        NOT ByRegion,
+			        SWITCH(
+			            MonthStart,
+			            DATE(2022, 9, 1), "Fiona and Ian",
+			            DATE(2022, 12, 1), "Elliott",
+			            DATE(2023, 2, 1), "Michigan ice storm",
+			            DATE(2024, 7, 1), "Beryl",
+			            DATE(2024, 9, 1), "Helene",
+			            DATE(2024, 10, 1), "Milton"
+			        )
+			    )
+			RETURN
+			    IF(NOT ISBLANK(MonthStart) && Labelled, COALESCE(StormName, CountyText))
+		displayFolder: Timeline
+		lineageTag: b3dac7c0-d90d-4a4f-bb81-52af87ec9050
+
+	/// Customer-hours of a labelled month, the hidden line that carries Month Label above its column.
+	measure 'Month Label Anchor' = IF(NOT ISBLANK([Month Label]), [Customer Hours Lost])
+		formatString: #,0
+		displayFolder: Timeline
+		lineageTag: 3a0b5bbf-5886-434a-8687-6063d06e5cb7
+
+	/// Customer-hours of every event that started in the picked stop's days and states. With no stop picked it covers all of 2024.
+	measure 'Story Customer Hours' =
+			VAR PickedOrder = SELECTEDVALUE('Story Stops'[Stop order], 6)
+			VAR StopRows = FILTER(ALL('Story Stops'), 'Story Stops'[Stop order] = PickedOrder)
+			VAR WindowStart = MINX(StopRows, 'Story Stops'[Start date])
+			VAR WindowEnd = MAXX(StopRows, 'Story Stops'[End date])
+			VAR StopStates = SELECTCOLUMNS(StopRows, "@State", 'Story Stops'[State abbr])
+			VAR AllStates = "all" IN StopStates
+			RETURN
+			    CALCULATE(
+			        [Customer Hours Lost],
+			        KEEPFILTERS(DATESBETWEEN(Dates[Date], WindowStart, WindowEnd)),
+			        KEEPFILTERS(FILTER(ALL(States[State abbr]), AllStates || States[State abbr] IN StopStates))
+			    )
+		formatString: #,0
+		displayFolder: Story
+		lineageTag: 8fea10e8-1f94-4857-9ff5-c45d9b91782f
+
+	/// Events that started in the picked stop's days and states. With no stop picked it covers all of 2024.
+	measure 'Story Events' =
+			VAR PickedOrder = SELECTEDVALUE('Story Stops'[Stop order], 6)
+			VAR StopRows = FILTER(ALL('Story Stops'), 'Story Stops'[Stop order] = PickedOrder)
+			VAR WindowStart = MINX(StopRows, 'Story Stops'[Start date])
+			VAR WindowEnd = MAXX(StopRows, 'Story Stops'[End date])
+			VAR StopStates = SELECTCOLUMNS(StopRows, "@State", 'Story Stops'[State abbr])
+			VAR AllStates = "all" IN StopStates
+			RETURN
+			    CALCULATE(
+			        [Events],
+			        KEEPFILTERS(DATESBETWEEN(Dates[Date], WindowStart, WindowEnd)),
+			        KEEPFILTERS(FILTER(ALL(States[State abbr]), AllStates || States[State abbr] IN StopStates))
+			    )
+		formatString: #,0
+		displayFolder: Story
+		lineageTag: 4fcc9195-a2e4-4e7d-8199-c942a742bc5b
+
+	/// Share of Story Customer Hours in events that a NOAA storm record explains.
+	measure 'Story Matched %' = DIVIDE(CALCULATE([Story Customer Hours], KEEPFILTERS('Outage Events'[Is matched] = TRUE())), [Story Customer Hours])
+		formatString: 0.0%
+		displayFolder: Story
+		lineageTag: af0ec2f0-e3ce-4ba3-bdc1-e3afa37c734d
+
+	/// County and state of the event with the most customer-hours in the picked stop. Ties go to the lower event ID.
+	measure 'Story Largest Event' =
+			VAR PickedOrder = SELECTEDVALUE('Story Stops'[Stop order], 6)
+			VAR StopRows = FILTER(ALL('Story Stops'), 'Story Stops'[Stop order] = PickedOrder)
+			VAR WindowStart = MINX(StopRows, 'Story Stops'[Start date])
+			VAR WindowEnd = MAXX(StopRows, 'Story Stops'[End date])
+			VAR StopStates = SELECTCOLUMNS(StopRows, "@State", 'Story Stops'[State abbr])
+			VAR AllStates = "all" IN StopStates
+			VAR WindowEvents =
+			    CALCULATETABLE(
+			        'Outage Events',
+			        KEEPFILTERS(DATESBETWEEN(Dates[Date], WindowStart, WindowEnd)),
+			        KEEPFILTERS(FILTER(ALL(States[State abbr]), AllStates || States[State abbr] IN StopStates))
+			    )
+			VAR TopEvent = TOPN(1, WindowEvents, 'Outage Events'[Customer hours lost], DESC, 'Outage Events'[Event ID], ASC)
+			VAR CountyCode = MAXX(TopEvent, 'Outage Events'[FIPS code])
+			RETURN
+			    IF(NOT ISBLANK(CountyCode), LOOKUPVALUE(Counties[County], Counties[FIPS code], CountyCode) & ", " & MAXX(TopEvent, 'Outage Events'[State abbr]))
+		displayFolder: Story
+		lineageTag: b393b3fd-91ba-435e-9360-54a52db25c36
+
+	/// Customer-hours of the event that Story Largest Event names.
+	measure 'Story Largest Event Hours' =
+			VAR PickedOrder = SELECTEDVALUE('Story Stops'[Stop order], 6)
+			VAR StopRows = FILTER(ALL('Story Stops'), 'Story Stops'[Stop order] = PickedOrder)
+			VAR WindowStart = MINX(StopRows, 'Story Stops'[Start date])
+			VAR WindowEnd = MAXX(StopRows, 'Story Stops'[End date])
+			VAR StopStates = SELECTCOLUMNS(StopRows, "@State", 'Story Stops'[State abbr])
+			VAR AllStates = "all" IN StopStates
+			RETURN
+			    CALCULATE(
+			        MAX('Outage Events'[Customer hours lost]),
+			        KEEPFILTERS(DATESBETWEEN(Dates[Date], WindowStart, WindowEnd)),
+			        KEEPFILTERS(FILTER(ALL(States[State abbr]), AllStates || States[State abbr] IN StopStates))
+			    )
+		formatString: #,0
+		displayFolder: Story
+		lineageTag: 9744a7b4-3bc0-4765-8354-db49087110fb
+
+	/// Story Customer Hours per 1,000 customers of the county, for the county map and table of the 2024 season page. Counties with no denominator are left out.
+	measure 'Story Hours per 1k' =
+			VAR Hours = CALCULATE([Story Customer Hours], KEEPFILTERS(NOT ISBLANK('Outage Events'[County customers])))
+			RETURN
+			    DIVIDE(Hours, SUM(Counties[Customers])) * 1000
+		formatString: #,0.0
+		displayFolder: Story
+		lineageTag: 8e062b23-c5c2-460c-acef-e2ae66133b58
+
+	/// Heat color of Story Hours per 1k on the hours per 1,000 scale of the Heat Legend table.
+	measure 'Story Heat Color' =
+			VAR Amount = [Story Hours per 1k]
+			VAR Reached =
+			    FILTER(
+			        ALL('Heat Legend'),
+			        'Heat Legend'[Metric] = "Outage hours per 1,000 customers" && 'Heat Legend'[Bin] >= 1 && 'Heat Legend'[Low] <= Amount
+			    )
+			VAR Bin = IF(ISBLANK(Amount), 0, MAXX(Reached, 'Heat Legend'[Bin]))
+			RETURN
+			    LOOKUPVALUE('Heat Legend'[Color], 'Heat Legend'[Metric], "Outage hours per 1,000 customers", 'Heat Legend'[Bin], Bin)
+		displayFolder: Colors
+		lineageTag: 340d2379-c02c-451a-8948-b4c38d74a2ad
+
+	/// Headline of the 2024 season page for the picked stop, with its customer-hours.
+	measure 'Story Title' =
+			VAR PickedOrder = SELECTEDVALUE('Story Stops'[Stop order], 6)
+			VAR StopRows = FILTER(ALL('Story Stops'), 'Story Stops'[Stop order] = PickedOrder)
+			VAR StopName = MAXX(StopRows, 'Story Stops'[Stop])
+			VAR Named =
+			    ADDCOLUMNS(
+			        FILTER(StopRows, 'Story Stops'[State abbr] <> "all"),
+			        "@Name", LOOKUPVALUE(States[State], States[State abbr], 'Story Stops'[State abbr])
+			    )
+			VAR StateCount = COUNTROWS(Named)
+			VAR StateText =
+			    SWITCH(
+			        TRUE(),
+			        StateCount = 1, MAXX(Named, [@Name]),
+			        StateCount = 2, CONCATENATEX(Named, [@Name], " and ", 'Story Stops'[State order], ASC),
+			        FORMAT(StateCount, "0") & " states"
+			    )
+			VAR Hours = FORMAT([Story Customer Hours], "#,0")
+			RETURN
+			    IF(
+			        StateCount = 0,
+			        "In 2024 every state and territory lost " & Hours & " customer-hours",
+			        "In " & StopName & "'s days " & StateText & " lost " & Hours & " customer-hours"
+			    )
+		displayFolder: Story
+		lineageTag: 5ebb8264-5559-4baf-846a-d6fbc77999cd
+
+	/// Two or three sentences for the picked stop, with its days, states, events, largest event and the share NOAA storm records explain.
+	measure 'Story Caption' =
+			VAR PickedOrder = SELECTEDVALUE('Story Stops'[Stop order], 6)
+			VAR StopRows = FILTER(ALL('Story Stops'), 'Story Stops'[Stop order] = PickedOrder)
+			VAR WindowStart = MINX(StopRows, 'Story Stops'[Start date])
+			VAR WindowEnd = MAXX(StopRows, 'Story Stops'[End date])
+			VAR Note = MAXX(StopRows, 'Story Stops'[Note])
+			VAR Named =
+			    ADDCOLUMNS(
+			        FILTER(StopRows, 'Story Stops'[State abbr] <> "all"),
+			        "@Name", LOOKUPVALUE(States[State], States[State abbr], 'Story Stops'[State abbr])
+			    )
+			VAR StateCount = COUNTROWS(Named)
+			VAR LastName = MAXX(FILTER(Named, 'Story Stops'[State order] = StateCount), [@Name])
+			VAR FirstNames = CONCATENATEX(FILTER(Named, 'Story Stops'[State order] < StateCount), [@Name], ", ", 'Story Stops'[State order], ASC)
+			VAR StateText = IF(StateCount = 1, LastName, FirstNames & " and " & LastName)
+			VAR WindowText =
+			    IF(
+			        MONTH(WindowStart) = MONTH(WindowEnd),
+			        FORMAT(WindowStart, "d") & " to " & FORMAT(WindowEnd, "d mmmm yyyy"),
+			        FORMAT(WindowStart, "d mmmm") & " to " & FORMAT(WindowEnd, "d mmmm yyyy")
+			    )
+			VAR Opening =
+			    IF(
+			        StateCount = 0,
+			        "Every outage that started in 2024. ",
+			        "Outages that started in " & StateText & " from " & WindowText & ", UTC. "
+			    )
+			RETURN
+			    Opening & FORMAT([Story Events], "#,0") & " county events. The largest was " & [Story Largest Event] & " at "
+			        & FORMAT([Story Largest Event Hours], "#,0") & " customer-hours. NOAA storm records explain " & FORMAT([Story Matched %], "0.0%")
+			        & " of the customer-hours." & IF(Note <> "", " " & Note)
+		displayFolder: Story
+		lineageTag: 1a9ee40a-0573-4434-9c98-e9510a342896
+
+	/// Events in one cell of the calibration grid, p50 forecast band by actual hours band, with the same model and target rules as the other forecast measures.
+	measure 'Forecast Grid Count' =
+			VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours"
+			VAR UseMain = NOT ISFILTERED(Forecasts[Model])
+			VAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = "lightgbm")
+			VAR ForecastLow = MIN('Forecast Band'[Low hours])
+			VAR ForecastHigh = MAX('Forecast Band'[High hours])
+			VAR ActualLow = MIN('Actual Band'[Low hours])
+			VAR ActualHigh = MAX('Actual Band'[High hours])
+			RETURN
+			    IF(
+			        IsRemaining,
+			        CALCULATE(
+			            COUNTROWS(
+			                FILTER(
+			                    Forecasts,
+			                    Forecasts[Remaining P50] >= ForecastLow && Forecasts[Remaining P50] < ForecastHigh
+			                        && Forecasts[Actual remaining hours] >= ActualLow && Forecasts[Actual remaining hours] < ActualHigh
+			                )
+			            ),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[Remaining observed] = TRUE())
+			        ),
+			        CALCULATE(
+			            COUNTROWS(
+			                FILTER(
+			                    Forecasts,
+			                    Forecasts[T90 P50] >= ForecastLow && Forecasts[T90 P50] < ForecastHigh
+			                        && Forecasts[Actual hours to T90] >= ActualLow && Forecasts[Actual hours to T90] < ActualHigh
+			                )
+			            ),
+			            KEEPFILTERS(PickedModels),
+			            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),
+			            KEEPFILTERS(Forecasts[T90 observed] = TRUE())
+			        )
+			    )
+		formatString: #,0
+		displayFolder: Forecast
+		lineageTag: d6bf5934-06ce-4193-8091-201089d945d2
+
+	/// Forecast Grid Count as a share of its p50 band row.
+	measure 'Forecast Grid Share' = DIVIDE([Forecast Grid Count], CALCULATE([Forecast Grid Count], REMOVEFILTERS('Actual Band')))
+		formatString: 0%
+		displayFolder: Forecast
+		lineageTag: 43a0dca2-e956-4f6b-b0e5-a8cd979faeab
+
+	/// Heat color of Forecast Grid Share on the share of forecast row scale of the Heat Legend table.
+	measure 'Forecast Grid Color' =
+			VAR Amount = [Forecast Grid Share]
+			VAR Reached =
+			    FILTER(ALL('Heat Legend'), 'Heat Legend'[Metric] = "Share of forecast row" && 'Heat Legend'[Bin] >= 1 && 'Heat Legend'[Low] <= Amount)
+			VAR Bin = IF(ISBLANK(Amount), 0, MAXX(Reached, 'Heat Legend'[Bin]))
+			RETURN
+			    LOOKUPVALUE('Heat Legend'[Color], 'Heat Legend'[Metric], "Share of forecast row", 'Heat Legend'[Bin], Bin)
+		displayFolder: Colors
+		lineageTag: 20f1799d-5b87-4023-811d-17549f6e1064
+
+	/// Plain words for p50, p90 and p10 of the picked target.
+	measure 'Forecast Range Words' =
+			IF(
+			    SELECTEDVALUE('Forecast Target'[Target], "Remaining hours") = "Remaining hours",
+			    "p50 is the middle guess, half of outages end sooner. p90 is the careful guess, 9 in 10 should end by then. p10 is the hopeful edge, only 1 in 10 end sooner.",
+			    "p50 is the middle guess, half of outages get 90% of customers back sooner. p90 is the careful guess, 9 in 10 should get there by then. p10 is the hopeful edge, only 1 in 10 get there sooner."
+			)
+		displayFolder: Forecast
+		lineageTag: 2e2e2b47-adbc-4ca5-94b5-81dbb302a91a
+
+	/// County and state of the one event in the filters, for the Event detail card.
+	measure 'Event County Line' =
+			VAR CountyCode = SELECTEDVALUE('Outage Events'[FIPS code])
+			RETURN
+			    IF(
+			        NOT ISBLANK(CountyCode),
+			        LOOKUPVALUE(Counties[County], Counties[FIPS code], CountyCode) & ", " & LOOKUPVALUE(Counties[State abbr], Counties[FIPS code], CountyCode)
+			    )
+		displayFolder: Titles
+		lineageTag: d6606f8d-4ee8-43d1-8f3e-437c24a2537c
+
+	/// Event ID of the one event in the filters with its footnote markers, for the second line of the Event detail card.
+	measure 'Event ID Line' =
+			VAR EventId = SELECTEDVALUE('Outage Events'[Event ID])
+			VAR Markers = [Footnote Markers]
+			RETURN
+			    IF(NOT ISBLANK(EventId), "Event " & EventId & IF(Markers <> "", " " & Markers))
+		displayFolder: Titles
+		lineageTag: 6490a635-50ac-477b-b52d-f33212c35349
+
+	/// A warning sign when an event in the row has an unverified peak, a possible frozen feed or implausible readings.
+	measure 'Flag Icon' =
+			VAR Flagged =
+			    CALCULATE(
+			        COUNTROWS('Outage Events'),
+			        KEEPFILTERS(
+			            'Outage Events'[Is unverified] = TRUE()
+			                || 'Outage Events'[Possible frozen feed] = TRUE()
+			                || 'Outage Events'[Implausible readings] = TRUE()
+			        )
+			    )
+			RETURN
+			    IF(Flagged > 0, "⚠")
+		displayFolder: Footnotes
+		lineageTag: f228e2d9-888a-41c5-8397-01a010e49cef
+
+	/// Check mark and word for the quality checks in the row, failed when any failed, passed when all passed, count only when they have no limits. Strict equality keeps a blank result apart from false.
+	measure 'Check Status Icon' =
+			VAR Failed = CALCULATE(COUNTROWS('Quality Checks'), KEEPFILTERS('Quality Checks'[Passed] == FALSE()))
+			VAR Passed = CALCULATE(COUNTROWS('Quality Checks'), KEEPFILTERS('Quality Checks'[Passed] == TRUE()))
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        Failed > 0, "✗ failed",
+			        Passed > 0, "✓ passed",
+			        COUNTROWS('Quality Checks') > 0, "count only"
+			    )
+		displayFolder: Quality
+		lineageTag: 8181a1c1-8452-4610-8b36-226d34150c2b
+
+	/// Red for failed checks, green for passed ones, grey for counts with no limits.
+	measure 'Check Status Color' =
+			VAR Failed = CALCULATE(COUNTROWS('Quality Checks'), KEEPFILTERS('Quality Checks'[Passed] == FALSE()))
+			VAR Passed = CALCULATE(COUNTROWS('Quality Checks'), KEEPFILTERS('Quality Checks'[Passed] == TRUE()))
+			RETURN
+			    SWITCH(TRUE(), Failed > 0, "#B42318", Passed > 0, "#1A7F37", "#52606D")
+		displayFolder: Colors
+		lineageTag: 3020c985-64fe-4257-a6f2-75d2b74cd0a9
+
+	/// The question mark in the page header that opens the help tooltip of the page.
+	measure 'Help Icon' = "?"
+		displayFolder: Page
+		lineageTag: 79a456f3-0718-4459-aefe-0ed6103d2c80
+
+	/// The info sign in the page footer that opens the full footnotes.
+	measure 'Info Icon' = "ⓘ"
+		displayFolder: Page
+		lineageTag: 4c6320b1-b9e5-4204-b299-cbfaf5c9c179
 
 	/// Empty column the measure table needs.
 	column Placeholder

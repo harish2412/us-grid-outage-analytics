@@ -1,0 +1,56 @@
+/// Columns of the calibration grid on the Forecast page, bands of the hours that actually followed.
+table 'Actual Band'
+	lineageTag: 0d183a84-b7f9-4b48-97e5-d3ee18284fd2
+
+	/// Band of the hours that followed, a column of the calibration grid.
+	column 'Actual band'
+		lineageTag: 35533467-b837-4af3-b805-241b21e1bfd8
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Actual band]
+		sortByColumn: 'Band order'
+
+	/// Order of the band from short to long.
+	column 'Band order'
+		isHidden
+		formatString: 0
+		lineageTag: f0563752-8dfc-4aba-a495-fe469f5a5de2
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Band order]
+
+	/// Lowest actual hours in the band, included.
+	column 'Low hours'
+		isHidden
+		lineageTag: 87a17d24-d737-4f02-855b-f8011fdcd201
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Low hours]
+
+	/// Actual hours where the next band starts, left out.
+	column 'High hours'
+		isHidden
+		lineageTag: dc97e2c3-ffce-4d6a-b10b-d8e9e7eb5020
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [High hours]
+
+	partition 'Actual Band' = calculated
+		mode: import
+		source =
+				DATATABLE(
+				    "Actual band", STRING,
+				    "Band order", INTEGER,
+				    "Low hours", DOUBLE,
+				    "High hours", DOUBLE,
+				    {
+				        { "Under 1 h", 1, 0, 1 },
+				        { "1 to 2 h", 2, 1, 2 },
+				        { "2 to 4 h", 3, 2, 4 },
+				        { "4 to 8 h", 4, 4, 8 },
+				        { "8 to 16 h", 5, 8, 16 },
+				        { "16 to 48 h", 6, 16, 48 },
+				        { "48 h or more", 7, 48, 100000 }
+				    }
+				)
+

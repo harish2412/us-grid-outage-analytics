@@ -1,0 +1,68 @@
+// Numbers on the redesigned pages that no other check holds. These are the fixed cohort changes on the
+// Overview cards, the 2024 season stops, the labelled timeline months and the event that Event detail
+// opens on. Expected values in 10_report_numbers.csv come from 10_report_numbers.sql, run with DuckDB on
+// the exports rather than read from the model (D-151).
+EVALUATE
+VAR FirstYear = MINX(ALL(Years[Year]), Years[Year])
+VAR ChangeRows =
+    GENERATE(
+        FILTER(VALUES(Years[Year]), Years[Year] > FirstYear),
+        VAR ThisYear = Years[Year]
+        RETURN
+            {
+                ("change " & ThisYear & " cohort hours per 1k pct", FORMAT(CALCULATE([Change Cohort Hours per 1k]) * 100, "0.0")),
+                ("change " & ThisYear & " cohort customer-hours pct", FORMAT(CALCULATE([Change Cohort Customer Hours]) * 100, "0.0")),
+                ("change " & ThisYear & " cohort events pct", FORMAT(CALCULATE([Change Cohort Events]) * 100, "0.0")),
+                ("change " & ThisYear & " matched points", FORMAT(CALCULATE([Change Matched to Storm]) * 100, "0.0"))
+            }
+    )
+VAR StoryRows =
+    GENERATE(
+        VALUES('Story Stops'[Stop order]),
+        VAR StopOrder = 'Story Stops'[Stop order]
+        RETURN
+            {
+                ("story " & StopOrder & " customer-hours", FORMAT(CALCULATE([Story Customer Hours]), "0")),
+                ("story " & StopOrder & " events", FORMAT(CALCULATE([Story Events]), "0")),
+                ("story " & StopOrder & " matched pct", FORMAT(CALCULATE([Story Matched %]) * 100, "0.0")),
+                ("story " & StopOrder & " largest event", CALCULATE([Story Largest Event])),
+                ("story " & StopOrder & " largest customer-hours", FORMAT(CALCULATE([Story Largest Event Hours]), "0"))
+            }
+    )
+VAR MonthRows =
+    GENERATE(
+        FILTER(VALUES(Dates[Month start]), NOT ISBLANK([Month Label])),
+        VAR MonthText = FORMAT(Dates[Month start], "yyyy-mm")
+        RETURN
+            {
+                ("month " & MonthText & " customer-hours", FORMAT(CALCULATE([Customer Hours Lost]), "0")),
+                ("month " & MonthText & " label", CALCULATE([Month Label]))
+            }
+    )
+VAR Candidates =
+    CALCULATETABLE(
+        FILTER(VALUES('Outage Events'[Event ID]), CALCULATE(COUNTROWS(Forecasts), Forecasts[Is suspect] = FALSE()) > 0),
+        Years[Year] = 2025,
+        'Outage Events'[Is unverified] = FALSE()
+    )
+VAR DefaultEvent =
+    TOPN(1, ADDCOLUMNS(Candidates, "@Hours", CALCULATE([Customer Hours Lost])), [@Hours], DESC, 'Outage Events'[Event ID], ASC)
+VAR DefaultId = MAXX(DefaultEvent, 'Outage Events'[Event ID])
+VAR EventRows =
+    {
+        ("event default id", DefaultId),
+        ("event default start", CALCULATE(FORMAT(MAX('Outage Events'[Event start]), "yyyy-mm-dd hh:nn"), 'Outage Events'[Event ID] = DefaultId)),
+        ("event default hours", CALCULATE(FORMAT(MAX('Outage Events'[Duration hours]), "0.00"), 'Outage Events'[Event ID] = DefaultId)),
+        ("event default peak", CALCULATE(FORMAT(MAX('Outage Events'[Peak customers out]), "0"), 'Outage Events'[Event ID] = DefaultId)),
+        ("event default customer-hours", CALCULATE(FORMAT([Customer Hours Lost], "0"), 'Outage Events'[Event ID] = DefaultId)),
+        ("event default storm type", CALCULATE(MAX('Outage Events'[Storm event type]), 'Outage Events'[Event ID] = DefaultId)),
+        ("event default spans dropout", CALCULATE(IF(SELECTEDVALUE('Outage Events'[Spans dropout]), "true", "false"), 'Outage Events'[Event ID] = DefaultId))
+    }
+RETURN
+    UNION(
+        SELECTCOLUMNS(ChangeRows, "Item", [Value1], "Value", [Value2]),
+        SELECTCOLUMNS(StoryRows, "Item", [Value1], "Value", [Value2]),
+        SELECTCOLUMNS(MonthRows, "Item", [Value1], "Value", [Value2]),
+        EventRows
+    )
+ORDER BY [Item]

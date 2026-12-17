@@ -1,0 +1,89 @@
+/// The six stops of the 2024 season page. Each stop's states hold at least 5% of the customer-hours NOAA matched to a tropical storm in the stop's days, and Beryl, with no NOAA record, ranks all events (D-151).
+table 'Story Stops'
+	lineageTag: 91773c24-d3d6-41de-8cf5-13b67e6faf3d
+
+	/// Place of the stop on the page, 6 is the whole year.
+	column 'Stop order'
+		isHidden
+		formatString: 0
+		lineageTag: c49decc1-f0c9-4a28-87e4-857ae74ef4b3
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Stop order]
+
+	/// Name of the stop, for the stop chips.
+	column Stop
+		lineageTag: 246fae8d-f585-499a-9c5f-1ca5c8b0ba10
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Stop]
+		sortByColumn: 'Stop order'
+
+	/// Rank of the state in the stop by its share of tropical-matched customer-hours.
+	column 'State order'
+		isHidden
+		formatString: 0
+		lineageTag: f0766b6c-cf30-4d6a-99c7-ca61637ea423
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [State order]
+
+	/// State in the stop, or all for the whole year.
+	column 'State abbr'
+		isHidden
+		lineageTag: 9c385e85-8b4e-4ac6-b2b1-c249f00c2084
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [State abbr]
+
+	/// First event start date of the stop, UTC.
+	column 'Start date'
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: e9fd276a-1040-459e-9452-f78a1712f2bf
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Start date]
+
+	/// Last event start date of the stop, UTC.
+	column 'End date'
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: c6f1b54a-3f12-44bc-a912-9473724d50a1
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [End date]
+
+	/// Sentence the caption adds for the stop, with no numbers.
+	column Note
+		isHidden
+		lineageTag: e0f5cff2-c249-4bd6-9417-84027be346d8
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Note]
+
+	partition 'Story Stops' = calculated
+		mode: import
+		source =
+				DATATABLE(
+				    "Stop order", INTEGER,
+				    "Stop", STRING,
+				    "State order", INTEGER,
+				    "State abbr", STRING,
+				    "Start date", DATETIME,
+				    "End date", DATETIME,
+				    "Note", STRING,
+				    {
+				        { 1, "Beryl", 1, "TX", "2024-07-08", "2024-07-09", "NOAA has no storm records from the Houston office that month, so these outages count as unmatched [1]." },
+				        { 2, "Debby", 1, "FL", "2024-08-05", "2024-08-09", "The Ohio storm of 6 August was a separate system, so Ohio is left out." },
+				        { 2, "Debby", 2, "GA", "2024-08-05", "2024-08-09", "The Ohio storm of 6 August was a separate system, so Ohio is left out." },
+				        { 3, "Francine", 1, "LA", "2024-09-11", "2024-09-12", "Puerto Rico outages in the same days are left out." },
+				        { 4, "Helene", 1, "SC", "2024-09-26", "2024-09-28", "Inland outages that NOAA filed as floods or wind count here too." },
+				        { 4, "Helene", 2, "GA", "2024-09-26", "2024-09-28", "Inland outages that NOAA filed as floods or wind count here too." },
+				        { 4, "Helene", 3, "NC", "2024-09-26", "2024-09-28", "Inland outages that NOAA filed as floods or wind count here too." },
+				        { 4, "Helene", 4, "FL", "2024-09-26", "2024-09-28", "Inland outages that NOAA filed as floods or wind count here too." },
+				        { 5, "Milton", 1, "FL", "2024-10-09", "2024-10-11", "" },
+				        { 6, "Whole year", 1, "all", "2024-01-01", "2024-12-31", "Pick a storm above to see its days and states." }
+				    }
+				)
+

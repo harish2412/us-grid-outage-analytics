@@ -88,6 +88,13 @@ table Dates
 		summarizeBy: none
 		sourceColumn: is_weekend
 
+	/// First day of the month, the axis of the 48-month timeline.
+	column 'Month start' = DATE(Dates[Year], Dates[Month], 1)
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: a2269e7c-ac49-49f9-8418-b6c21d948144
+		summarizeBy: none
+
 	partition Dates = m
 		mode: import
 		source =

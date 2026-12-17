@@ -1,0 +1,56 @@
+/// Rows of the calibration grid on the Forecast page, bands of the p50 forecast in hours.
+table 'Forecast Band'
+	lineageTag: 6f415654-91d1-4987-aefa-85a476115642
+
+	/// Band of the p50 forecast, a row of the calibration grid.
+	column 'Forecast band'
+		lineageTag: 01b34f5d-9c0e-4ee1-93e2-dbd5f526f67c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Forecast band]
+		sortByColumn: 'Band order'
+
+	/// Order of the band from short to long.
+	column 'Band order'
+		isHidden
+		formatString: 0
+		lineageTag: 6e2560ef-e0af-4e05-8f3b-74a13456e6f0
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Band order]
+
+	/// Lowest forecast in the band, included.
+	column 'Low hours'
+		isHidden
+		lineageTag: adb54897-54d3-49b2-ad0f-fb0e58e43ead
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Low hours]
+
+	/// Forecast where the next band starts, left out.
+	column 'High hours'
+		isHidden
+		lineageTag: be35a4ed-825b-43d0-85a1-f747f454ced3
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [High hours]
+
+	partition 'Forecast Band' = calculated
+		mode: import
+		source =
+				DATATABLE(
+				    "Forecast band", STRING,
+				    "Band order", INTEGER,
+				    "Low hours", DOUBLE,
+				    "High hours", DOUBLE,
+				    {
+				        { "Under 1 h", 1, 0, 1 },
+				        { "1 to 2 h", 2, 1, 2 },
+				        { "2 to 4 h", 3, 2, 4 },
+				        { "4 to 8 h", 4, 4, 8 },
+				        { "8 to 16 h", 5, 8, 16 },
+				        { "16 to 48 h", 6, 16, 48 },
+				        { "48 h or more", 7, 48, 100000 }
+				    }
+				)
+

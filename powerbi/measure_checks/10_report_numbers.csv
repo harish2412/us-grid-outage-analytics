@@ -1,0 +1,68 @@
+Item,Value
+change 2023 cohort customer-hours pct,6.4
+change 2023 cohort events pct,-3.5
+change 2023 cohort hours per 1k pct,6.4
+change 2023 matched points,-2.6
+change 2024 cohort customer-hours pct,87.5
+change 2024 cohort events pct,4.4
+change 2024 cohort hours per 1k pct,87.5
+change 2024 matched points,-0.5
+change 2025 cohort customer-hours pct,-60.3
+change 2025 cohort events pct,2.5
+change 2025 cohort hours per 1k pct,-60.3
+change 2025 matched points,-13.5
+event default customer-hours,14412368
+event default hours,195.75
+event default id,42003-202504292015
+event default peak,270977
+event default spans dropout,true
+event default start,2025-04-29 20:15
+event default storm type,Thunderstorm Wind
+month 2022-09 customer-hours,499724420
+month 2022-09 label,Fiona and Ian
+month 2022-12 customer-hours,94044395
+month 2022-12 label,Elliott
+month 2023-02 customer-hours,129797096
+month 2023-02 label,Michigan ice storm
+month 2023-06 customer-hours,153389238
+month 2023-06 label,"Tulsa, OK"
+month 2024-05 customer-hours,160141092
+month 2024-05 label,"Harris, TX"
+month 2024-07 customer-hours,284263953
+month 2024-07 label,Beryl
+month 2024-08 customer-hours,139880428
+month 2024-08 label,"Cuyahoga, OH"
+month 2024-09 customer-hours,467897756
+month 2024-09 label,Helene
+month 2024-10 customer-hours,217968049
+month 2024-10 label,Milton
+story 1 customer-hours,207912606
+story 1 events,146
+story 1 largest customer-hours,137447054
+story 1 largest event,"Harris, TX"
+story 1 matched pct,1.0
+story 2 customer-hours,6417686
+story 2 events,378
+story 2 largest customer-hours,926249
+story 2 largest event,"Lowndes, GA"
+story 2 matched pct,93.3
+story 3 customer-hours,12321990
+story 3 events,67
+story 3 largest customer-hours,1923420
+story 3 largest event,"Terrebonne, LA"
+story 3 matched pct,99.4
+story 4 customer-hours,361039868
+story 4 events,662
+story 4 largest customer-hours,33813040
+story 4 largest event,"Greenville, SC"
+story 4 matched pct,92.9
+story 5 customer-hours,192248432
+story 5 events,99
+story 5 largest customer-hours,39215051
+story 5 largest event,"Pinellas, FL"
+story 5 matched pct,99.9
+story 6 customer-hours,1707359585
+story 6 events,159970
+story 6 largest customer-hours,137447054
+story 6 largest event,"Harris, TX"
+story 6 matched pct,66.2

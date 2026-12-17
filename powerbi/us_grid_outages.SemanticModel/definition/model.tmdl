@@ -33,6 +33,11 @@ ref table Metrics
 ref table 'Forecast Target'
 ref table Metric
 ref table Grouping
+ref table 'Trend Years'
+ref table 'Story Stops'
+ref table 'Heat Legend'
+ref table 'Forecast Band'
+ref table 'Actual Band'
 
 ref cultureInfo en-US
 

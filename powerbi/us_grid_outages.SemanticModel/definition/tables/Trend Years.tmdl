@@ -1,0 +1,16 @@
+/// The study years once more, related to nothing, so a card can draw a trend across every year while the year chip picks one.
+table 'Trend Years'
+	lineageTag: 4dd76f93-f8f2-46db-9c67-e2b1d0efe485
+
+	/// Study year on a card's trend axis.
+	column Year
+		formatString: 0
+		lineageTag: 3d17ed62-8f08-45d3-8c79-fe42a511de66
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year]
+
+	partition 'Trend Years' = calculated
+		mode: import
+		source = SELECTCOLUMNS(DISTINCT(Years[Year]), "Year", Years[Year])
+
