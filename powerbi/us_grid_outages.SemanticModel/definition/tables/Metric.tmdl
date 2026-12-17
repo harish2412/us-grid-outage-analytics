@@ -34,6 +34,9 @@ table Metric
 		sourceColumn: [Value1]
 		sortByColumn: 'Metric Order'
 
+		relatedColumnDetails
+			groupByColumn: 'Metric Fields'
+
 	partition Metric = calculated
 		mode: import
 		source =

@@ -167,8 +167,26 @@ table Counties
 		summarizeBy: none
 		sourceColumn: svi_quartile
 
-	/// County name and state code with the County data category, so a filled map can place it. Puerto Rico regions and Connecticut planning regions do not geocode.
-	column 'Map location' = Counties[County] & ", " & Counties[State abbr]
+	/// County name with its county-equivalent suffix, like Yancey County, Baltimore city or Orleans Parish, with the County data category. Maps put it under States[State] so names that repeat land in the right state. Puerto Rico regions are blank, since they are not counties. Connecticut planning regions are new geography and may not place.
+	column 'Map location' =
+			VAR Code = Counties[FIPS code]
+			VAR StateCode = LEFT(Code, 2)
+			VAR CountyPart = VALUE(RIGHT(Code, 3))
+			VAR BaseName = Counties[County]
+			RETURN
+			    SWITCH(
+			        TRUE(),
+			        Counties[Geography type] = "pr_region", BLANK(),
+			        Counties[Geography type] = "ct_planning_region", BaseName & " Planning Region",
+			        StateCode = "11" || Code = "32510", BaseName,
+			        Code IN {"24510", "29510"} || (StateCode = "51" && CountyPart >= 510), BaseName & " city",
+			        StateCode = "22", BaseName & " Parish",
+			        StateCode = "78", BaseName & " Island",
+			        Code = "02020", BaseName & " Municipality",
+			        Code IN {"02063", "02240", "02261", "02290"}, BaseName & " Census Area",
+			        StateCode = "02", BaseName & " Borough",
+			        BaseName & " County"
+			    )
 		dataType: string
 		displayFolder: Geography
 		lineageTag: d8eab62a-3c42-4e6f-829c-d46a64ada685
