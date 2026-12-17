@@ -1,4 +1,4 @@
-// Builds the PBIR pages of us_grid_outages.Report from the approved design brief.
+// Builds the PBIR pages of us_grid_outages.Report from powerbi/redesign_plan.md.
 const path = require('path');
 const crypto = require('crypto');
 
@@ -12,17 +12,36 @@ const SCHEMA_VISUAL = 'https://developer.microsoft.com/json-schemas/fabric/item/
 const SCHEMA_PAGE = 'https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json';
 const SCHEMA_PAGES = 'https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json';
 const SCHEMA_BOOKMARKS = 'https://developer.microsoft.com/json-schemas/fabric/item/report/definition/bookmarksMetadata/1.0.0/schema.json';
-const SCHEMA_BOOKMARK = 'https://developer.microsoft.com/json-schemas/fabric/item/report/definition/bookmark/2.1.0/schema.json';
+const SCHEMA_BOOKMARK = 'https://developer.microsoft.com/json-schemas/fabric/item/report/definition/bookmark/2.3.0/schema.json';
 
 const hex = (key, n = 20) => crypto.createHash('md5').update(key).digest('hex').slice(0, n);
 const fid = key => 'Filter' + hex('filter:' + key, 24);
 
-const WALL = '#0B0F14', CARD = '#151B23', TEXT = '#E8EDF2', MUTED = '#9AA5B1', GREY = '#6E7A88';
-const AMBER = '#FFB000', GRID = '#2A333E', TILE = '#1C2430', LINE = '#3A4552';
-const STORM = {
-  'Thunderstorm Wind': '#338CED', 'Hurricane (Typhoon)': '#E76624', 'Winter Storm': '#00A888',
-  'High Wind': '#9887EF', 'Tropical Storm': '#E24D8B', 'Ice Storm': '#0AAC23', 'unmatched': MUTED,
-};
+const PAGE_BG = '#F6F4EF', CARD = '#FFFFFF', BORDER = '#E4E0D8', TEXT = '#1F2933', MUTED = '#52606D', FOOT = '#616E7C', GRID = '#E9ECEF';
+const ACCENT = '#0F766E', ACCENT_SOFT = '#E3F2EF', CHIP_HOVER = '#F1EFE9', BAR = '#BCCCDC', BAR_ACCENT = '#A7DCD3', SLATE = '#627D98', PAIR1 = '#334E68', PAIR2 = '#7A93AB', WARN = '#B54708', ROW_ALT = '#FAF9F6';
+const HEAT = ['#F2F3F5', '#CFE3F4', '#F7D58A', '#EFA332', '#D5621C', '#9E2F0A', '#5E1A06'];
+const HEAT_EDGE = '#D9DEE4';
+
+// The page frame every visible page shares. backgrounds.js draws its hairlines from the same numbers.
+const FRAME = { width: 1920, height: 1080, margin: 32, headerBottom: 84, stripTop: 92, stripHeight: 48, contentTop: 152, contentBottom: 1016, footerTop: 1024 };
+const STRIP_Y = FRAME.stripTop;
+const LEGEND_BOX = [1232, FRAME.stripTop, 656, FRAME.stripHeight];
+
+// The model's Storm Types[Family icon] column was written from these, so change both together.
+// Icons sit on a 16 px grid and {c} takes the family color.
+const FAMILIES = [
+  { name: 'Tropical', color: '#EE3377', icon: "<circle cx='8' cy='8' r='2.3' fill='none' stroke='{c}' stroke-width='1.8'/><path d='M8 5.7C8 3.1 9.9 1.8 12.6 1.8M8 10.3C8 12.9 6.1 14.2 3.4 14.2' fill='none' stroke='{c}' stroke-width='1.8' stroke-linecap='round'/>" },
+  { name: 'Thunderstorm', color: '#332288', icon: "<path d='M4.2 9.4h7.4a2.6 2.6 0 0 0 .1-5.2A3.6 3.6 0 0 0 5 3.9a2.8 2.8 0 0 0-.8 5.5z' fill='{c}'/><path d='M8.7 9.9 6.6 12.7h2.1l-1.3 2.8 3.5-3.9H8.8l1.3-1.7z' fill='{c}'/>" },
+  { name: 'Wind', color: '#C68800', icon: "<path d='M1.8 5.4h8.5a2.1 2.1 0 1 0-2.1-2.1M1.8 8.4h11.1a2.1 2.1 0 1 1-2.1 2.1M1.8 11.4h5.4' fill='none' stroke='{c}' stroke-width='1.7' stroke-linecap='round'/>" },
+  { name: 'Snow and cold', color: '#2AA0CC', icon: "<path d='M8 1.5v13M2.4 4.8l11.2 6.4M2.4 11.2l11.2-6.4M6.3 2.4 8 4l1.7-1.6M6.3 13.6 8 12l1.7 1.6' fill='none' stroke='{c}' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>" },
+  { name: 'Ice', color: '#AA4499', icon: "<path d='M1.8 2.6h12.4' stroke='{c}' stroke-width='1.8' stroke-linecap='round'/><path d='M3 3.6h3.2l-1.6 7.8zM6.5 3.6h3L8 14.4zM10 3.6h3.1l-1.5 5.8z' fill='{c}'/>" },
+  { name: 'Flood and rain', color: '#228833', icon: "<path d='M1.5 6.2c1.6-1.5 3.2-1.5 4.4 0s2.8 1.5 4.2 0 2.8-1.5 4.4 0M1.5 10.8c1.6-1.5 3.2-1.5 4.4 0s2.8 1.5 4.2 0 2.8-1.5 4.4 0' fill='none' stroke='{c}' stroke-width='1.7' stroke-linecap='round'/>" },
+  { name: 'Tornado', color: '#882255', icon: "<path d='M1.8 2.6h12.4M3.2 5.4h9.6M4.8 8.2h6.6M6.4 11h3.8M7.4 13.8h1.6' fill='none' stroke='{c}' stroke-width='1.7' stroke-linecap='round'/>" },
+  { name: 'Other', color: '#6B4E16', icon: "<circle cx='8' cy='8' r='3.6' fill='{c}'/>" },
+  { name: 'Unmatched', color: '#878F9C', icon: "<path d='M5.4 5.6a2.6 2.6 0 1 1 3.7 2.3c-.8.4-1.1.9-1.1 1.7v.9' fill='none' stroke='{c}' stroke-width='1.8' stroke-linecap='round'/><circle cx='8' cy='13.1' r='1.1' fill='{c}'/>" },
+];
+const iconSvg = (f, size = 16) =>
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 16 16'>${f.icon.replace(/\{c\}/g, f.color)}</svg>`;
 
 const L = v => ({ expr: { Literal: { Value: v } } });
 const S = s => L(`'${String(s).replace(/'/g, "''")}'`);
@@ -33,9 +52,11 @@ const C = h => ({ solid: { color: S(h) } });
 const Mx = (e, p) => ({ Measure: { Expression: { SourceRef: { Entity: e } }, Property: p } });
 const Cx = (e, p) => ({ Column: { Expression: { SourceRef: { Entity: e } }, Property: p } });
 const Ax = (e, p, f = 0) => ({ Aggregation: { Expression: Cx(e, p), Function: f } });
-const measureVal = (e, p) => ({ expr: Mx(e, p) });
+const FX = measure => ({ solid: { color: { expr: Mx('Metrics', measure) } } });
+const measureVal = measure => ({ expr: Mx('Metrics', measure) });
+const ALL_POINTS = { data: [{ dataViewWildcard: { matchingOption: 1 } }] };
 
-const AGG_NAMES = { 0: ['Sum', 'Sum of'], 3: ['Min', 'Min of'], 4: ['Max', 'Max of'] };
+const AGG_NAMES = { 0: ['Sum', 'Sum of'], 3: ['Min', 'Min of'], 4: ['Max', 'Max of'], 5: ['CountNonNull', 'Count of'] };
 function proj(field, displayName, extra = {}) {
   let queryRef, nativeQueryRef;
   if (field.Measure || field.Column) {
@@ -52,37 +73,25 @@ function proj(field, displayName, extra = {}) {
   if (displayName) p.displayName = displayName;
   return Object.assign(p, extra);
 }
-const M = (e, p, dn) => proj(Mx(e, p), dn);
 const Col = (e, p, dn) => proj(Cx(e, p), dn);
 const Sum = (e, p, dn) => proj(Ax(e, p, 0), dn);
-const MET = (p, dn) => M('Metrics', p, dn);
+const MET = (p, dn) => proj(Mx('Metrics', p), dn);
+const qref = m => `Metrics.${m}`;
 
+const whereIn = (e, p, values) => ({
+  Version: 2,
+  From: [{ Name: 't', Entity: e, Type: 0 }],
+  Where: [{ Condition: { In: { Expressions: [{ Column: { Expression: { SourceRef: { Source: 't' } }, Property: p } }], Values: values.map(v => [{ Literal: { Value: v } }]) } } }],
+});
 function inFilter(key, e, p, values, howCreated = 'User') {
-  return {
-    name: fid(key),
-    field: Cx(e, p),
-    type: 'Categorical',
-    filter: {
-      Version: 2,
-      From: [{ Name: 't', Entity: e, Type: 0 }],
-      Where: [{ Condition: { In: { Expressions: [{ Column: { Expression: { SourceRef: { Source: 't' } }, Property: p } }], Values: values.map(v => [{ Literal: { Value: v } }]) } } }],
-    },
-    howCreated,
-  };
+  return { name: fid(key), field: Cx(e, p), type: 'Categorical', filter: whereIn(e, p, values), howCreated };
 }
-function notBlankFilter(key, e, p) {
-  return {
-    name: fid(key),
-    field: Cx(e, p),
-    type: 'Categorical',
-    filter: {
-      Version: 2,
-      From: [{ Name: 't', Entity: e, Type: 0 }],
-      Where: [{ Condition: { Not: { Expression: { In: { Expressions: [{ Column: { Expression: { SourceRef: { Source: 't' } }, Property: p } }], Values: [[{ Literal: { Value: 'null' } }]] } } } } }],
-    },
-    howCreated: 'User',
-  };
+function notInFilter(key, e, p, values) {
+  const f = whereIn(e, p, values);
+  f.Where = [{ Condition: { Not: { Expression: f.Where[0].Condition } } }];
+  return { name: fid(key), field: Cx(e, p), type: 'Categorical', filter: f, howCreated: 'User' };
 }
+const notBlankFilter = (key, e, p) => notInFilter(key, e, p, ['null']);
 function measureFilter(key, measure, kind, value) {
   return {
     name: fid(key),
@@ -109,7 +118,16 @@ function columnCompareFilter(key, e, p, kind, value) {
     howCreated: 'User',
   };
 }
-function topNFilter(key, e, p, n, orderE, orderP) {
+// order is either a column of another table summed, or a measure of Metrics
+function topNFilter(key, e, p, n, order) {
+  const byMeasure = !!order.measure;
+  const orderEntity = byMeasure ? 'Metrics' : order.e;
+  const from = [{ Name: 'a', Entity: e, Type: 0 }];
+  if (orderEntity !== e) from.push({ Name: 'b', Entity: orderEntity, Type: 0 });
+  const src = orderEntity !== e ? 'b' : 'a';
+  const orderExpr = byMeasure
+    ? { Measure: { Expression: { SourceRef: { Source: src } }, Property: order.measure } }
+    : { Aggregation: { Expression: { Column: { Expression: { SourceRef: { Source: src } }, Property: order.p } }, Function: 0 } };
   return {
     name: fid(key),
     field: Cx(e, p),
@@ -117,21 +135,7 @@ function topNFilter(key, e, p, n, orderE, orderP) {
     filter: {
       Version: 2,
       From: [
-        {
-          Name: 'subquery',
-          Expression: {
-            Subquery: {
-              Query: {
-                Version: 2,
-                From: [{ Name: 'a', Entity: e, Type: 0 }, ...(orderE !== e ? [{ Name: 'b', Entity: orderE, Type: 0 }] : [])],
-                Select: [{ Column: { Expression: { SourceRef: { Source: 'a' } }, Property: p }, Name: 'field' }],
-                OrderBy: [{ Direction: 2, Expression: { Aggregation: { Expression: { Column: { Expression: { SourceRef: { Source: orderE !== e ? 'b' : 'a' } }, Property: orderP } }, Function: 0 } } }],
-                Top: n,
-              },
-            },
-          },
-          Type: 2,
-        },
+        { Name: 'subquery', Expression: { Subquery: { Query: { Version: 2, From: from, Select: [{ Column: { Expression: { SourceRef: { Source: 'a' } }, Property: p }, Name: 'field' }], OrderBy: [{ Direction: 2, Expression: orderExpr }], Top: n } } }, Type: 2 },
         { Name: 't', Entity: e, Type: 0 },
       ],
       Where: [{ Condition: { In: { Expressions: [{ Column: { Expression: { SourceRef: { Source: 't' } }, Property: p } }], Table: { SourceRef: { Source: 'subquery' } } } } }],
@@ -139,18 +143,27 @@ function topNFilter(key, e, p, n, orderE, orderP) {
     howCreated: 'User',
   };
 }
+const largeOutage = key => columnCompareFilter(key, 'Outage Events', 'Peak customers out', 2, '10000L');
+// Keeps a page's heat legend on one scale. Hidden in reading view since it only shapes the key.
+const legendMetricFilter = (key, metric) => Object.assign(inFilter(key + ':lmetric', 'Heat Legend', 'Metric', [`'${metric}'`]), { isHiddenInViewMode: true });
 
 function vco(o) {
   const v = {};
   v.padding = [{ properties: { top: D(o.pad ?? 12), bottom: D(o.pad ?? 12), left: D(o.padX ?? o.pad ?? 16), right: D(o.padX ?? o.pad ?? 16) } }];
-  v.background = [{ properties: { show: B(false) } }];
-  v.border = [{ properties: { show: B(false) } }];
-  v.dropShadow = [{ properties: { show: B(false) } }];
+  if (o.card) {
+    v.background = [{ properties: { show: B(true), color: C(CARD), transparency: D(0) } }];
+    v.border = [{ properties: { show: B(true), color: C(BORDER), radius: D(10), width: D(1) } }];
+    v.dropShadow = [{ properties: { show: B(true), color: C(TEXT), transparency: D(92), position: S('Outer'), preset: S('Custom'), shadowSpread: D(0), shadowBlur: D(8), angle: D(90), shadowDistance: D(2) } }];
+  } else {
+    v.background = [{ properties: { show: B(false) } }];
+    v.border = [{ properties: { show: B(false) } }];
+    v.dropShadow = [{ properties: { show: B(false) } }];
+  }
   if (o.title || o.titleMeasure) {
     v.title = [{ properties: {
       show: B(true),
-      text: o.titleMeasure ? measureVal('Metrics', o.titleMeasure) : S(o.title),
-      fontSize: D(14), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), alignment: S('left'), titleWrap: B(true),
+      text: o.titleMeasure ? measureVal(o.titleMeasure) : S(o.title),
+      fontSize: D(o.titleSize || 12), fontFamily: S(o.titleFont || 'Segoe UI Semibold'), fontColor: C(o.titleColor || TEXT), alignment: S('left'), titleWrap: B(true),
     } }];
   } else {
     v.title = [{ properties: { show: B(false) } }];
@@ -158,24 +171,25 @@ function vco(o) {
   if (o.subtitle || o.subtitleMeasure) {
     v.subTitle = [{ properties: {
       show: B(true),
-      text: o.subtitleMeasure ? measureVal('Metrics', o.subtitleMeasure) : S(o.subtitle),
+      text: o.subtitleMeasure ? measureVal(o.subtitleMeasure) : S(o.subtitle),
       fontSize: D(10), fontFamily: S('Segoe UI'), fontColor: C(MUTED), alignment: S('left'), titleWrap: B(true),
     } }];
   } else {
     v.subTitle = [{ properties: { show: B(false) } }];
   }
   if (o.alt) v.general = [{ properties: { altText: S(o.alt) } }];
-  v.visualHeader = [{ properties: o.header === false ? { show: B(false) } : { show: B(true), showFilterRestatementButton: B(false) } }];
+  v.visualHeader = [{ properties: { show: B(!!o.header), showFilterRestatementButton: B(false) } }];
   if (o.tooltipPage) v.visualTooltip = [{ properties: { show: B(true), type: S('Canvas'), section: S(o.tooltipPage) } }];
   if (o.stylePreset) v.stylePreset = [{ properties: { name: S(o.stylePreset) } }];
   return v;
 }
 
 let tabCounter = 0;
-function container(name, [x, y, w, h], visual, filters) {
+function container(name, [x, y, w, h], visual, filters, o = {}) {
   tabCounter += 1;
-  const c = { $schema: SCHEMA_VISUAL, name, position: { x, y, z: tabCounter * 1000, height: h, width: w, tabOrder: tabCounter * 1000 }, visual };
+  const c = { $schema: SCHEMA_VISUAL, name, position: { x, y, z: (o.z ?? tabCounter) * 1000, height: h, width: w, tabOrder: tabCounter * 1000 }, visual };
   if (filters && filters.length) c.filterConfig = { filters };
+  if (o.hidden) c.isHidden = true;
   return c;
 }
 
@@ -183,74 +197,109 @@ const axisLabels = (show = true) => ({ show: B(show), labelColor: C(MUTED), font
 
 function textbox(name, pos, runs, o = {}) {
   const paragraphs = runs.map(r => ({
-    textRuns: [{ value: r.text, textStyle: { fontFamily: r.font || 'Segoe UI', fontSize: `${r.size || 10}pt`, color: r.color || MUTED, ...(r.bold ? { fontWeight: 'bold' } : {}) } }],
+    textRuns: (Array.isArray(r.text) ? r.text : [r]).map(t => ({
+      value: t.text,
+      textStyle: { fontFamily: t.font || r.font || 'Segoe UI', fontSize: `${t.size || r.size || 10}pt`, color: t.color || r.color || MUTED, ...((t.bold ?? r.bold) ? { fontWeight: 'bold' } : {}) },
+    })),
     horizontalTextAlignment: r.align || 'left',
   }));
   return container(name, pos, {
     visualType: 'textbox',
     objects: { general: [{ properties: { paragraphs } }] },
-    visualContainerObjects: vco({ pad: 0, alt: o.alt, header: false }),
+    visualContainerObjects: vco({ pad: o.pad ?? 0, padX: o.padX, alt: o.alt, card: o.card }),
+  }, null, o);
+}
+
+const cardDefaults = () => ({
+  label: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
+  outline: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
+  fillCustom: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
+  padding: [{ properties: { paddingUniform: D(0) }, selector: { id: 'default' } }],
+  layout: [{ properties: { paddingUniform: D(0), alignment: S('left'), topOuterMargin: I(0), bottomOuterMargin: I(0), leftOuterMargin: I(0), rightOuterMargin: I(0) }, selector: { id: 'default' } }],
+});
+
+// A card that shows one measure or field as plain text. color may be a hex or { fx: measure }.
+// A card value stays on one line, so long measure text goes in the title or subtitle, which wrap
+function wrapCard(name, pos, measure, o) {
+  return container(name, pos, {
+    visualType: 'cardVisual',
+    query: { queryState: { Data: { projections: [MET(measure, o.dn)] } } },
+    objects: Object.assign(cardDefaults(), { value: [{ properties: { show: B(false), fontSize: D(8), transparency: D(100) }, selector: { id: 'default' } }] }),
+    visualContainerObjects: vco(Object.assign({ pad: 12, padX: 16, card: true, alt: o.alt }, o.title ? { title: o.title, subtitleMeasure: measure } : { titleMeasure: measure, titleFont: 'Segoe UI' })),
   });
 }
 
-function textCard(name, pos, measure, o = {}) {
+function textCard(name, pos, field, o = {}) {
+  const f = typeof field === 'string' ? Mx('Metrics', field) : field;
+  const color = o.color && o.color.fx ? FX(o.color.fx) : C(o.color || MUTED);
   return container(name, pos, {
     visualType: 'cardVisual',
-    query: { queryState: { Data: { projections: [MET(measure)] }, ...(o.tooltips ? { Tooltips: { projections: o.tooltips.map(t => MET(t)) } } : {}) } },
-    objects: {
-      value: [{ properties: { fontSize: D(o.size || 10), fontFamily: S(o.font || 'Segoe UI'), fontColor: C(o.color || MUTED), horizontalAlignment: S('left'), textWrap: B(true), bold: B(false), labelDisplayUnits: S('1') }, selector: { id: 'default' } }],
-      label: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      outline: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      fillCustom: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      padding: [{ properties: { paddingUniform: D(0) }, selector: { id: 'default' } }],
-      layout: [{ properties: { paddingUniform: D(0), alignment: S('left'), topOuterMargin: I(0), bottomOuterMargin: I(0), leftOuterMargin: I(0), rightOuterMargin: I(0) }, selector: { id: 'default' } }],
-    },
-    visualContainerObjects: vco({ pad: 0, alt: o.alt, header: false, tooltipPage: o.tooltipPage }),
-  }, o.filters);
+    query: { queryState: { Data: { projections: [proj(f, o.dn)] } } },
+    objects: Object.assign(cardDefaults(), {
+      value: [{ properties: { fontSize: D(o.size || 10), fontFamily: S(o.font || 'Segoe UI'), fontColor: color, horizontalAlignment: S(o.align || 'left'), textWrap: B(o.wrap !== false), bold: B(false), labelDisplayUnits: S('1'), ...(o.blank ? { showBlankAs: S(o.blank) } : {}) }, selector: { id: 'default' } }],
+    }),
+    visualContainerObjects: vco({ pad: o.pad ?? 0, padX: o.padX, card: o.card, title: o.title, subtitle: o.subtitle, alt: o.alt, tooltipPage: o.tooltipPage }),
+  }, o.filters, o);
 }
 
-function kpiCard(name, pos, measures, o) {
-  const multi = measures.length > 1;
+// A white card with a title, a big number and optional second line
+function numberCard(name, pos, field, o) {
+  const f = typeof field === 'string' ? Mx('Metrics', field) : field;
   return container(name, pos, {
     visualType: 'cardVisual',
-    query: { queryState: { Data: { projections: measures.map(([m, dn]) => MET(m, dn)) } } },
-    objects: {
-      value: [{ properties: { fontSize: D(o.size || 32), fontFamily: S('Segoe UI Semibold'), fontColor: C(o.color || TEXT), horizontalAlignment: S('left'), bold: B(false), labelDisplayUnits: S('1'), textWrap: B(true) }, selector: { id: 'default' } }],
-      label: [{ properties: { show: B(multi), fontSize: D(10), fontColor: C(MUTED), horizontalAlignment: S('left'), position: S('belowValue') }, selector: { id: 'default' } }],
-      outline: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      fillCustom: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      padding: [{ properties: { paddingUniform: D(0) }, selector: { id: 'default' } }],
-      layout: [{ properties: { paddingUniform: D(0), alignment: S('left'), topOuterMargin: I(0), bottomOuterMargin: I(0), leftOuterMargin: I(0), rightOuterMargin: I(0) }, selector: { id: 'default' } }],
-    },
-    visualContainerObjects: vco({ pad: 12, padX: 16, title: o.title, subtitle: o.subtitle, subtitleMeasure: o.subtitleMeasure, alt: o.alt, header: false, tooltipPage: o.tooltipPage }),
-  }, o.filters);
+    query: { queryState: { Data: { projections: [proj(f, o.dn)] } } },
+    objects: Object.assign(cardDefaults(), {
+      value: [{ properties: { fontSize: D(o.size || 28), fontFamily: S('Segoe UI Semibold'), fontColor: o.color && o.color.fx ? FX(o.color.fx) : C(o.color || TEXT), horizontalAlignment: S('left'), bold: B(false), labelDisplayUnits: S('1'), textWrap: B(true), ...(o.blank ? { showBlankAs: S(o.blank) } : {}) }, selector: { id: 'default' } }],
+    }),
+    visualContainerObjects: vco({ pad: 12, padX: 16, card: true, title: o.title, subtitle: o.subtitle, subtitleMeasure: o.subtitleMeasure, alt: o.alt, tooltipPage: o.tooltipPage }),
+  }, o.filters, o);
 }
 
-function slicer(name, pos, e, p, o = {}) {
+// Button chips. Desktop draws a selected tile in the theme's first data color made 40% darker, with white text,
+// and ignores selected entries, so theme.json picks that color to land on the accent teal.
+// Each stateful object needs its show toggle in an entry of its own, or Desktop drops the state styling.
+const SLICERS = [];
+const stateEntries = (toggle, byState) => [{ properties: toggle }, ...Object.entries(byState).map(([id, properties]) => ({ properties, selector: { id } }))];
+function chips(pageKey, key, pos, e, p, o = {}) {
+  const name = hex(key);
+  SLICERS.push({ page: PAGE[pageKey].name, name, e, p: o.selectedColumn || p, selected: o.selected, type: 'advancedSlicerVisual' });
+  const font = color => ({ fontSize: D(o.fontSize || 10), fontFamily: S('Segoe UI Semibold'), fontColor: C(color), horizontalAlignment: S('center'), textWrap: B(true) });
   const objects = {
-    data: [{ properties: { mode: S(o.mode || 'Dropdown') } }],
-    header: [{ properties: { show: B(false) } }],
-    items: [{ properties: { fontColor: C(TEXT), background: C(TILE), textSize: D(10), fontFamily: S('Segoe UI') } }],
+    shapeCustomRectangle: [{ properties: { tileShape: S('rectangleRoundedByPixel'), rectangleRoundedCurve: I(6) } }],
+    layout: [{ properties: { rowCount: I(o.rows || 1), columnCount: I(o.columns), cellPadding: I(6), autoGrid: B(false) } }],
+    value: stateEntries({ show: B(true) }, { default: font(TEXT), hover: font(TEXT), press: font(TEXT) }),
+    background: stateEntries({ show: B(true) }, {
+      default: { color: C(CARD), transparency: D(0) },
+      hover: { color: C(CHIP_HOVER), transparency: D(0) },
+      press: { color: C(ACCENT_SOFT), transparency: D(0) },
+    }),
+    actionState: [{ properties: { isCalloutValuesAdvanced: B(true), IsButtonsAdvanced: B(true) } }],
+    outline: stateEntries({ show: B(true) }, {
+      default: { lineColor: C(BORDER), weight: D(1) },
+      hover: { lineColor: C(BORDER), weight: D(1) },
+      press: { lineColor: C(ACCENT), weight: D(2) },
+    }),
+    accentBar: stateEntries({ show: B(true) }, {
+      default: { position: S('Bottom'), color: C(CARD), width: D(3) },
+      hover: { position: S('Bottom'), color: C(CHIP_HOVER), width: D(3) },
+      press: { position: S('Bottom'), color: C(ACCENT), width: D(3) },
+    }),
+    selection: [{ properties: o.single ? { strictSingleSelect: B(true), singleSelect: B(true), selectAllCheckboxEnabled: B(false) } : { singleSelect: B(false), selectAllCheckboxEnabled: B(false) } }],
   };
-  if (o.single) objects.selection = [{ properties: { strictSingleSelect: B(true), selectAllCheckboxEnabled: B(false) } }];
   if (o.selected !== undefined) {
-    objects.general = [{ properties: { filter: { filter: {
-      Version: 2,
-      From: [{ Name: 's', Entity: e, Type: 0 }],
-      Where: [{ Condition: { In: { Expressions: [{ Column: { Expression: { SourceRef: { Source: 's' } }, Property: o.selectedColumn || p } }], Values: [[{ Literal: { Value: o.selected } }]] } } }],
-    } } } }];
+    objects.general = [{ properties: { filter: { filter: whereIn(e, o.selectedColumn || p, [o.selected]) } } }];
   }
   const visual = {
-    visualType: 'slicer',
+    visualType: 'advancedSlicerVisual',
     query: { queryState: { Values: { projections: [Col(e, p)] } } },
     objects,
-    visualContainerObjects: vco({ pad: 4, padX: 0, alt: o.alt, header: false }),
+    visualContainerObjects: vco({ pad: 0, alt: o.alt }),
   };
   if (o.sync) visual.syncGroup = { groupName: o.sync, fieldChanges: true, filterChanges: true };
   return container(name, pos, visual, o.filters);
 }
 
-function button(name, pos, label, link, alt) {
+function button(name, pos, label, link, alt, o = {}) {
   return container(name, pos, {
     visualType: 'actionButton',
     objects: {
@@ -258,32 +307,31 @@ function button(name, pos, label, link, alt) {
         { properties: { show: B(true) } },
         { properties: { text: S(label), fontSize: D(10), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), horizontalAlignment: S('center') }, selector: { id: 'default' } },
       ],
-      icon: [
-        { properties: { show: B(false) } },
-        { properties: { placement: S('left') }, selector: { id: 'default' } },
-      ],
+      icon: [{ properties: { show: B(false) } }],
       fill: [
         { properties: { show: B(true) } },
-        { properties: { fillColor: C(TILE) }, selector: { id: 'default' } },
+        { properties: { fillColor: C(CARD), transparency: D(0) }, selector: { id: 'default' } },
+        { properties: { fillColor: C('#F1EFE9'), transparency: D(0) }, selector: { id: 'hover' } },
       ],
       outline: [
         { properties: { show: B(true) } },
-        { properties: { lineColor: C(LINE) }, selector: { id: 'default' } },
+        { properties: { lineColor: C(BORDER) }, selector: { id: 'default' } },
+        { properties: { lineColor: C(ACCENT) }, selector: { id: 'hover' } },
       ],
       shape: [
         { properties: { tileShape: S('rectangleRounded'), roundEdge: I(6) } },
         { properties: { tileShape: S('rectangleRounded') }, selector: { id: 'default' } },
       ],
     },
-    visualContainerObjects: Object.assign(vco({ pad: 0, alt, header: false }), {
+    visualContainerObjects: Object.assign(vco({ pad: 0, alt }), {
       visualLink: [{ properties: Object.assign({ show: B(true) }, link) }],
     }),
     drillFilterOtherVisuals: true,
-  });
+  }, null, o);
 }
 
 function navigator(name) {
-  return container(name, [1088, 28, 800, 40], {
+  return container(name, [1024, 22, 804, 40], {
     visualType: 'pageNavigator',
     objects: {
       pages: [{ properties: { showHiddenPages: B(false), showTooltipPages: B(false) } }],
@@ -291,30 +339,30 @@ function navigator(name) {
       shape: [{ properties: { tileShape: S('rectangleRounded'), roundEdge: I(6) } }],
       text: [
         { properties: { show: B(true) } },
-        { properties: { fontSize: D(10), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), leftMargin: I(2), rightMargin: I(2) }, selector: { id: 'default' } },
-        { properties: { fontSize: D(10), fontFamily: S('Segoe UI Semibold'), fontColor: C(WALL), leftMargin: I(2), rightMargin: I(2) }, selector: { id: 'selected' } },
-        { properties: { fontSize: D(10), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), leftMargin: I(2), rightMargin: I(2) }, selector: { id: 'hover' } },
+        { properties: { fontSize: D(9), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), leftMargin: I(2), rightMargin: I(2) }, selector: { id: 'default' } },
+        { properties: { fontSize: D(9), fontFamily: S('Segoe UI Semibold'), fontColor: C(CARD), leftMargin: I(2), rightMargin: I(2) }, selector: { id: 'selected' } },
+        { properties: { fontSize: D(9), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), leftMargin: I(2), rightMargin: I(2) }, selector: { id: 'hover' } },
       ],
       fill: [
         { properties: { show: B(true) } },
-        { properties: { fillColor: C(TILE), transparency: D(0) }, selector: { id: 'default' } },
-        { properties: { fillColor: C(AMBER), transparency: D(0) }, selector: { id: 'selected' } },
-        { properties: { fillColor: C('#26303C'), transparency: D(0) }, selector: { id: 'hover' } },
+        { properties: { fillColor: C(CARD), transparency: D(0) }, selector: { id: 'default' } },
+        { properties: { fillColor: C(ACCENT), transparency: D(0) }, selector: { id: 'selected' } },
+        { properties: { fillColor: C(ACCENT_SOFT), transparency: D(0) }, selector: { id: 'hover' } },
       ],
       outline: [
         { properties: { show: B(true) } },
-        { properties: { lineColor: C(LINE) }, selector: { id: 'default' } },
-        { properties: { lineColor: C(AMBER) }, selector: { id: 'selected' } },
+        { properties: { lineColor: C(BORDER) }, selector: { id: 'default' } },
+        { properties: { lineColor: C(ACCENT) }, selector: { id: 'selected' } },
       ],
     },
-    visualContainerObjects: vco({ pad: 0, alt: 'Page navigation. The current page is in amber.', header: false }),
+    visualContainerObjects: vco({ pad: 0, alt: 'Page navigation. The current page is filled teal. In Power BI Desktop hold Ctrl and click a page.' }),
   });
 }
 
 function axisObjects(o = {}) {
   return {
-    categoryAxis: [{ properties: Object.assign(axisLabels(o.catShow !== false), { showAxisTitle: B(!!o.catTitle), ...(o.catTitle ? { titleText: S(o.catTitle), titleColor: C(MUTED), titleFontSize: D(10) } : {}), gridlineShow: B(false), ...(o.catLog ? { logAxisScale: B(true) } : {}) }) }],
-    valueAxis: [{ properties: Object.assign(axisLabels(o.valShow !== false), { showAxisTitle: B(!!o.valTitle), ...(o.valTitle ? { titleText: S(o.valTitle), titleColor: C(MUTED), titleFontSize: D(10) } : {}), gridlineShow: B(o.grid !== false), gridlineColor: C(GRID), ...(o.valStart !== undefined ? { start: D(o.valStart) } : {}), ...(o.valEnd !== undefined ? { end: D(o.valEnd) } : {}), ...(o.valLog ? { logAxisScale: B(true) } : {}) }) }],
+    categoryAxis: [{ properties: Object.assign(axisLabels(o.catShow !== false), { showAxisTitle: B(!!o.catTitle), ...(o.catTitle ? { titleText: S(o.catTitle), titleColor: C(MUTED), titleFontSize: D(10) } : {}), gridlineShow: B(false), ...(o.catLog ? { logAxisScale: B(true) } : {}), ...(o.catType ? { axisType: S(o.catType) } : {}), ...(o.catSize ? { fontSize: D(o.catSize) } : {}) }) }],
+    valueAxis: [{ properties: Object.assign(axisLabels(o.valShow !== false), { showAxisTitle: B(!!o.valTitle), ...(o.valTitle ? { titleText: S(o.valTitle), titleColor: C(MUTED), titleFontSize: D(10) } : {}), gridlineShow: B(o.grid !== false), gridlineColor: C(GRID), ...(o.valStart !== undefined ? { start: D(o.valStart) } : {}), ...(o.valEnd !== undefined ? { end: D(o.valEnd) } : {}), ...(o.valLog ? { logAxisScale: B(true) } : {}), ...(o.valUnits !== undefined ? { labelDisplayUnits: D(o.valUnits) } : {}), ...(o.secShow === false ? { secShow: B(false) } : {}) }) }],
   };
 }
 const labelsOn = (o = {}) => [{ properties: { show: B(true), color: C(o.color || TEXT), fontSize: D(10), fontFamily: S('Segoe UI'), ...(o.units !== undefined ? { labelDisplayUnits: D(o.units) } : {}), ...(o.precision !== undefined ? { labelPrecision: I(o.precision) } : {}) } }];
@@ -325,425 +373,649 @@ const refLine = (value, color, label, style = 'dashed') => [{ properties: {
 }, selector: { id: '1' } }];
 const seriesFill = list => list.map(([qr, color]) => ({ properties: { fill: C(color) }, selector: { metadata: qr } }));
 const sortBy = (field, dir = 'Descending') => ({ sort: [{ field, direction: dir }], isDefaultSort: true });
-const fillByMeasure = measure => [{ properties: { fill: { solid: { color: { expr: Mx('Metrics', measure) } } } }, selector: { data: [{ dataViewWildcard: { matchingOption: 1 } }] } }];
-const stormColors = () => Object.entries(STORM).map(([type, color]) => ({
-  properties: { fill: C(color) },
-  selector: { data: [{ scopeId: { Comparison: { ComparisonKind: 0, Left: Cx('Storm Types', 'Storm type'), Right: { Literal: { Value: `'${type.replace(/'/g, "''")}'` } } } } }] },
+const fillByMeasure = measure => [{ properties: { fill: FX(measure) }, selector: ALL_POINTS }];
+const familyFills = () => FAMILIES.map(f => ({
+  properties: { fill: C(f.color) },
+  selector: { data: [{ scopeId: { Comparison: { ComparisonKind: 0, Left: Cx('Storm Types', 'Storm family'), Right: { Literal: { Value: `'${f.name}'` } } } } }] },
 }));
 
 function chart(name, pos, type, query, objects, vcoOpts, filters, extra = {}) {
-  const visual = Object.assign({ visualType: type, query, objects, visualContainerObjects: vco(Object.assign({ header: true }, vcoOpts)), drillFilterOtherVisuals: true }, extra);
+  const visual = Object.assign({ visualType: type, query, objects, visualContainerObjects: vco(Object.assign({ header: true, card: true }, vcoOpts)), drillFilterOtherVisuals: true }, extra);
   return container(name, pos, visual, filters);
 }
 
 function tableObjects(o = {}) {
   return {
-    columnHeaders: [{ properties: { autoSizeColumnWidth: B(true), columnAdjustment: S('growToFit'), fontColor: C(MUTED), backColor: C(CARD), fontFamily: S('Segoe UI Semibold'), fontSize: D(10), wordWrap: B(true) } }],
-    values: [{ properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C('#1A212B'), fontSize: D(10), fontFamily: S('Segoe UI'), wordWrap: B(!!o.wrap) } }],
-    grid: [{ properties: { gridVertical: B(false), gridHorizontal: B(true), gridHorizontalColor: C(GRID), rowPadding: D(o.rowPadding ?? 3), outlineColor: C(GRID) } }],
+    columnHeaders: [{ properties: { autoSizeColumnWidth: B(true), columnAdjustment: S('growToFit'), fontColor: C(MUTED), backColor: C(CARD), fontFamily: S('Segoe UI Semibold'), fontSize: D(o.headerSize || 10), wordWrap: B(true) } }],
+    values: [{ properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C(o.banded === false ? CARD : ROW_ALT), fontSize: D(o.size || 10), fontFamily: S('Segoe UI'), wordWrap: B(!!o.wrap) } }],
+    grid: [{ properties: { gridVertical: B(false), gridHorizontal: B(true), gridHorizontalColor: C(GRID), rowPadding: D(o.rowPadding ?? 3), outlineColor: C(GRID), imageHeight: D(16) } }],
     total: [{ properties: { totals: B(false) } }],
   };
 }
+const dataBar = (qr, color = BAR) => ({ properties: { dataBars: {
+  positiveColor: C(color), negativeColor: C(WARN), axisColor: C(GRID), reverseDirection: B(false), hideText: B(false),
+} }, selector: { metadata: qr } });
+const cellBack = (qr, measure) => ({ properties: { backColor: FX(measure) }, selector: Object.assign({ metadata: qr }, ALL_POINTS) });
+const cellFont = (qr, colorOrMeasure) => ({ properties: { fontColor: colorOrMeasure.fx ? FX(colorOrMeasure.fx) : C(colorOrMeasure) }, selector: Object.assign({ metadata: qr }, ALL_POINTS) });
+const cellFontRule = (qr, measure, kind, value, color, fallback) => ({ properties: { fontColor: { solid: { color: { expr: { Conditional: {
+  Cases: [{ Condition: { Comparison: { ComparisonKind: kind, Left: Mx('Metrics', measure), Right: { Literal: { Value: value } } } }, Value: { Literal: { Value: `'${color}'` } } }],
+  DefaultValue: { Literal: { Value: `'${fallback}'` } },
+} } } } } }, selector: Object.assign({ metadata: qr }, ALL_POINTS) });
+
+// cells adds conditional formatting rows to values, bars to columnFormatting
 function table(name, pos, values, vcoOpts, o = {}) {
   const query = { queryState: { Values: { projections: values } } };
   if (o.sort) query.sortDefinition = o.sort;
-  const objects = Object.assign(tableObjects(o), o.objects || {});
+  const objects = tableObjects(o);
+  if (o.cells) objects.values.push(...o.cells);
+  if (o.bars) objects.columnFormatting = o.bars;
+  Object.assign(objects, o.objects || {});
   return container(name, pos, {
     visualType: 'tableEx',
     query,
     objects,
-    visualContainerObjects: vco(Object.assign({ header: false, stylePreset: 'None' }, vcoOpts)),
+    visualContainerObjects: vco(Object.assign({ header: true, card: true, stylePreset: 'None' }, vcoOpts)),
     drillFilterOtherVisuals: true,
   }, o.filters);
 }
 
 const PAGE = {
-  overview: { name: hex('page:overview'), displayName: 'Overview', bg: '01_overview.svg' },
-  hardest: { name: hex('page:hardest'), displayName: 'Hardest hit', bg: '02_where_it_hits_hardest.svg' },
-  storms: { name: hex('page:storms'), displayName: 'Storms', bg: '03_storms_and_restoration.svg' },
-  event: { name: hex('page:event'), displayName: 'Event detail', bg: '04_event_detail.svg' },
-  utilities: { name: hex('page:utilities'), displayName: 'Utilities', bg: '05_utility_benchmark.svg' },
-  forecast: { name: hex('page:forecast'), displayName: 'Forecast', bg: '06_restoration_forecast.svg' },
-  equity: { name: hex('page:equity'), displayName: 'Equity', bg: '07_equity.svg' },
-  quality: { name: hex('page:quality'), displayName: 'Data quality', bg: '08_data_quality_and_coverage.svg' },
-  ttCounty: { name: hex('page:ttCounty'), displayName: 'County tooltip', bg: '09_county_tooltip.svg', width: 480, height: 270, tooltip: true },
+  overview: { name: hex('page:overview'), displayName: 'Overview' },
+  season: { name: hex('page:season'), displayName: '2024 season' },
+  hardest: { name: hex('page:hardest'), displayName: 'Hardest hit' },
+  storms: { name: hex('page:storms'), displayName: 'Storms' },
+  event: { name: hex('page:event'), displayName: 'Event detail' },
+  utilities: { name: hex('page:utilities'), displayName: 'Utilities' },
+  forecast: { name: hex('page:forecast'), displayName: 'Forecast' },
+  equity: { name: hex('page:equity'), displayName: 'Equity' },
+  quality: { name: hex('page:quality'), displayName: 'Data quality' },
+  ttCounty: { name: hex('page:ttCounty'), displayName: 'County tooltip', width: 480, height: 270, tooltip: true },
+  ttState: { name: hex('page:ttState'), displayName: 'State tooltip', width: 480, height: 270, tooltip: true },
+  ttStorm: { name: hex('page:ttStorm'), displayName: 'Storm tooltip', width: 480, height: 300, tooltip: true },
   ttNotes: { name: hex('page:ttNotes'), displayName: 'Footnotes tooltip', width: 720, height: 300, tooltip: true },
 };
+const VISIBLE = ['overview', 'season', 'hardest', 'storms', 'event', 'utilities', 'forecast', 'equity', 'quality'];
+for (const key of VISIBLE) {
+  PAGE['help_' + key] = { name: hex('page:help:' + key), displayName: `Help ${PAGE[key].displayName}`, width: 640, height: 440, tooltip: true };
+}
 
-function header(key, titleMeasure, subtitle) {
+const BOOKMARK_RESET = hex('bookmark:reset');
+const MAP_FILES = { lower48: 'us-counties-lower48.json', alaska: 'us-counties-alaska.json', hawaii: 'us-counties-hawaii.json', hex: 'us-states-hex.json', hexLabels: 'us-states-hex-labels.json' };
+const LEGEND_IMAGE = 'storm-legend.svg';
+const BACKGROUND_IMAGE = 'daylight.svg';
+const FLAG_KEY = ['⚠ Flagged event     [1] Beryl has no NOAA record     [2] Peak not trusted', '[3] Puerto Rico capped at the island total     [4] Connecticut planning regions'];
+
+function header(key, title, subtitle) {
   const v = [];
-  v.push(textCard(hex(key + ':title'), [32, 12, 1040, 40], titleMeasure, { size: 18, font: 'Segoe UI Semibold', color: TEXT, alt: 'Page headline. It states the finding for the current selection.' }));
-  if (subtitle.measure) {
-    v.push(textCard(hex(key + ':subtitle'), [32, 58, 1040, 28], subtitle.measure, { size: 10, alt: 'The years, region and scope the page covers.' }));
-  } else {
-    v.push(textbox(hex(key + ':subtitle'), [32, 60, 1040, 24], [{ text: subtitle.text, size: 10, color: MUTED }], { alt: 'The scope the page covers.' }));
-  }
+  v.push(title.measure
+    ? textCard(hex(key + ':title'), [32, 12, 984, 38], title.measure, { size: 20, font: 'Segoe UI Semibold', color: TEXT, wrap: false, alt: 'Page headline. It states the finding for the current selection.' })
+    : textbox(hex(key + ':title'), [32, 14, 984, 36], [{ text: title.text, size: 20, color: TEXT, font: 'Segoe UI Semibold' }], { alt: 'Page headline.' }));
+  v.push(subtitle.measure
+    ? textCard(hex(key + ':subtitle'), [32, 52, 976, 28], subtitle.measure, { size: 11, color: MUTED, alt: 'What the page covers for the current selection.' })
+    : textbox(hex(key + ':subtitle'), [32, 54, 976, 26], [{ text: subtitle.text, size: 11, color: MUTED }], { alt: 'What the page covers.' }));
   v.push(navigator(hex(key + ':nav')));
+  v.push(textCard(hex(key + ':help'), [1840, 22, 48, 40], 'Help Icon', { size: 16, font: 'Segoe UI Semibold', color: ACCENT, align: 'center', card: true, pad: 4, padX: 0, tooltipPage: PAGE['help_' + key.page].name, alt: 'Help. Hover to see how to read this page and what each color means.' }));
   return v;
 }
-function footer(key, fixedText) {
+function footer(key, source) {
   return [
-    textbox(hex(key + ':foot1'), [32, 1032, 1856, 20], [{ text: fixedText, size: 9, color: MUTED }], { alt: 'Source and caveats for this page.' }),
-    textCard(hex(key + ':foot2'), [32, 1052, 1856, 22], 'Footnote Line', { size: 9, color: MUTED, tooltipPage: PAGE.ttNotes.name, alt: 'Footnotes for the markers in this selection. Hover for the full notes.' }),
+    textbox(hex(key + ':source'), [32, 1028, 1188, 40], [{ text: source, size: 9, color: FOOT }], { alt: 'Source and caveats for this page.' }),
+    textbox(hex(key + ':flags'), [1232, 1028, 596, 40], FLAG_KEY.map(text => ({ text, size: 9, color: FOOT })), { alt: 'Key to the warning sign and the footnote markers 1 to 4.' }),
+    textCard(hex(key + ':info'), [1840, 1026, 48, 40], 'Info Icon', { size: 14, font: 'Segoe UI Symbol', color: ACCENT, align: 'center', card: true, pad: 4, padX: 0, tooltipPage: PAGE.ttNotes.name, alt: 'Notes. Hover to read the full footnotes for this selection.' }),
   ];
 }
-function label(key, pos, text) {
-  return textbox(hex(key), pos, [{ text, size: 10, color: MUTED, font: 'Segoe UI Semibold' }]);
+function stripLabel(key, x, text, w = 48) {
+  return textbox(hex(key), [x, STRIP_Y + 14, w, 22], [{ text, size: 10, color: MUTED, font: 'Segoe UI Semibold' }]);
 }
-function resetButton(key) {
-  return button(hex(key + ':reset'), [1752, 108, 120, 40], 'Reset', { type: S('Bookmark'), bookmark: S(BOOKMARK_RESET) }, 'Reset every slicer to its default selection.');
+function resetButton(key, x = 1112) {
+  return button(hex(key + ':reset'), [x, STRIP_Y + 4, 104, 40], 'Reset', { type: S('Bookmark'), bookmark: S(BOOKMARK_RESET) }, 'Reset every chip to its default. In Power BI Desktop hold Ctrl and click.');
 }
-const BOOKMARK_RESET = hex('bookmark:reset');
-const MAP_FILES = { lower48: 'us-counties-lower48.json', alaska: 'us-counties-alaska.json', hawaii: 'us-counties-hawaii.json' };
-
-// The reset bookmark restores the default of every slicer added here
-const SLICERS = [];
-function addSlicer(pageKey, key, pos, e, p, o) {
-  const name = hex(key);
-  SLICERS.push({ page: PAGE[pageKey].name, name, e, p: o.selectedColumn || p, selected: o.selected });
-  return slicer(name, pos, e, p, o);
+function stormLegend(key) {
+  return container(hex(key + ':legend'), LEGEND_BOX, {
+    visualType: 'image',
+    objects: {
+      general: [{ properties: { imageUrl: { expr: { ResourcePackageItem: { PackageName: 'RegisteredResources', PackageType: 1, ItemName: LEGEND_IMAGE } } } } }],
+      imageScaling: [{ properties: { imageScalingType: S('Fit') } }],
+    },
+    visualContainerObjects: vco({ pad: 0, alt: 'Storm family colors and icons. Tropical pink spiral, Thunderstorm indigo cloud with bolt, Wind gold lines, Snow and cold blue snowflake, Ice purple icicles, Flood and rain green waves, Tornado wine funnel, Other brown dot, Unmatched grey question mark for events with no NOAA storm record.' }),
+  });
+}
+// A heat scale key that reads the same Heat Legend rows as the map colors. Equal bars carry the colors,
+// since Desktop puts Sort and Filter chips on every table. Label sorts by Legend order in the model,
+// a page filter picks a fixed metric's rows, and on Overview the relationship from Metric picks the chip's rows.
+function heatLegend(key, pos, o) {
+  const v = [];
+  if (o.frame) v.push(textbox(hex(key + ':lframe'), [pos[0] - 16, pos[1] - 12, pos[2] + 32, pos[3] + 24], [{ text: '' }], { card: true }));
+  const titleHeight = o.metric ? 22 : 36;
+  v.push(o.metric
+    ? textbox(hex(key + ':ltitle'), [pos[0], pos[1], pos[2], titleHeight], [{ text: o.title, size: 10, color: TEXT, font: 'Segoe UI Semibold' }])
+    : textCard(hex(key + ':ltitle'), [pos[0], pos[1], pos[2], titleHeight], 'Map Metric Name', { size: 9, font: 'Segoe UI Semibold', color: TEXT, alt: 'The metric the colors show.' }));
+  const swatches = chart(hex(key + ':legend'), [pos[0], pos[1] + titleHeight + 2, pos[2], o.chartHeight || pos[3] - titleHeight - 2], 'barChart',
+    { queryState: {
+      Category: { projections: [Col('Heat Legend', 'Label', 'Range')] },
+      Y: { projections: [proj(Ax('Heat Legend', 'Label', 5), 'Swatch')] },
+    }, sortDefinition: sortBy(Cx('Heat Legend', 'Label'), 'Ascending') },
+    Object.assign(axisObjects({ grid: false, valShow: false, catSize: 9, valStart: 0, valEnd: 1 }), { dataPoint: fillByMeasure('Legend Color'), labels: [{ properties: { show: B(false) } }], legend: legend(false) }),
+    { card: false, header: false, pad: 0, alt: o.alt });
+  Object.assign(swatches.visual.objects.categoryAxis[0].properties, { labelColor: C(TEXT), maxMarginFactor: I(70), innerPadding: I(18) });
+  swatches.visual.visualContainerObjects.visualTooltip = [{ properties: { show: B(false) } }];
+  v.push(swatches);
+  return v;
 }
 
 const pageVisuals = {};
 const pageInteractions = {};
 const pageFilters = {};
 const noFilter = (pageKey, source, target) => (pageInteractions[pageKey] = pageInteractions[pageKey] || []).push({ source, target, type: 'NoFilter' });
+// A visual that should not filter anything else on its page when clicked
+const quietSource = (pageKey, source) => {
+  for (const t of pageVisuals[pageKey]) if (t.name !== source) noFilter(pageKey, source, t.name);
+};
+const pageKeyOf = k => ({ page: k });
+
+function shapeMap(name, pos, file, category, colorMeasure, o) {
+  return chart(name, pos, 'shapeMap',
+    { queryState: Object.assign({ Category: { projections: [category] } }, o.value ? { Value: { projections: [o.value] } } : {}, o.tooltips ? { Tooltips: { projections: o.tooltips } } : {}) },
+    {
+      shape: [{ properties: {
+        datasourceType: S('file_upload'),
+        map: { geoJson: { type: S('packaged'), name: S(file), content: { expr: { ResourcePackageItem: { PackageName: 'RegisteredResources', PackageType: 1, ItemName: file } } } } },
+        projectionEnum: S('mercator'),
+      } }],
+      dataPoint: [{ properties: { fill: FX(colorMeasure) }, selector: ALL_POINTS }],
+      defaultColors: [{ properties: { defaultShow: B(true), defaultColor: C(o.defaultColor || HEAT[0]), borderColor: C(o.borderColor || CARD), borderThickness: D(o.border ?? 0.5) } }],
+      legend: legend(false),
+    },
+    Object.assign({ card: false, pad: 0, header: false }, o.vco),
+    o.filters);
+}
+const noPuertoRicoRegions = key => notInFilter(key, 'Counties', 'Geography type', ["'pr_region'"]);
+
+// Big number, change label and a four-year column trend, drawn over one white card
+function kpi(key, x, y, w, o) {
+  const v = [];
+  v.push(textbox(hex(key + ':frame'), [x, y, w, 124], [{ text: o.title, size: 12, color: TEXT, font: 'Segoe UI Semibold' }], { card: true, pad: 12, padX: 16, alt: o.alt }));
+  v.push(textCard(hex(key + ':value'), [x + 16, y + 36, w - 180, 44], o.value, { size: 26, font: 'Segoe UI Semibold', color: TEXT, wrap: false, alt: o.alt }));
+  v.push(textCard(hex(key + ':change'), [x + 16, y + 94, w - 32, 24], o.change, { size: 10, font: 'Segoe UI Semibold', color: o.changeColor ? { fx: o.changeColor } : MUTED, alt: 'Change from the year before, with worse or better in words.' }));
+  const spark = hex(key + ':trend');
+  v.push(chart(spark, [x + w - 160, y + 20, 148, 74], 'columnChart',
+    { queryState: { Category: { projections: [Col('Trend Years', 'Year')] }, Y: { projections: [MET(o.trend, o.trendName)] } } },
+    Object.assign(axisObjects({ grid: false, valShow: false, catSize: 9, catType: 'Categorical' }), { dataPoint: fillByMeasure('Accent Year Color'), labels: [{ properties: { show: B(false) } }], legend: legend(false), general: [{ properties: { responsive: B(false) } }] }),
+    { card: false, pad: 0, header: false, alt: o.trendAlt }));
+  return { visuals: v, spark };
+}
 
 {
   const k = 'ov';
-  const v = header(k, 'Title Overview', { measure: 'Title Page' });
-  v.push(label(k + ':lyear', [48, 116, 40, 24], 'Year'));
-  const sYear = addSlicer('overview', k + ':year', [88, 104, 200, 48], 'Years', 'Year', { sync: 'years', alt: 'Pick one or more years.' });
+  const v = header(Object.assign(k, pageKeyOf('overview')), { measure: 'Title Overview' }, { text: 'County power outages from DOE EAGLE-I, 2022 to 2025. Pick one year and any regions. Years compare on the same 3,001 counties' });
+  v.push(stripLabel(k + ':lyear', 32, 'Year', 40));
+  const sYear = chips('overview', k + ':year', [72, STRIP_Y, 312, 48], 'Years', 'Year', { columns: 4, single: true, selected: '2024L', sync: 'year1', alt: 'Pick one year. Cards compare it with the year before.' });
   v.push(sYear);
-  v.push(label(k + ':lregion', [312, 116, 56, 24], 'Region'));
-  const sRegion = addSlicer('overview', k + ':region', [368, 104, 200, 48], 'States', 'Census region', { sync: 'region', alt: 'Pick a census region.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] });
+  v.push(stripLabel(k + ':lregion', 408, 'Region', 56));
+  const sRegion = chips('overview', k + ':region', [464, STRIP_Y, 620, 48], 'States', 'Census region', { columns: 5, sync: 'region', alt: 'Pick any census regions. None picked means all.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] });
   v.push(sRegion);
-  v.push(label(k + ':lmetric', [592, 116, 56, 24], 'Metric'));
-  v.push(addSlicer('overview', k + ':metric', [648, 104, 280, 48], 'Metric', 'Metric', { single: true, selectedColumn: 'Metric Fields', selected: "'''Metrics''[Customer Hours Lost]'", alt: 'Pick the metric the bar chart shows.' }));
-  v.push(label(k + ':lgroup', [952, 116, 72, 24], 'Grouping'));
-  v.push(addSlicer('overview', k + ':grouping', [1024, 104, 200, 48], 'Grouping', 'Grouping', { single: true, selectedColumn: 'Grouping Fields', selected: "'''States''[State]'", alt: 'Pick the grouping the bar chart shows.' }));
-  v.push(resetButton(k));
+  v.push(resetButton(k, 1104));
+  v.push(stormLegend(k));
 
-  v.push(kpiCard(hex(k + ':kpi1'), [32, 168, 452, 128], [['Customer Hours Lost']], { title: 'Customer-hours lost', subtitle: 'Every county event in the selection, capped at county customers', alt: 'Customer-hours lost in the selected years and region.' }));
-  v.push(kpiCard(hex(k + ':kpi2'), [500, 168, 452, 128], [['Events']], { title: 'Outage events', subtitle: 'County outages at or above the county threshold', alt: 'Number of county outage events in the selection.' }));
-  v.push(kpiCard(hex(k + ':kpi3'), [968, 168, 452, 128], [['Matched to Storm %']], { title: 'Customer-hours explained by a NOAA storm', subtitleMeasure: 'Title Page', alt: 'Share of customer-hours lost in events that a NOAA storm record explains.' }));
-  v.push(kpiCard(hex(k + ':kpi4'), [1436, 168, 452, 128], [['Median Restoration Hours', 'Median hours'], ['T90 Hours', 'Hours to 90% back']], { size: 28, title: 'Large outages, 10,000+ out', alt: 'Median hours of large outages and median hours until 90 percent of the peak was back.', filters: [columnCompareFilter(k + ':kpi4large', 'Outage Events', 'Peak customers out', 2, '10000L')] }));
+  const sparks = [];
+  const cards = [
+    { title: 'Hours per 1,000 customers, fixed cohort', value: 'Cohort Hours per 1k', change: 'Change Label Hours per 1k', changeColor: 'Change Color Hours per 1k', trend: 'Trend Cohort Hours per 1k', trendName: 'Hours per 1,000', alt: 'Outage hours per 1,000 customers in the fixed cohort of 3,001 counties for the picked year and regions.', trendAlt: 'Fixed cohort hours per 1,000 customers in each study year. The picked year is teal.' },
+    { title: 'Customer-hours lost, every county', value: 'Customer Hours Lost', change: 'Change Label Customer Hours', changeColor: 'Change Color Customer Hours', trend: 'Trend Cohort Customer Hours', trendName: 'Cohort customer-hours', alt: 'Customer-hours lost in every county event of the picked year and regions.', trendAlt: 'Fixed cohort customer-hours in each study year. The picked year is teal.' },
+    { title: 'Outage events, every county', value: 'Events', change: 'Change Label Events', changeColor: 'Change Color Events', trend: 'Trend Cohort Events', trendName: 'Cohort events', alt: 'County outage events in the picked year and regions.', trendAlt: 'Fixed cohort events in each study year. The picked year is teal.' },
+    { title: 'Share explained by a NOAA storm, every county', value: 'Matched to Storm %', change: 'Change Label Matched', trend: 'Trend Matched to Storm %', trendName: 'Explained by a storm', alt: 'Share of customer-hours lost in events that a NOAA storm record explains.', trendAlt: 'Share explained by a NOAA storm in each study year. The picked year is teal.' },
+  ];
+  cards.forEach((c, i) => {
+    const card = kpi(k + ':kpi' + i, 32 + i * 468, 152, 452, c);
+    v.push(...card.visuals);
+    sparks.push(card.spark);
+  });
 
-  const cohortName = hex(k + ':cohort');
-  v.push(chart(cohortName, [32, 312, 920, 336], 'columnChart',
-    { queryState: { Category: { projections: [Col('Years', 'Year')] }, Y: { projections: [MET('Fixed Cohort Hours per 1k', 'Hours per 1,000 customers')] }, Tooltips: { projections: [MET('Fixed-Cohort Ratio to First Year', 'Times 2022')] } } },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: fillByMeasure('Cohort Bar Color'), labels: labelsOn({ precision: 1, units: 1 }), legend: legend(false) }),
-    { title: 'Fixed cohort outage hours per 1,000 customers', subtitle: 'The same 3,001 counties every year, nationwide, all years', alt: 'Fixed cohort outage hours per 1,000 customers by year. 4,896.3 in 2022, 5,210.7 in 2023, 9,770.1 in 2024 and 3,880.6 in 2025. 2024 is 2.00 times 2022.' }));
+  v.push(textbox(hex(k + ':hexframe'), [32, 288, 1076, 372], [{ text: '' }], { card: true }));
+  v.push(textbox(hex(k + ':hextitle'), [48, 300, 480, 58], [
+    { text: 'Each state on one tile', size: 12, color: TEXT, font: 'Segoe UI Semibold' },
+    { text: 'Pick a metric for the tiles and the bars. Click a state to highlight it, hover for its four years', size: 10, color: MUTED },
+  ], { alt: 'Hex tile map of the states, colored by the picked metric.' }));
+  v.push(chips('overview', k + ':metric', [540, 300, 552, 56], 'Metric', 'Metric', { columns: 4, single: true, fontSize: 9, selectedColumn: 'Metric Fields', selected: "'''Metrics''[Outage Hours per 1k Customers]'", alt: 'Pick the metric for the hex map and the bar chart.', filters: [notBlankFilter(k + ':metricnb', 'Metric', 'Metric Order')] }));
+  const legendVisuals = heatLegend(k + ':heat', [48, 372, 280, 276], { alt: 'Color key of the hex map. Each row is one color with its range. The last row is states with no events or outside the picked regions.' });
+  v.push(...legendVisuals);
+  const stateCat = Col('States', 'State FIPS', 'State');
+  const hexLetters = hex(k + ':hexletters');
+  v.push(shapeMap(hexLetters, [336, 364, 756, 288], MAP_FILES.hexLabels, stateCat, 'Hex Label Color', { defaultColor: MUTED, border: 0, vco: { tooltipPage: PAGE.ttState.name, alt: 'Letter layer of the hex map.' } }));
+  const hexTiles = hex(k + ':hextiles');
+  v.push(shapeMap(hexTiles, [336, 364, 756, 288], MAP_FILES.hex, stateCat, 'Hex Color', { value: MET('Map Metric Value', 'Value'), border: 1.5, vco: { tooltipPage: PAGE.ttState.name, alt: 'Hex tile map with one tile per state, DC, Puerto Rico and the Virgin Islands, colored by the picked metric. Darker means more.' } }));
 
-  const topName = hex(k + ':top');
-  v.push(table(topName, [968, 312, 920, 336], [
-    Col('Outage Events', 'Event ID'), Col('Counties', 'County'), Col('Counties', 'State abbr', 'State'), Col('Outage Events', 'Event start', 'Start (UTC)'),
-    MET('Customer Hours Lost', 'Customer-hours'), Col('Outage Events', 'Storm event type', 'Storm type'), MET('Footnote Markers', 'Notes'),
-  ], { title: 'Ten largest events by customer-hours. Right-click one to drill through', alt: 'The ten largest events by customer-hours in the selection with their storm type and footnote markers.', tooltipPage: PAGE.ttCounty.name },
-  { rowPadding: 1, sort: sortBy(Mx('Metrics', 'Customer Hours Lost')), filters: [topNFilter(k + ':top10', 'Outage Events', 'Event ID', 10, 'Outage Events', 'Customer hours lost')] }));
-
-  const mbg = hex(k + ':mbg');
-  v.push(chart(mbg, [32, 664, 1076, 360], 'barChart',
+  const bars = hex(k + ':bars');
+  v.push(textbox(hex(k + ':barframe'), [1124, 288, 764, 372], [{ text: '' }], { card: true }));
+  v.push(textCard(hex(k + ':bartitle'), [1140, 300, 732, 24], 'Title Metric by Grouping', { size: 12, font: 'Segoe UI Semibold', color: TEXT, wrap: false, alt: 'What the bars show for the current selection.' }));
+  v.push(textbox(hex(k + ':barsub'), [1140, 324, 732, 20], [{ text: 'The top item is teal and the rest slate. Pick what the bars group by, click a bar to highlight it', size: 10, color: MUTED }]));
+  v.push(chips('overview', k + ':grouping', [1140, 350, 420, 40], 'Grouping', 'Grouping', { columns: 3, single: true, selectedColumn: 'Grouping Fields', selected: "'''States''[State]'", alt: 'Pick what the bars group by.' }));
+  v.push(chart(bars, [1132, 398, 748, 254], 'barChart',
     { queryState: {
       Category: { projections: [Col('States', 'State'), Col('States', 'Census region'), Col('Storm Types', 'Storm type')].map(p => Object.assign(p, { active: true })), fieldParameters: [{ parameterExpr: Cx('Grouping', 'Grouping'), index: 0, length: 3 }] },
       Y: { projections: [MET('Customer Hours Lost'), MET('Outage Hours per 1k Customers'), MET('Events'), MET('Median Restoration Hours')], fieldParameters: [{ parameterExpr: Cx('Metric', 'Metric'), index: 0, length: 4 }] },
     } },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: [{ properties: { defaultColor: C(GREY) } }], labels: labelsOn(), legend: legend(false) }),
-    { titleMeasure: 'Title Metric by Grouping', subtitle: 'Pick the metric and grouping in the strip above. Sorted from the largest', alt: 'The picked metric for each state, census region or storm type, largest first.' }));
+    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: fillByMeasure('Accent Top Color'), labels: labelsOn(), legend: legend(false) }),
+    { card: false, pad: 4, alt: 'The picked metric for each state, census region or storm type, largest first. The largest is teal.' }));
 
-  const stormBar = hex(k + ':storm');
-  v.push(chart(stormBar, [1124, 664, 764, 360], 'barChart',
-    { queryState: { Category: { projections: [Col('Storm Types', 'Storm type')] }, Y: { projections: [MET('Customer Hours Lost', 'Customer-hours')] } }, sortDefinition: sortBy(Mx('Metrics', 'Customer Hours Lost')) },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: [{ properties: { defaultColor: C(GREY) } }, ...stormColors()], labels: labelsOn({ units: 1000000, precision: 0 }), legend: legend(false) }),
-    { title: 'Customer-hours by storm type, top 8', subtitle: 'Unmatched events have no NOAA storm record. Values in millions', alt: 'Customer-hours lost by storm type for the eight largest types, unmatched included.' },
-    [topNFilter(k + ':storm8', 'Storm Types', 'Storm type', 8, 'Outage Events', 'Customer hours lost')]));
+  const timeline = hex(k + ':timeline');
+  v.push(chart(timeline, [32, 672, 1100, 344], 'lineStackedColumnComboChart',
+    { queryState: {
+      Category: { projections: [Col('Dates', 'Month start', 'Month')] },
+      Series: { projections: [Col('Storm Types', 'Storm family', 'Storm family')] },
+      Y: { projections: [MET('Customer Hours Lost', 'Customer-hours')] },
+      Y2: { projections: [MET('Month Label Anchor', 'Named month')] },
+    } },
+    Object.assign(axisObjects({ grid: true, valShow: true, valUnits: 1000000, secShow: false }), {
+      dataPoint: familyFills(),
+      lineStyles: [{ properties: { strokeShow: B(false), strokeWidth: D(0), showMarker: B(false) }, selector: { metadata: qref('Month Label Anchor') } }],
+      labels: [
+        // The backing is set at the visual level so it takes the theme's white, a series level backing stays grey
+        { properties: { show: B(true), fontSize: D(8), color: C(TEXT), enableBackground: B(true) } },
+        { properties: { show: B(false) }, selector: { metadata: qref('Customer Hours Lost') } },
+        { properties: { show: B(true), labelPosition: S('Above'), labelDensity: I(100), enableValueDataLabel: B(false), enableTitleDataLabel: B(true), titleContentType: S('Custom'), titleFontSize: D(8), titleBold: B(true) }, selector: { metadata: qref('Month Label Anchor') } },
+        { properties: { dynamicLabelTitle: measureVal('Month Label') }, selector: Object.assign({ metadata: qref('Month Label Anchor') }, ALL_POINTS) },
+      ],
+      legend: legend(false),
+    }),
+    { title: 'Customer-hours by month, stacked by storm family', subtitle: 'Millions, by the month each event started. Unmatched means NOAA filed no storm record, not that there was no storm. Beryl is unmatched', alt: 'Monthly customer-hours lost from 2022 to 2025, stacked by storm family. Peaks are named, Fiona and Ian in September 2022, Beryl in July 2024, Helene in September 2024 and Milton in October 2024.' }));
 
-  v.push(...footer(k, 'Source DOE EAGLE-I county outages 2022 to 2025 and NOAA Storm Events. Years compare only on the fixed cohort of 3,001 counties, since coverage changes by year (D-108). Large outages leave out possible frozen feeds and events with empty 2025 slots (D-044, D-104).'));
-  noFilter('overview', sYear.name, cohortName);
-  noFilter('overview', sRegion.name, cohortName);
+  const top = hex(k + ':top');
+  v.push(table(top, [1148, 672, 740, 344], [
+    MET('Storm Icon', ' '), Col('Counties', 'County'), Col('Counties', 'State abbr', 'State'), Col('Outage Events', 'Event start', 'Start (UTC)'),
+    MET('Customer Hours Lost', 'Customer-hours'), MET('Flag Icon', '⚠'), MET('Footnote Markers', 'Notes'), Col('Outage Events', 'Event ID'),
+  ], { title: 'Ten largest events', subtitle: 'Right-click an event and pick Drill through to open it in Event detail', alt: 'The ten largest events by customer-hours in the selection with storm icon, county, start, customer-hours as bars, warning sign and footnote markers.' },
+  { rowPadding: 1, sort: sortBy(Mx('Metrics', 'Customer Hours Lost')), filters: [topNFilter(k + ':top10', 'Outage Events', 'Event ID', 10, { e: 'Outage Events', p: 'Customer hours lost' })],
+    bars: [dataBar(qref('Customer Hours Lost'))], cells: [cellFont(qref('Flag Icon'), WARN)] }));
+
+  v.push(...footer(k, 'Source DOE EAGLE-I county outages 2022 to 2025 and NOAA Storm Events. Cards compare years on the fixed cohort of 3,001 counties, since coverage changes by year (D-108). Hover ⓘ for the full notes.'));
   pageVisuals.overview = v;
+  noFilter('overview', sYear.name, timeline);
+  quietSource('overview', hexLetters);
+  for (const s of sparks) quietSource('overview', s);
+  for (const l of legendVisuals) quietSource('overview', l.name);
+  for (const t of [hexTiles, bars, timeline, top]) for (const l of legendVisuals) noFilter('overview', t, l.name);
+}
+
+const STOP_BOOKMARKS = [1, 2, 3, 4, 5, 6].map(n => hex('bookmark:stop' + n));
+const STOPS = ['Beryl', 'Debby', 'Francine', 'Helene', 'Milton', 'Whole year'];
+const STOP_BUTTONS = [];
+{
+  const k = 'se';
+  const v = header(Object.assign(k, pageKeyOf('season')), { measure: 'Story Title' }, { text: 'Five storms of the 2024 season and the whole year. Pick a stop, or step through them with Previous and Next' });
+  const sStop = chips('season', k + ':stop', [32, STRIP_Y, 744, 48], 'Story Stops', 'Stop', { columns: 6, single: true, selected: "'Beryl'", alt: 'Pick a stop of the 2024 season.' });
+  v.push(sStop);
+  STOPS.forEach((stop, i) => {
+    if (i > 0) {
+      const b = button(hex(k + ':prev' + i), [792, STRIP_Y + 4, 196, 40], `‹ Previous, ${STOPS[i - 1]}`, { type: S('Bookmark'), bookmark: S(STOP_BOOKMARKS[i - 1]) }, `Go back to the ${STOPS[i - 1]} stop. In Power BI Desktop hold Ctrl and click.`, { hidden: i !== 0 });
+      STOP_BUTTONS.push({ stop: i, name: b.name });
+      v.push(b);
+    }
+    if (i < STOPS.length - 1) {
+      const b = button(hex(k + ':next' + i), [1000, STRIP_Y + 4, 196, 40], `Next, ${STOPS[i + 1]} ›`, { type: S('Bookmark'), bookmark: S(STOP_BOOKMARKS[i + 1]) }, `Go on to the ${STOPS[i + 1]} stop. In Power BI Desktop hold Ctrl and click.`, { hidden: i !== 0 });
+      STOP_BUTTONS.push({ stop: i, name: b.name });
+      v.push(b);
+    }
+  });
+  v.push(stormLegend(k));
+  v.push(wrapCard(hex(k + ':caption'), [32, 152, 1856, 80], 'Story Caption', { dn: 'Caption', alt: 'What happened in the picked stop, in two or three sentences.' }));
+
+  const storyCards = [
+    ['Story Customer Hours', 'Customer-hours lost', 'Every event that started in the stop\'s days and states'],
+    ['Story Events', 'Outage events', 'County outages at or above the county threshold'],
+    null,
+    ['Story Matched %', 'Explained by a NOAA storm', 'Share of the stop\'s customer-hours'],
+  ];
+  storyCards.forEach((c, i) => {
+    if (c) v.push(numberCard(hex(k + ':kpi' + i), [32 + i * 468, 248, 452, 120], c[0], { title: c[1], subtitle: c[2], alt: `${c[1]} in the picked stop.` }));
+  });
+  v.push(container(hex(k + ':kpi2'), [968, 248, 452, 120], {
+    visualType: 'cardVisual',
+    query: { queryState: { Data: { projections: [MET('Story Largest Event', 'County'), MET('Story Largest Event Hours', 'Customer-hours')] } } },
+    objects: Object.assign(cardDefaults(), {
+      value: [{ properties: { fontSize: D(16), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), horizontalAlignment: S('left'), labelDisplayUnits: S('1'), textWrap: B(true) }, selector: { id: 'default' } }],
+      label: [{ properties: { show: B(true), fontSize: D(10), fontColor: C(MUTED), horizontalAlignment: S('left'), position: S('belowValue') }, selector: { id: 'default' } }],
+    }),
+    visualContainerObjects: vco({ pad: 12, padX: 16, card: true, title: 'Largest event', alt: 'The county with the largest event in the picked stop and the customer-hours it lost.' }),
+  }));
+
+  v.push(textbox(hex(k + ':mapframe'), [32, 384, 1076, 632], [
+    { text: 'Outage hours per 1,000 customers in the stop', size: 12, color: TEXT, font: 'Segoe UI Semibold' },
+    { text: 'Counties of the stop\'s states. Click a county to highlight it in the table', size: 10, color: MUTED },
+  ], { card: true, pad: 12, padX: 16, alt: 'County map of outage hours per 1,000 customers in the picked stop.' }));
+  const legendVisuals = heatLegend(k + ':heat', [48, 452, 280, 260], { metric: 'Outage hours per 1,000 customers', title: 'Hours per 1,000 customers', alt: 'Color key of the county map.' });
+  const countyMap = hex(k + ':map');
+  v.push(shapeMap(countyMap, [336, 436, 756, 572], MAP_FILES.lower48, Col('Counties', 'FIPS code', 'County FIPS'), 'Story Heat Color', {
+    value: MET('Story Hours per 1k', 'Hours per 1,000 customers'), tooltips: [MET('Story Customer Hours', 'Customer-hours'), MET('Story Events', 'Events')],
+    vco: { alt: 'County map of outage hours per 1,000 customers in the picked stop\'s days and states, colored on the heat scale in the key at its left.' },
+    filters: [noPuertoRicoRegions(k + ':nopr')],
+  }));
+  v.push(...legendVisuals);
+
+  const daily = hex(k + ':daily');
+  v.push(chart(daily, [1124, 384, 764, 300], 'columnChart',
+    { queryState: { Category: { projections: [Col('Dates', 'Date', 'Day')] }, Series: { projections: [Col('Storm Types', 'Storm family', 'Storm family')] }, Y: { projections: [MET('Story Customer Hours', 'Customer-hours')] } } },
+    Object.assign(axisObjects({ grid: true, valShow: true, valUnits: 1000000 }), { dataPoint: familyFills(), labels: [{ properties: { show: B(false) } }], legend: legend(false) }),
+    { title: 'Customer-hours by start day and storm family', subtitle: 'Millions. Colors follow the storm key above', alt: 'Customer-hours lost by the day each event started in the picked stop, stacked by storm family.' }));
+
+  const topCounties = hex(k + ':counties');
+  v.push(table(topCounties, [1124, 700, 764, 316], [
+    Col('Counties', 'County'), Col('Counties', 'State abbr', 'State'), MET('Story Customer Hours', 'Customer-hours'), MET('Story Hours per 1k', 'Hours per 1,000'), MET('Story Events', 'Events'),
+  ], { title: 'Counties that lost the most', subtitle: 'Top 10 by customer-hours in the stop. Hours per 1,000 use the map colors', alt: 'The ten counties with the most customer-hours lost in the picked stop.' },
+  { sort: sortBy(Mx('Metrics', 'Story Customer Hours')), filters: [topNFilter(k + ':top10', 'Counties', 'FIPS code', 10, { measure: 'Story Customer Hours' })],
+    bars: [dataBar(qref('Story Customer Hours'))],
+    cells: [cellBack(qref('Story Hours per 1k'), 'Story Heat Color'), cellFontRule(qref('Story Hours per 1k'), 'Story Hours per 1k', 2, '25000D', CARD, TEXT)] }));
+
+  v.push(...footer(k, 'Source DOE EAGLE-I and NOAA Storm Events. A stop counts every event that started in its states and days, UTC, matched to a storm or not. Each stop\'s states hold at least 5% of the customer-hours NOAA tied to a tropical storm (D-151).'));
+  pageVisuals.season = v;
+  pageFilters.season = [legendMetricFilter('se', 'Outage hours per 1,000 customers')];
+  for (const l of legendVisuals) quietSource('season', l.name);
+  for (const t of [countyMap, daily, topCounties]) for (const l of legendVisuals) noFilter('season', t, l.name);
 }
 
 {
   const k = 'hh';
-  const v = header(k, 'Title Hardest Hit', { measure: 'Title Page' });
-  v.push(label(k + ':lyear', [48, 116, 40, 24], 'Year'));
-  v.push(addSlicer('hardest', k + ':year', [88, 104, 200, 48], 'Years', 'Year', { single: true, selected: '2024L', alt: 'Pick one year. Ranks are per year.' }));
-  v.push(label(k + ':lregion', [312, 116, 56, 24], 'Region'));
-  v.push(addSlicer('hardest', k + ':region', [368, 104, 200, 48], 'States', 'Census region', { sync: 'region', alt: 'Pick a census region.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] }));
-  v.push(resetButton(k));
+  const v = header(Object.assign(k, pageKeyOf('hardest')), { measure: 'Title Hardest Hit' }, { text: 'Outage hours per 1,000 customers by county and state for one year. Ranks need 1,000 or more customers' });
+  v.push(stripLabel(k + ':lyear', 32, 'Year', 40));
+  v.push(chips('hardest', k + ':year', [72, STRIP_Y, 312, 48], 'Years', 'Year', { columns: 4, single: true, selected: '2024L', sync: 'year1', alt: 'Pick one year. Ranks are per year.' }));
+  v.push(stripLabel(k + ':lregion', 408, 'Region', 56));
+  v.push(chips('hardest', k + ':region', [464, STRIP_Y, 620, 48], 'States', 'Census region', { columns: 5, sync: 'region', alt: 'Pick any census regions.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] }));
+  v.push(resetButton(k, 1104));
 
-  const noPuertoRico = key => ({ ...inFilter(key, 'Counties', 'Geography type', ["'pr_region'"]), filter: { Version: 2, From: [{ Name: 't', Entity: 'Counties', Type: 0 }], Where: [{ Condition: { Not: { Expression: { In: { Expressions: [{ Column: { Expression: { SourceRef: { Source: 't' } }, Property: 'Geography type' } }], Values: [[{ Literal: { Value: "'pr_region'" } }]] } } } } }] } });
-  const countyMap = (key, pos, file, vcoOpts) => chart(hex(key), pos, 'shapeMap',
-    { queryState: {
-      Category: { projections: [Col('Counties', 'FIPS code', 'County FIPS')] },
-      Value: { projections: [MET('Outage Hours per 1k Customers', 'Hours per 1,000 customers')] },
-      Tooltips: { projections: [MET('Events')] },
-    } },
-    {
-      shape: [{ properties: {
-        datasourceType: S('file_upload'),
-        map: { geoJson: {
-          type: S('packaged'),
-          name: S(file),
-          content: { expr: { ResourcePackageItem: { PackageName: 'RegisteredResources', PackageType: 1, ItemName: file } } },
-        } },
-        projectionEnum: S('mercator'),
-      } }],
-      dataPoint: [{ properties: { fill: { solid: { color: { expr: { FillRule: {
-        Input: Mx('Metrics', 'Outage Hours per 1k Customers'),
-        FillRule: { linearGradient3: {
-          min: { color: { Literal: { Value: "'#243040'" } }, value: { Literal: { Value: '0D' } } },
-          mid: { color: { Literal: { Value: "'#7A5A12'" } }, value: { Literal: { Value: '20000D' } } },
-          max: { color: { Literal: { Value: `'${AMBER}'` } }, value: { Literal: { Value: '100000D' } } },
-          nullColoringStrategy: { strategy: { Literal: { Value: "'noColor'" } } },
-        } },
-      } } } } } }, selector: { data: [{ dataViewWildcard: { matchingOption: 1 } }] } }],
-      defaultColors: [{ properties: { defaultShow: B(true), defaultColor: C('#1C2430'), borderColor: C(WALL), borderThickness: D(0.5) } }],
-      legend: legend(false),
-    },
-    Object.assign({ tooltipPage: PAGE.ttCounty.name }, vcoOpts),
-    [noPuertoRico(key + ':nopr')]);
-  v.push(countyMap(k + ':map', [32, 168, 1076, 616], MAP_FILES.lower48, { title: 'Outage hours per 1,000 customers by county', subtitle: 'Darker to amber means more hours, full amber at 100,000 or more. Grey counties have no events in the selection', alt: 'Shape map of outage hours per 1,000 customers by county in the lower 48 states and DC for the selected year, keyed on county FIPS codes. Darker means fewer hours, amber means more.' }));
-  v.push(countyMap(k + ':alaska', [32, 792, 624, 232], MAP_FILES.alaska, { pad: 8, title: 'Alaska', alt: 'Inset shape map of outage hours per 1,000 customers by Alaska borough. Chugach is not on the map.' }));
-  v.push(countyMap(k + ':hawaii', [672, 792, 436, 232], MAP_FILES.hawaii, { pad: 8, title: 'Hawaii', alt: 'Inset shape map of outage hours per 1,000 customers by Hawaii county.' }));
+  const mapVco = (title, sub, alt, pad = 12) => ({ card: true, pad, title, subtitle: sub, alt, tooltipPage: PAGE.ttCounty.name });
+  const countyCat = Col('Counties', 'FIPS code', 'County FIPS');
+  const mapArgs = (key, vcoOpts) => ({ value: MET('Outage Hours per 1k Customers', 'Hours per 1,000 customers'), tooltips: [MET('Events')], vco: vcoOpts, filters: [noPuertoRicoRegions(key + ':nopr')] });
+  v.push(textbox(hex(k + ':mapframe'), [32, 152, 1076, 600], [
+    { text: 'Outage hours per 1,000 customers by county', size: 12, color: TEXT, font: 'Segoe UI Semibold' },
+    { text: 'Hover a county for its four years. Click to highlight it in the table', size: 10, color: MUTED },
+  ], { card: true, pad: 12, padX: 16, alt: 'County map of outage hours per 1,000 customers for the picked year.' }));
+  const legendVisuals = heatLegend(k + ':heat', [48, 220, 280, 260], { metric: 'Outage hours per 1,000 customers', title: 'Hours per 1,000 customers', alt: 'Color key of the county maps.' });
+  v.push(...legendVisuals);
+  const lower48 = hex(k + ':map');
+  v.push(shapeMap(lower48, [336, 204, 756, 540], MAP_FILES.lower48, countyCat, 'Hours per 1k Color', mapArgs(k + ':map', { pad: 0, tooltipPage: PAGE.ttCounty.name, alt: 'County map of outage hours per 1,000 customers in the lower 48 states and DC for the picked year, colored on the heat scale in the key at its left.' })));
+  const alaska = hex(k + ':alaska');
+  v.push(shapeMap(alaska, [32, 768, 620, 248], MAP_FILES.alaska, countyCat, 'Hours per 1k Color', mapArgs(k + ':alaska', mapVco('Alaska', null, 'Inset county map of Alaska boroughs on the same scale. Chugach is not on the map.', 8))));
+  const hawaii = hex(k + ':hawaii');
+  v.push(shapeMap(hawaii, [668, 768, 440, 248], MAP_FILES.hawaii, countyCat, 'Hours per 1k Color', mapArgs(k + ':hawaii', mapVco('Hawaii', null, 'Inset county map of Hawaii on the same scale.', 8))));
 
-  v.push(chart(hex(k + ':states'), [1124, 168, 764, 420], 'barChart',
+  const states = hex(k + ':states');
+  v.push(chart(states, [1124, 152, 764, 420], 'barChart',
     { queryState: { Category: { projections: [Col('States', 'State')] }, Y: { projections: [MET('Outage Hours per 1k Customers', 'Hours per 1,000 customers')] } }, sortDefinition: sortBy(Mx('Metrics', 'Outage Hours per 1k Customers')) },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: [{ properties: { defaultColor: C(GREY) } }], labels: labelsOn({ precision: 1, units: 1 }), legend: legend(false) }),
-    { title: 'States ranked by outage hours per 1,000 customers, top 15', subtitle: 'Territories lead most years. Puerto Rico is capped at the island total [3]', alt: 'The fifteen states and territories with the most outage hours per 1,000 customers in the selected year.' },
-    [topNFilter(k + ':state15', 'States', 'State', 15, 'State Years', 'Customer hours per 1k')]));
+    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: fillByMeasure('Accent Top Color'), labels: labelsOn({ precision: 1, units: 1 }), legend: legend(false) }),
+    { title: 'States by outage hours per 1,000 customers, top 15', subtitle: 'The top state is teal. Puerto Rico is capped at the island total [3]', alt: 'The fifteen states and territories with the most outage hours per 1,000 customers in the picked year. The top one is teal.', tooltipPage: PAGE.ttState.name },
+    [topNFilter(k + ':state15', 'States', 'State', 15, { e: 'State Years', p: 'Customer hours per 1k' })]));
 
-  v.push(table(hex(k + ':counties'), [1124, 604, 764, 420], [
+  const counties = hex(k + ':counties');
+  v.push(table(counties, [1124, 588, 764, 428], [
     Col('Counties', 'County'), Col('Counties', 'State abbr', 'State'), Sum('County Years', 'Customers', 'Customers'),
-    MET('Outage Hours per 1k Customers', 'Hours per 1,000'), Sum('County Years', 'Rank in year', 'Rank'), MET('County Count Source', 'Customers from'),
-  ], { title: 'Rankable counties with the most outage hours per 1,000 customers, top 15', subtitle: 'Counties under 1,000 customers and Puerto Rico regions are not ranked (D-023, D-042)', alt: 'The fifteen rankable counties with the most outage hours per 1,000 customers in the selected year.', tooltipPage: PAGE.ttCounty.name },
-  { sort: sortBy(Mx('Metrics', 'Outage Hours per 1k Customers')), filters: [inFilter(k + ':elig', 'County Years', 'Ranking eligible', ['true']), topNFilter(k + ':county15', 'Counties', 'FIPS code', 15, 'County Years', 'Customer hours per 1k')] }));
+    MET('Outage Hours per 1k Customers', 'Hours per 1,000'), Sum('County Years', 'Rank in year', 'Rank'), MET('County Count Source', 'Count'),
+  ], { title: 'Counties with the most outage hours per 1,000 customers, top 15', subtitle: 'Hours per 1,000 use the map colors. MCC in Count marks a modeled customer count (D-058). Under 1,000 customers and Puerto Rico regions are not ranked (D-023, D-042)', alt: 'The fifteen rankable counties with the most outage hours per 1,000 customers in the picked year.', tooltipPage: PAGE.ttCounty.name },
+  { sort: sortBy(Mx('Metrics', 'Outage Hours per 1k Customers')), filters: [inFilter(k + ':elig', 'County Years', 'Ranking eligible', ['true']), topNFilter(k + ':county15', 'Counties', 'FIPS code', 15, { e: 'County Years', p: 'Customer hours per 1k' })],
+    bars: [dataBar('Sum(County Years.Customers)')],
+    cells: [cellBack(qref('Outage Hours per 1k Customers'), 'Hours per 1k Color'), cellFont(qref('Outage Hours per 1k Customers'), { fx: 'Hours per 1k Text Color' })] }));
 
-  v.push(...footer(k, 'Source DOE EAGLE-I. Hours per 1,000 customers divide customer-hours by one locked customer count per county (D-021, D-058). Counties marked MCC take that count from the EAGLE-I MCC file, so their rank depends on it. The map uses Census 2017 county lines (us-atlas 3.0.1), so Puerto Rico regions, the Connecticut planning regions and Chugach, AK are not drawn.'));
+  v.push(...footer(k, 'Source DOE EAGLE-I. Hours per 1,000 divide customer-hours by one locked customer count per county (D-021, D-058). Census 2017 county lines (us-atlas 3.0.1), so Puerto Rico regions, Connecticut planning regions and Chugach, AK are not drawn.'));
   pageVisuals.hardest = v;
+  pageFilters.hardest = [legendMetricFilter('hh', 'Outage hours per 1,000 customers')];
+  for (const l of legendVisuals) quietSource('hardest', l.name);
+  for (const t of [lower48, alaska, hawaii, states, counties]) for (const l of legendVisuals) noFilter('hardest', t, l.name);
 }
 
 {
   const k = 'st';
-  const v = header(k, 'Title Storms', { measure: 'Title Page' });
-  v.push(label(k + ':lyear', [48, 116, 40, 24], 'Year'));
-  v.push(addSlicer('storms', k + ':year', [88, 104, 200, 48], 'Years', 'Year', { sync: 'years', alt: 'Pick one or more years.' }));
-  v.push(label(k + ':lregion', [312, 116, 56, 24], 'Region'));
-  v.push(addSlicer('storms', k + ':region', [368, 104, 200, 48], 'States', 'Census region', { sync: 'region', alt: 'Pick a census region.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] }));
-  v.push(resetButton(k));
-  const large = key => columnCompareFilter(key, 'Outage Events', 'Peak customers out', 2, '10000L');
+  const v = header(Object.assign(k, pageKeyOf('storms')), { measure: 'Title Storms' }, { text: 'Large outages, a peak of 10,000 or more customers out, by storm type and region. All years unless you pick some' });
+  v.push(stripLabel(k + ':lyear', 32, 'Year', 40));
+  v.push(chips('storms', k + ':year', [72, STRIP_Y, 312, 48], 'Years', 'Year', { columns: 4, alt: 'Pick any years. None picked means all four.' }));
+  v.push(stripLabel(k + ':lregion', 408, 'Region', 56));
+  v.push(chips('storms', k + ':region', [464, STRIP_Y, 620, 48], 'States', 'Census region', { columns: 5, sync: 'region', alt: 'Pick any census regions.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] }));
+  v.push(resetButton(k, 1104));
+  v.push(stormLegend(k));
 
-  v.push(chart(hex(k + ':pairs'), [32, 168, 1232, 500], 'clusteredBarChart',
-    { queryState: { Category: { projections: [Col('Storm Types', 'Storm type')] }, Y: { projections: [MET('Median Restoration Hours', 'Median hours to fall under the threshold'), MET('T90 Hours', 'Median hours until 90% of the peak is back')] }, Tooltips: { projections: [MET('Usable Events', 'Usable events'), MET('P90 Restoration Hours', 'p90 hours')] } }, sortDefinition: sortBy(Mx('Metrics', 'Median Restoration Hours')) },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: seriesFill([['Metrics.Median Restoration Hours', GREY], ['Metrics.T90 Hours', AMBER]]), labels: labelsOn({ precision: 2, units: 1 }), legend: legend(true) }),
-    { title: 'How long large outages last, by storm type', subtitle: 'Large means a peak of 10,000 or more out. The gap between the bars is the slow tail. Types with 10+ usable outages', alt: 'For each storm type, median hours of large outages next to median hours until 90 percent of the peak was back. Hurricanes lead at 178.00 and 111.75 hours.' },
-    [large(k + ':large1'), measureFilter(k + ':usable1', 'Usable Events', 2, '10L')]));
+  const pairs = hex(k + ':pairs');
+  v.push(chart(pairs, [32, 152, 1076, 448], 'clusteredBarChart',
+    { queryState: { Category: { projections: [Col('Storm Types', 'Storm type')] }, Y: { projections: [MET('Median Restoration Hours', 'Median hours until the outage ends'), MET('T90 Hours', 'Median hours until 90% are back')] }, Tooltips: { projections: [MET('Usable Events', 'Usable events'), MET('P90 Restoration Hours', 'p90 hours')] } }, sortDefinition: sortBy(Mx('Metrics', 'Median Restoration Hours')) },
+    Object.assign(axisObjects({ grid: true, valShow: true, valTitle: 'Hours' }), { dataPoint: seriesFill([[qref('Median Restoration Hours'), PAIR1], [qref('T90 Hours'), PAIR2]]), labels: [...labelsOn({ precision: 2, units: 1 }), { properties: { show: B(false) }, selector: { metadata: qref('T90 Hours') } }], legend: legend(true) }),
+    { title: 'How long large outages last, by storm type', subtitle: 'Labels give the median. The gap to the lighter bar, hours until 90% are back, is the slow tail of the last 10%. Types with 10 or more usable outages', alt: 'For each storm type, median hours until large outages end next to median hours until 90 percent of the peak is back. Hurricanes lead at 178.00 and 111.75 hours.', tooltipPage: PAGE.ttStorm.name },
+    [largeOutage(k + ':large1'), measureFilter(k + ':usable1', 'Usable Events', 2, '10L')]));
 
-  v.push(chart(hex(k + ':counts'), [1280, 168, 608, 500], 'barChart',
-    { queryState: { Category: { projections: [Col('Storm Types', 'Storm type')] }, Y: { projections: [MET('Events', 'Large outages')] } }, sortDefinition: sortBy(Mx('Metrics', 'Events')) },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: [{ properties: { defaultColor: C(GREY) } }, ...stormColors()], labels: labelsOn({ precision: 0, units: 1 }), legend: legend(false) }),
-    { title: 'How often each storm type causes a large outage', subtitle: 'Hurricanes are rare but long. Thunderstorm wind is common and shorter', alt: 'Number of large outages by storm type. Unmatched and thunderstorm wind lead.' },
-    [large(k + ':large2'), measureFilter(k + ':usable2', 'Usable Events', 2, '10L')]));
+  const regions = hex(k + ':regions');
+  v.push(chart(regions, [1124, 152, 764, 448], 'hundredPercentStackedBarChart',
+    { queryState: { Category: { projections: [Col('States', 'Census region', 'Region')] }, Series: { projections: [Col('Storm Types', 'Storm family', 'Storm family')] }, Y: { projections: [MET('Customer Hours Lost', 'Customer-hours')] } } },
+    Object.assign(axisObjects({ grid: false, valShow: true }), { dataPoint: familyFills(), labels: [{ properties: { show: B(false) } }], legend: legend(false) }),
+    { title: 'What drives large outages in each region', subtitle: 'Share of customer-hours by storm family. Colors follow the storm key above', alt: 'For each census region, the share of large outage customer-hours by storm family. Tropical storms lead in the South and Territory, thunderstorms in the Midwest.', tooltipPage: PAGE.ttStorm.name },
+    [largeOutage(k + ':large2'), notBlankFilter(k + ':regionnb2', 'States', 'Census region')]));
 
-  v.push(table(hex(k + ':regions'), [32, 684, 764, 340], [
-    Col('States', 'Census region', 'Region'), MET('Events', 'Large outages'), MET('Customer Hours Lost', 'Customer-hours'), MET('Median Restoration Hours', 'Median hours'), MET('T90 Hours', 'Median T90'), MET('Matched to Storm %', 'Storm matched'),
-  ], { title: 'Large outages by census region', subtitle: 'Territory holds Puerto Rico regions and the Virgin Islands [3]', alt: 'Large outages, customer-hours, median hours, median T90 and storm matched share by census region.' },
-  { sort: sortBy(Mx('Metrics', 'Customer Hours Lost')), filters: [large(k + ':large3'), notBlankFilter(k + ':regionnb2', 'States', 'Census region')] }));
+  v.push(table(hex(k + ':q4'), [32, 616, 1856, 400], [
+    MET('Storm Icon', ' '), Col('Storm Types', 'Storm type'), Col('Storm Types', 'Storm family', 'Family'), MET('Events', 'Large outages'), MET('Usable Events', 'Usable'),
+    MET('Median Restoration Hours', 'Median hours'), MET('P90 Restoration Hours', 'p90 hours'), MET('T90 Hours', 'Median T90'), MET('P90 T90 Hours', 'p90 T90'),
+  ], { title: 'Restoration hours of large outages by storm type', subtitle: 'The Q4 table of the findings. Bars compare types within a column. T90 runs from the peak until 90% of the peak is back (D-131)', alt: 'How long large outages last by storm type, median and 90th percentile, with and without the slow tail.' },
+  { sort: sortBy(Mx('Metrics', 'Median Restoration Hours')), filters: [largeOutage(k + ':large4'), measureFilter(k + ':usable4', 'Usable Events', 2, '10L')],
+    bars: [dataBar(qref('Median Restoration Hours')), dataBar(qref('T90 Hours')), dataBar(qref('Events'))] }));
 
-  v.push(table(hex(k + ':q4'), [812, 684, 1076, 340], [
-    Col('Storm Types', 'Storm type'), MET('Events', 'Large outages'), MET('Usable Events', 'Usable'), MET('Median Restoration Hours', 'Median hours'), MET('P90 Restoration Hours', 'p90 hours'), MET('T90 Hours', 'Median T90'), MET('P90 T90 Hours', 'p90 T90'),
-  ], { title: 'Restoration hours of large outages by storm type', subtitle: 'The Q4 table of the findings. T90 runs from the peak until 90% of the peak is back (D-131)', alt: 'How long large outages last by storm type, median and 90th percentile, with and without the tail.' },
-  { sort: sortBy(Mx('Metrics', 'Median Restoration Hours')), filters: [large(k + ':large4'), measureFilter(k + ':usable4', 'Usable Events', 2, '10L')] }));
-
-  v.push(...footer(k, 'Source DOE EAGLE-I and NOAA Storm Events. Hours leave out possible frozen feeds and events with empty 2025 slots, which add time but no customer-hours (D-044, D-103, D-104). Beryl counts as unmatched because NOAA filed no storm for it [1].'));
+  v.push(...footer(k, 'Source DOE EAGLE-I and NOAA Storm Events. Hours leave out possible frozen feeds and events with empty 2025 slots (D-044, D-103, D-104). Beryl counts as unmatched because NOAA filed no storm for it [1].'));
   pageVisuals.storms = v;
 }
 
+const EVENT_DEFAULT = '42003-202504292015';
 {
   const k = 'ev';
-  const v = header(k, 'Title Event', { text: 'One event at a time. It opens on Beryl in Harris County. Drill through from any event table to see another. Times are UTC' });
-  v.push(button(hex(k + ':back'), [32, 108, 120, 40], 'Back', { type: S('Back') }, 'Go back to the page you came from.'));
-  // Status cards aggregate the event's own columns, one row after the drillthrough filter
-  const colCard = (key, pos, title, e, p, fn, alt, size = 24) => container(hex(key), pos, {
-    visualType: 'cardVisual',
-    query: { queryState: { Data: { projections: [proj(Ax(e, p, fn), title)] } } },
-    objects: {
-      value: [{ properties: { fontSize: D(size), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), horizontalAlignment: S('left'), textWrap: B(true), labelDisplayUnits: S('1') }, selector: { id: 'default' } }],
-      label: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      outline: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      fillCustom: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      padding: [{ properties: { paddingUniform: D(0) }, selector: { id: 'default' } }],
-      layout: [{ properties: { paddingUniform: D(0), alignment: S('left'), topOuterMargin: I(0), bottomOuterMargin: I(0), leftOuterMargin: I(0), rightOuterMargin: I(0) }, selector: { id: 'default' } }],
-    },
-    visualContainerObjects: vco({ pad: 12, padX: 16, title, alt, header: false }),
+  const v = header(Object.assign(k, pageKeyOf('event')), { measure: 'Title Event' }, { text: 'One county event at a time. Times are UTC' });
+  v.push(button(hex(k + ':back'), [32, STRIP_Y + 4, 104, 40], '‹ Back', { type: S('Back') }, 'Go back to the page you came from. In Power BI Desktop hold Ctrl and click.'));
+  v.push(textbox(hex(k + ':how'), [152, STRIP_Y + 12, 1300, 28], [{ text: 'Opens on Allegheny, PA in April 2025. Right-click any event in a table, for example Los Angeles in January 2025 on Overview, and pick Drill through to see it here', size: 10, color: MUTED }]));
+
+  const eventCard = (key, pos, field, title, alt, o = {}) => numberCard(hex(key), pos, field, Object.assign({ title, alt, size: 26 }, o));
+  v.push(textbox(hex(k + ':whoframe'), [32, 152, 440, 120], [{ text: 'County and event', size: 12, color: TEXT, font: 'Segoe UI Semibold' }], { card: true, pad: 12, padX: 16, alt: 'County, state and event ID of the event.' }));
+  v.push(textCard(hex(k + ':county'), [48, 186, 408, 36], 'Event County Line', { size: 20, font: 'Segoe UI Semibold', color: TEXT, wrap: false, alt: 'County and state of the event.' }));
+  v.push(textCard(hex(k + ':eventid'), [48, 226, 408, 36], 'Event ID Line', { size: 10, color: MUTED, alt: 'Event ID with its footnote markers.' }));
+  v.push(eventCard(k + ':start', [484, 152, 300, 120], Ax('Outage Events', 'Event start', 3), 'Start (UTC)', 'When the event started, in UTC.', { size: 18 }));
+  v.push(eventCard(k + ':hours', [796, 152, 212, 120], Ax('Outage Events', 'Duration hours', 0), 'Hours', 'How long the event lasted in hours.'));
+  v.push(eventCard(k + ':peak', [1020, 152, 260, 120], Ax('Outage Events', 'Peak customers out', 0), 'Peak customers out', 'Most customers out at once. The peak check says whether it is trusted.'));
+  v.push(eventCard(k + ':ch', [1292, 152, 284, 120], 'Customer Hours Lost', 'Customer-hours', 'Customer-hours lost in the event.'));
+  v.push(eventCard(k + ':storm', [1588, 152, 300, 120], Ax('Outage Events', 'Storm event type', 3), 'NOAA storm', 'The NOAA storm type that explains the event, or unmatched.', { size: 14, color: { fx: 'Storm Color' }, blank: 'Unmatched, no NOAA record' }));
+
+  v.push(textbox(hex(k + ':trustframe'), [32, 288, 520, 442], [
+    { text: 'Can these numbers be trusted', size: 12, color: TEXT, font: 'Segoe UI Semibold' },
+    { text: 'Hours that shape the event, then each data quality flag. A set flag shows Yes in orange. Flagged events stay in every total', size: 10, color: MUTED },
+  ], { card: true, pad: 12, padX: 16, alt: 'Hours to 90 percent back, storm overlap, flat and empty hours, and every data quality flag on the event.' }));
+  const trust = [
+    [Ax('Outage Events', 'T90 hours', 0), 'Hours to 90% back'],
+    [Ax('Outage Events', 'Overlap hours', 0), 'Storm overlap hours'],
+    [Ax('Outage Events', 'Flat reading hours', 0), 'Flat reading hours'],
+    [Ax('Outage Events', 'Empty hours', 0), 'Empty hours, 2025'],
+    [Mx('Metrics', 'Flag Spans Dropout'), 'Feed dropout'],
+    [Mx('Metrics', 'Flag Spans Feed Gap'), 'Collection gap'],
+    [Mx('Metrics', 'Flag Frozen Feed'), 'Frozen feed'],
+    [Mx('Metrics', 'Flag Implausible'), 'Implausible readings'],
+    [Mx('Metrics', 'Flag Unverified'), 'Unverified peak [2]'],
+  ];
+  trust.forEach(([field, label], i) => {
+    const flag = !!field.Measure;
+    const color = flag
+      ? { solid: { color: { expr: { Conditional: {
+        Cases: [{ Condition: { Comparison: { ComparisonKind: 2, Left: field, Right: { Literal: { Value: '1L' } } } }, Value: { Literal: { Value: `'${WARN}'` } } }],
+        DefaultValue: { Literal: { Value: `'${TEXT}'` } },
+      } } } } }
+      : C(TEXT);
+    const objects = Object.assign(cardDefaults(), {
+      value: [{ properties: Object.assign(
+        { fontSize: D(18), fontFamily: S('Segoe UI Semibold'), fontColor: color, horizontalAlignment: S('left'), labelDisplayUnits: S('1'), textWrap: B(false) },
+        // The Flag measures carry a Yes format, and a flag that is not set is blank
+        flag ? { showBlankAs: S('No') } : { showBlankAs: S('None') },
+      ), selector: { id: 'default' } }],
+    });
+    const box = vco({ pad: 8, padX: 12, title: label, titleSize: 9, titleColor: MUTED, titleFont: 'Segoe UI', alt: flag ? `${label}. Yes when the flag is set on the event.` : `${label} of the event.` });
+    box.background = [{ properties: { show: B(true), color: C(ROW_ALT), transparency: D(0) } }];
+    box.border = [{ properties: { show: B(true), color: C(GRID), radius: D(8), width: D(1) } }];
+    v.push(container(hex(k + ':trust' + i), [48 + (i % 3) * 165, 380 + Math.floor(i / 3) * 112, 157, 102], {
+      visualType: 'cardVisual',
+      query: { queryState: { Data: { projections: [proj(field, label)] } } },
+      objects,
+      visualContainerObjects: box,
+    }));
   });
-  v.push(kpiCard(hex(k + ':c1'), [32, 168, 296, 128], [['Worst Event']], { size: 12, title: 'County and event', alt: 'County, state and event ID of the event.' }));
-  v.push(colCard(k + ':c2', [344, 168, 296, 128], 'Start (UTC)', 'Outage Events', 'Event start', 3, 'When the event started, in UTC.', 20));
-  v.push(colCard(k + ':c3', [656, 168, 296, 128], 'Hours', 'Outage Events', 'Duration hours', 0, 'How long the event lasted in hours.'));
-  v.push(colCard(k + ':c4', [968, 168, 296, 128], 'Peak customers out', 'Outage Events', 'Peak customers out', 0, 'Most customers out at once. Marked [2] when the peak is not trusted.'));
-  v.push(kpiCard(hex(k + ':c5'), [1280, 168, 296, 128], [['Customer Hours Lost']], { size: 24, title: 'Customer-hours', alt: 'Customer-hours lost in the event.' }));
-  v.push(colCard(k + ':c6', [1592, 168, 296, 128], 'Storm', 'Outage Events', 'Storm event type', 3, 'The NOAA storm that explains the event, or unmatched.', 20));
+  v.push(wrapCard(hex(k + ':reason'), [32, 746, 520, 270], 'Event Peak Check', { title: 'Peak check', dn: 'Peak check', alt: 'Whether a feed jump that several counties share sets the peak. Marker 2 and the reason when it does.' }));
+  v.push(textbox(hex(k + ':reasonhow'), [48, 896, 488, 104], [
+    { text: 'How the check works', size: 10, color: TEXT, font: 'Segoe UI Semibold' },
+    { text: 'A shared feed jump is a rise that 3 or more counties of one state show in the same 15-minute slots. The plateau rule removes most of them (D-148). When one it misses sets an event\'s peak, the event is unverified [2] and stays in every total (D-141).', size: 10, color: MUTED },
+  ], { alt: 'How the peak check works.' }));
 
-  v.push(container(hex(k + ':flags'), [32, 312, 608, 512], {
-    visualType: 'pivotTable',
-    query: { queryState: { Values: { projections: [
-      proj(Ax('Outage Events', 'T90 hours', 0), 'Hours to 90% back'),
-      proj(Ax('Outage Events', 'Overlap hours', 0), 'Storm overlap hours'),
-      proj(Ax('Outage Events', 'Flat reading hours', 0), 'Flat reading hours'),
-      proj(Ax('Outage Events', 'Empty hours', 0), 'Empty hours (2025)'),
-      MET('Events Spans Dropout', 'Spans a feed dropout'),
-      MET('Events Spans Feed Gap', 'Spans a collection gap'),
-      MET('Events Frozen Feed', 'Possible frozen feed'),
-      MET('Events Implausible', 'Implausible readings'),
-      MET('Events Unverified', 'Unverified [2]'),
-    ] } } },
-    objects: Object.assign((({ total, values, ...o }) => o)(tableObjects({ rowPadding: 8 })), {
-      values: [{ properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C('#1A212B'), fontSize: D(11), fontFamily: S('Segoe UI'), valuesOnRow: B(true) } }],
-      rowHeaders: [{ properties: { fontColor: C(TEXT), backColor: C(CARD), fontSize: D(11) } }],
-    }),
-    visualContainerObjects: vco({ header: false, stylePreset: 'None', title: 'Can these numbers be trusted', subtitle: 'Flags count 1 when set and stay blank when not. Hours come from the event itself', alt: 'Every data quality flag on the event, listed one per row.' }),
-  }));
-  v.push(container(hex(k + ':reason'), [32, 832, 608, 192], {
-    visualType: 'cardVisual',
-    query: { queryState: { Data: { projections: [proj(Ax('Outage Events', 'Unverified reason', 3), 'Unverified reason')] } } },
-    objects: {
-      value: [{ properties: { fontSize: D(10), fontFamily: S('Segoe UI'), fontColor: C(TEXT), horizontalAlignment: S('left'), textWrap: B(true), showBlankAs: S('Not unverified. No shared feed jump sets this peak.') }, selector: { id: 'default' } }],
-      label: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      outline: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      fillCustom: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      padding: [{ properties: { paddingUniform: D(0) }, selector: { id: 'default' } }],
-      layout: [{ properties: { paddingUniform: D(0), alignment: S('left'), topOuterMargin: I(0), bottomOuterMargin: I(0), leftOuterMargin: I(0), rightOuterMargin: I(0) }, selector: { id: 'default' } }],
-    },
-    visualContainerObjects: vco({ pad: 12, padX: 16, title: 'Unverified reason [2]', alt: 'Why the event is marked unverified, with the customer-hours the shared jump adds.', header: false }),
-  }));
-
-  const hist = hex(k + ':hist');
-  v.push(chart(hist, [656, 312, 1232, 348], 'columnChart',
-    { queryState: { Category: { projections: [Object.assign(Col('Dates', 'Year'), { active: true }), Object.assign(Col('Dates', 'Month'), { active: true })] }, Y: { projections: [MET('County Customer Hours All Events', 'Customer-hours')] } } },
+  v.push(chart(hex(k + ':hist'), [568, 288, 1320, 400], 'columnChart',
+    { queryState: { Category: { projections: [Col('Dates', 'Month start', 'Month')] }, Y: { projections: [MET('County Customer Hours All Events', 'Customer-hours')] } } },
     Object.assign(axisObjects({ grid: true, valShow: true }), { dataPoint: fillByMeasure('Event Month Color'), legend: legend(false), labels: [{ properties: { show: B(false) } }] }),
-    { title: 'Customer-hours in the same county by month, 2022 to 2025', subtitle: 'The months of this event are in amber. Every event in the county counts', alt: 'Monthly customer-hours lost in the county of the drilled event across four years, with the event months highlighted.' }));
+    { title: 'Customer-hours in this county by month, 2022 to 2025', subtitle: 'Teal months hold this event, slate months are the county\'s other outages', alt: 'Monthly customer-hours lost in the county of the event across four years, with the event months in teal.' }));
 
-  v.push(table(hex(k + ':fc'), [656, 676, 1232, 348], [
+  v.push(table(hex(k + ':fc'), [568, 704, 1320, 312], [
     Col('Forecasts', 'Model'), Col('Forecasts', 'Prediction at', 'Predicted at (UTC)'), Sum('Forecasts', 'Remaining P10', 'p10 hours'), Sum('Forecasts', 'Remaining P50', 'p50 hours'), Sum('Forecasts', 'Remaining P90', 'p90 hours'), Sum('Forecasts', 'Actual remaining hours', 'Actual hours'),
-  ], { titleMeasure: 'Title Forecast Range', subtitle: 'Remaining hours forecast 2 hours into the event, against what happened', alt: 'The 2025 forecast of remaining hours made two hours into the event, by model, next to the actual hours.' }));
+  ], { titleMeasure: 'Title Forecast Range', subtitle: 'Teal bars are the actual hours, blue-grey bars the forecasts. Ridge can overshoot badly on a single event, which is why LightGBM is the main model', alt: 'The 2025 forecast of remaining hours made two hours into the event, by model, next to the actual hours.' },
+  { bars: [dataBar('Sum(Forecasts.Remaining P50)'), dataBar('Sum(Forecasts.Remaining P90)'), dataBar('Sum(Forecasts.Actual remaining hours)', BAR_ACCENT)] }));
 
   v.push(...footer(k, 'Source DOE EAGLE-I. Customer-hours cap each reading at the county customers (D-024). An unverified event stays in every total, but its peak is not trusted (D-141).'));
-  pageFilters.event = [inFilter('ev:drill', 'Outage Events', 'Event ID', ["'48201-202407081415'"], 'Drillthrough')];
+  pageFilters.event = [inFilter('ev:drill', 'Outage Events', 'Event ID', [`'${EVENT_DEFAULT}'`], 'Drillthrough')];
   pageVisuals.event = v;
 }
 
 {
   const k = 'ut';
-  const v = header(k, 'Title Utilities', { measure: 'Title Page' });
-  v.push(label(k + ':lyear', [48, 116, 40, 24], 'Year'));
-  const sYear = addSlicer('utilities', k + ':year', [88, 104, 200, 48], 'Years', 'Year', { single: true, selected: '2025L', alt: 'Pick one year.' });
+  const v = header(Object.assign(k, pageKeyOf('utilities')), { measure: 'Title Utilities' }, { text: 'EIA-861 reliability that utilities report themselves, against peers of the same year, standard and size band' });
+  v.push(stripLabel(k + ':lyear', 32, 'Year', 40));
+  const sYear = chips('utilities', k + ':year', [72, STRIP_Y, 312, 48], 'Years', 'Year', { columns: 4, single: true, selected: '2025L', alt: 'Pick one year.' });
   v.push(sYear);
-  v.push(label(k + ':lregion', [312, 116, 56, 24], 'Region'));
-  v.push(addSlicer('utilities', k + ':region', [368, 104, 200, 48], 'States', 'Census region', { sync: 'region', alt: 'Pick a census region.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] }));
-  v.push(label(k + ':lband', [592, 116, 80, 24], 'Size band'));
-  v.push(addSlicer('utilities', k + ':band', [672, 104, 200, 48], 'Utility Reliability', 'Size band', { alt: 'Pick a utility size band.', filters: [notBlankFilter(k + ':bandnb', 'Utility Reliability', 'Size band')] }));
-  v.push(resetButton(k));
+  v.push(stripLabel(k + ':lregion', 408, 'Region', 56));
+  v.push(chips('utilities', k + ':region', [464, STRIP_Y, 620, 48], 'States', 'Census region', { columns: 5, sync: 'region', alt: 'Pick any census regions.', filters: [notBlankFilter(k + ':regionnb', 'States', 'Census region')] }));
+  v.push(stripLabel(k + ':lband', 1104, 'Size', 40));
+  v.push(chips('utilities', k + ':band', [1144, STRIP_Y, 600, 48], 'Utility Reliability', 'Size band', { columns: 4, alt: 'Pick any utility size bands, smallest to largest.', filters: [notBlankFilter(k + ':bandnb', 'Utility Reliability', 'Size band')] }));
+  v.push(resetButton(k, 1768));
+  v.push(textbox(hex(k + ':words'), [32, 152, 1856, 32], [{ text: [
+    { text: 'SAIDI ', bold: true, color: TEXT },
+    { text: 'is the average minutes a customer went without power in the year. ' },
+    { text: 'Major event days ', bold: true, color: TEXT },
+    { text: 'are the worst storm days a utility may leave out. A ratio of 2 means twice the peer median.' },
+  ], size: 11, color: MUTED }], { alt: 'Plain words for SAIDI and major event days.' }));
 
-  v.push(chart(hex(k + ':pairs'), [32, 168, 1232, 520], 'clusteredBarChart',
+  v.push(chart(hex(k + ':pairs'), [32, 196, 1232, 500], 'clusteredBarChart',
     { queryState: {
       Category: { projections: [Object.assign(Col('Utilities', 'Utility name', 'Utility'), { active: true }), Object.assign(Col('Utility Reliability', 'State abbr', 'State'), { active: true })] },
       Y: { projections: [MET('Utility SAIDI vs Peer Median', 'With major event days'), MET('Utility SAIDI vs Peer Median without MED', 'Without major event days')] },
     }, sortDefinition: sortBy(Mx('Metrics', 'Utility SAIDI vs Peer Median')) },
-    (() => { const a = axisObjects({ grid: false, valShow: false }); a.categoryAxis[0].properties.concatenateLabels = B(true); a.categoryAxis[0].properties.maxMarginFactor = I(40); return Object.assign(a, { dataPoint: seriesFill([['Metrics.Utility SAIDI vs Peer Median', AMBER], ['Metrics.Utility SAIDI vs Peer Median without MED', MUTED]]), labels: labelsOn({ precision: 2, units: 1 }), legend: legend(true), y1AxisReferenceLine: [{ properties: Object.assign({}, refLine(2, TEXT, 'Twice the peer median')[0].properties, { dataLabelShow: B(false) }), selector: { id: '1' } }] }); })(),
-    { title: 'Large utilities more than twice their peer median SAIDI, worst first', subtitle: 'Utilities with 100,000+ customers. The dashed line is twice the peer median. A bar that shrinks without major event days points to storms', alt: 'SAIDI against the peer median for utilities with 100,000 or more customers that run more than twice their peers, with and without major event days. Great Lakes Energy Coop leads in 2025 at 24.02, 3.22 without major event days.' },
-    [columnCompareFilter(k + ':big', 'Utility Reliability', 'Customers', 2, '100000L'), measureFilter(k + ':above2', 'Utility SAIDI vs Peer Median', 1, '2D')]));
+    (() => { const a = axisObjects({ grid: false, valShow: false }); a.categoryAxis[0].properties.concatenateLabels = B(true); a.categoryAxis[0].properties.maxMarginFactor = I(40); return Object.assign(a, { dataPoint: seriesFill([[qref('Utility SAIDI vs Peer Median'), PAIR1], [qref('Utility SAIDI vs Peer Median without MED'), PAIR2]]), labels: [{ properties: Object.assign(labelsOn({ precision: 2, units: 1 })[0].properties, { enableBackground: B(true) }) }], legend: legend(true), y1AxisReferenceLine: [{ properties: Object.assign({}, refLine(2, MUTED, 'Twice the peer median')[0].properties, { dataLabelShow: B(false) }), selector: { id: '1' } }] }); })(),
+    { title: 'The 12 large utilities furthest above their peer median SAIDI', subtitle: '100,000 or more customers and more than twice the peer median, worst first. The dashed line is twice the peer median. A bar that shrinks without major event days points to storms', alt: 'SAIDI against the peer median for utilities with 100,000 or more customers that run more than twice their peers, with and without major event days. Great Lakes Energy Coop leads in 2025 at 24.02, 3.22 without major event days.' },
+    [columnCompareFilter(k + ':big', 'Utility Reliability', 'Customers', 2, '100000L'), measureFilter(k + ':above2', 'Utility SAIDI vs Peer Median', 1, '2D'), topNFilter(k + ':worst12', 'Utilities', 'Utility name', 12, { measure: 'Utility SAIDI vs Peer Median' })]));
 
   const share = hex(k + ':share');
-  v.push(chart(share, [1280, 168, 608, 520], 'clusteredColumnChart',
+  v.push(chart(share, [1280, 196, 608, 500], 'clusteredColumnChart',
     { queryState: { Category: { projections: [Col('Years', 'Year')] }, Y: { projections: [MET('Share Above Twice Peer Median', 'With major event days'), MET('Share Above Twice Peer Median without MED', 'Without major event days')] } } },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: seriesFill([['Metrics.Share Above Twice Peer Median', AMBER], ['Metrics.Share Above Twice Peer Median without MED', MUTED]]), labels: labelsOn({ precision: 1 }), legend: legend(true) }),
-    { title: 'Share of utilities more than twice their peer median', subtitle: 'All years, every size band. About one utility in five trails its peers even without storms', alt: 'Share of utilities more than twice their peer median SAIDI by year, with and without major event days. 25.9 to 27.8 percent with them, 19.2 to 21.3 percent without.' }));
+    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: seriesFill([[qref('Share Above Twice Peer Median'), PAIR1], [qref('Share Above Twice Peer Median without MED'), PAIR2]]), labels: labelsOn({ precision: 1 }), legend: legend(true) }),
+    { title: 'Share of utilities more than twice their peer median', subtitle: 'All years and size bands. About one utility in five trails its peers even without storm days', alt: 'Share of utilities more than twice their peer median SAIDI by year, with and without major event days. 25.9 to 27.8 percent with them, 19.2 to 21.3 percent without.' }));
 
-  v.push(table(hex(k + ':table'), [32, 704, 1856, 320], [
+  const tableName = hex(k + ':table');
+  v.push(table(tableName, [32, 712, 1636, 304], [
     Col('Utilities', 'Utility name', 'Utility'), Col('Utility Reliability', 'State abbr', 'State'), Col('Utility Reliability', 'Reporting standard', 'Standard'), Col('Utility Reliability', 'Size band', 'Size band'),
     Sum('Utility Reliability', 'Customers', 'Customers'), Sum('Utility Reliability', 'SAIDI with MED', 'SAIDI with MED'), MET('Utility SAIDI vs Peer Median', 'Times peer median'),
     Sum('Utility Reliability', 'SAIDI without MED', 'SAIDI without MED'), MET('Utility SAIDI vs Peer Median without MED', 'Times peer median without MED'),
-  ], { title: 'Every utility against its peers', subtitle: 'Amber marks a ratio above 2. Peers share the year, standard and size band, with at least five peers', alt: 'Utilities with their SAIDI against the median of their peers, with and without major event days, worst first.' },
+  ], { title: 'Every utility against its peers', subtitle: 'Ratio cells use the key on the right. Peers share the year, standard and size band, with at least five peers. Bars compare customers', alt: 'Utilities with their SAIDI against the median of their peers, with and without major event days, worst first.' },
   { sort: sortBy(Mx('Metrics', 'Utility SAIDI vs Peer Median')), filters: [measureFilter(k + ':ratio', 'Utility SAIDI vs Peer Median', 2, '0D')],
-    objects: { values: [
-      { properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C('#1A212B'), fontSize: D(10), fontFamily: S('Segoe UI') } },
-      { properties: { fontColor: { solid: { color: { expr: { Conditional: { Cases: [{ Condition: { Comparison: { ComparisonKind: 1, Left: Mx('Metrics', 'Utility SAIDI vs Peer Median'), Right: { Literal: { Value: '2D' } } } }, Value: { Literal: { Value: `'${AMBER}'` } } }], DefaultValue: { Literal: { Value: `'${TEXT}'` } } } } } } } }, selector: { data: [{ dataViewWildcard: { matchingOption: 1 } }], metadata: 'Metrics.Utility SAIDI vs Peer Median' } },
-      { properties: { fontColor: { solid: { color: { expr: { Conditional: { Cases: [{ Condition: { Comparison: { ComparisonKind: 1, Left: Mx('Metrics', 'Utility SAIDI vs Peer Median without MED'), Right: { Literal: { Value: '2D' } } } }, Value: { Literal: { Value: `'${AMBER}'` } } }], DefaultValue: { Literal: { Value: `'${TEXT}'` } } } } } } } }, selector: { data: [{ dataViewWildcard: { matchingOption: 1 } }], metadata: 'Metrics.Utility SAIDI vs Peer Median without MED' } },
-    ] } }));
+    bars: [dataBar('Sum(Utility Reliability.Customers)')],
+    cells: [cellBack(qref('Utility SAIDI vs Peer Median'), 'Utility Ratio Color'), cellBack(qref('Utility SAIDI vs Peer Median without MED'), 'Utility Ratio Color without MED')] }));
+  const ratioLegend = heatLegend(k + ':heat', [1700, 724, 172, 280], { metric: 'Times peer SAIDI', title: 'Times peer median', frame: true, chartHeight: 160, alt: 'Color key of the ratio cells in the utility table.' });
+  v.push(...ratioLegend);
 
-  v.push(...footer(k, 'Source EIA-861, which utilities report themselves. EAGLE-I is county-level, so it cannot rank utilities. SAIDI is minutes without power per customer. Major event days are the storm days a utility may leave out (D-063, D-074).'));
+  v.push(...footer(k, 'Source EIA-861, which utilities report themselves. EAGLE-I is county-level, so it cannot rank utilities (D-063, D-074).'));
   noFilter('utilities', sYear.name, share);
   pageVisuals.utilities = v;
+  pageFilters.utilities = [legendMetricFilter('ut', 'Times peer SAIDI')];
+  for (const l of ratioLegend) quietSource('utilities', l.name);
+  for (const t of v) if (t.visual.query && !ratioLegend.includes(t)) noFilter('utilities', t.name, ratioLegend[2].name);
 }
 
 {
   const k = 'fc';
-  const v = header(k, 'Title Forecast', { text: '2025 test set, clean events, predictions made 2 hours into each outage. Trained on 2022 and 2023, calibrated on 2024 (D-136)' });
-  v.push(label(k + ':lmodel', [48, 116, 56, 24], 'Model'));
-  const sModel = addSlicer('forecast', k + ':model', [104, 104, 200, 48], 'Forecasts', 'Model', { single: true, selected: "'lightgbm'", alt: 'Pick the forecast model.' });
+  const v = header(Object.assign(k, pageKeyOf('forecast')), { measure: 'Title Forecast' }, { text: 'How long will this outage last? Forecasts made 2 hours into each clean 2025 outage. Trained on 2022 and 2023, calibrated on 2024 (D-136)' });
+  v.push(stripLabel(k + ':lmodel', 32, 'Model', 48));
+  const sModel = chips('forecast', k + ':model', [80, STRIP_Y, 640, 48], 'Forecasts', 'Model', { columns: 5, single: true, selected: "'lightgbm'", alt: 'Pick the forecast model.' });
   v.push(sModel);
-  v.push(label(k + ':ltarget', [328, 116, 56, 24], 'Predicts'));
-  v.push(addSlicer('forecast', k + ':target', [392, 104, 240, 48], 'Forecast Target', 'Target', { single: true, selected: "'Remaining hours'", alt: 'Pick what the forecast predicts.' }));
-  v.push(resetButton(k));
+  v.push(stripLabel(k + ':ltarget', 744, 'Predicts', 64));
+  v.push(chips('forecast', k + ':target', [808, STRIP_Y, 320, 48], 'Forecast Target', 'Target', { columns: 2, single: true, selected: "'Remaining hours'", alt: 'Pick what the forecast predicts.' }));
+  v.push(resetButton(k, 1152));
 
-  v.push(kpiCard(hex(k + ':kpi1'), [32, 168, 452, 128], [['Forecast p90 Coverage', 'Own calibration per storm type'], ['Forecast p90 Coverage One Shift', 'One calibration for all']], { size: 28, title: 'Actual hours at or under the p90', alt: 'Share of events whose real hours came at or under the p90 forecast. The target is 90 percent.' }));
-  v.push(kpiCard(hex(k + ':kpi2'), [500, 168, 452, 128], [['Forecast Median Error']], { title: 'Median miss in hours', subtitle: 'Gap between the p50 forecast and what happened', alt: 'Median gap in hours between the middle forecast and the actual hours.' }));
-  v.push(kpiCard(hex(k + ':kpi3'), [968, 168, 452, 128], [['Forecast Mean Log Error']], { title: 'Mean log error', subtitle: 'The error the models are tuned on. Lower is better', alt: 'Mean absolute gap between the logs of the p50 forecast and the actual hours.' }));
-  v.push(kpiCard(hex(k + ':kpi4'), [1436, 168, 452, 128], [['Forecast Events']], { title: 'Events scored', subtitle: 'Still out 2 hours in, with a county customer count', alt: 'Number of 2025 events scored.' }));
-
-  v.push(chart(hex(k + ':storm'), [32, 312, 1232, 400], 'lineChart',
-    { queryState: { Category: { projections: [Col('Forecasts', 'Storm type so far', 'Storm type so far')] }, Y: { projections: [MET('Forecast p90 Coverage', 'Own calibration'), MET('Forecast p90 Coverage One Shift', 'One calibration for all')] }, Tooltips: { projections: [MET('Forecast Events', 'Events')] } }, sortDefinition: sortBy(Mx('Metrics', 'Forecast Events')) },
-    Object.assign(axisObjects({ grid: true, valShow: true, valStart: 0.84, valEnd: 0.98 }), { dataPoint: seriesFill([['Metrics.Forecast p90 Coverage', TEXT], ['Metrics.Forecast p90 Coverage One Shift', GREY]]), lineStyles: [{ properties: { strokeShow: B(false), showMarker: B(true), markerSize: D(9), markerShape: S('circle') } }], labels: [
-      ...labelsOn({ precision: 1 }),
-      { properties: { labelPosition: S('Above') }, selector: { metadata: 'Metrics.Forecast p90 Coverage' } },
-      { properties: { labelPosition: S('Under'), color: C(MUTED) }, selector: { metadata: 'Metrics.Forecast p90 Coverage One Shift' } },
-    ], legend: legend(true), y1AxisReferenceLine: refLine(0.9, AMBER, '90% target') }),
-    { title: 'Does the p90 hold in the storms that matter', subtitle: 'Storm types with 100+ test events, most events first. Heavy Snow is under 90% but its 95% interval includes 90% (D-147)', alt: 'p90 coverage by storm type with each storm type calibrated on its own and with one calibration for all, against the 90 percent target.' },
-    [measureFilter(k + ':min100', 'Forecast Events', 2, '100L'), { ...inFilter(k + ':nonone', 'Forecasts', 'Storm type so far', ["'none'"]), filter: { Version: 2, From: [{ Name: 't', Entity: 'Forecasts', Type: 0 }], Where: [{ Condition: { Not: { Expression: { In: { Expressions: [{ Column: { Expression: { SourceRef: { Source: 't' } }, Property: 'Storm type so far' } }], Values: [[{ Literal: { Value: "'none'" } }]] } } } } }] } }]));
-
-  v.push(chart(hex(k + ':scatter'), [1280, 312, 608, 400], 'scatterChart',
-    { queryState: { Category: { projections: [Col('Forecasts', 'Event ID')] }, X: { projections: [MET('Forecast P50 Hours', 'Forecast p50 hours')] }, Y: { projections: [MET('Forecast Actual Hours', 'Actual hours')] } } },
-    Object.assign((() => { const a = axisObjects({ grid: true, catTitle: 'Forecast p50 hours (log)', valTitle: 'Actual hours (log)', catLog: true, valLog: true, valStart: 0.1, valEnd: 1000 }); Object.assign(a.categoryAxis[0].properties, { start: D(0.1), end: D(1000) }); return a; })(), {
-      dataPoint: [{ properties: { defaultColor: C(TEXT) } }],
-      markers: [{ properties: { transparency: D(40) } }],
-      legend: legend(false),
+  v.push(container(hex(k + ':kpi1'), [32, 152, 452, 120], {
+    visualType: 'cardVisual',
+    query: { queryState: { Data: { projections: [MET('Forecast p90 Coverage', 'Calibrated per storm type'), MET('Forecast p90 Coverage One Shift', 'One calibration for all')] } } },
+    objects: Object.assign(cardDefaults(), {
+      value: [{ properties: { fontSize: D(24), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), horizontalAlignment: S('left'), labelDisplayUnits: S('1') }, selector: { id: 'default' } }],
+      label: [{ properties: { show: B(true), fontSize: D(10), fontColor: C(MUTED), horizontalAlignment: S('left'), position: S('belowValue') }, selector: { id: 'default' } }],
     }),
-    { title: 'Forecast against what happened, 3,500 largest events', subtitle: 'Both axes run 0.1 to 1,000 hours on log scales, so the corner-to-corner diagonal is a perfect forecast. Points above it ran longer', alt: 'Scatter of p50 forecast hours against actual hours on log scales. Points above the diagonal ran longer than predicted.' },
-    [topNFilter(k + ':top3500', 'Forecasts', 'Event ID', 3500, 'Forecasts', 'Peak so far')]));
+    visualContainerObjects: vco({ pad: 12, padX: 16, card: true, title: 'Outages back by the p90, target 90%', alt: 'Share of outages whose real hours came at or under the p90 forecast, with each storm type calibrated on its own and with one calibration for all. The target is 90 percent.' }),
+  }));
+  v.push(numberCard(hex(k + ':kpi2'), [500, 152, 452, 120], 'Forecast Median Error', { title: 'Median miss in hours', subtitle: 'Gap between the p50 forecast and what happened', alt: 'Median gap in hours between the middle forecast and the actual hours.' }));
+  v.push(numberCard(hex(k + ':kpi3'), [968, 152, 452, 120], 'Forecast Mean Log Error', { title: 'Mean log error', subtitle: 'The error the models are tuned on. Lower is better', alt: 'Mean gap between the logs of the p50 forecast and the actual hours.' }));
+  v.push(numberCard(hex(k + ':kpi4'), [1436, 152, 452, 120], 'Forecast Events', { title: 'Outages scored', subtitle: 'Still out 2 hours in, with a county customer count', alt: 'Number of 2025 outages scored.' }));
+  v.push(textCard(hex(k + ':words'), [32, 288, 1856, 40], 'Forecast Range Words', { size: 11, color: TEXT, card: true, pad: 8, padX: 16, alt: 'Plain words for the p10, p50 and p90 forecasts.' }));
+
+  v.push(chart(hex(k + ':storm'), [32, 344, 1076, 400], 'lineChart',
+    { queryState: { Category: { projections: [Col('Forecasts', 'Storm type so far', 'Storm type so far')] }, Y: { projections: [MET('Forecast p90 Coverage', 'Own calibration per storm type'), MET('Forecast p90 Coverage One Shift', 'One calibration for all')] }, Tooltips: { projections: [MET('Forecast Events', 'Outages')] } }, sortDefinition: sortBy(Mx('Metrics', 'Forecast Events')) },
+    Object.assign(axisObjects({ grid: true, valShow: true, valStart: 0.84, valEnd: 0.98, catSize: 9 }), { dataPoint: seriesFill([[qref('Forecast p90 Coverage'), PAIR1], [qref('Forecast p90 Coverage One Shift'), PAIR2]]), lineStyles: [{ properties: { strokeShow: B(false), showMarker: B(true), markerSize: D(9), markerShape: S('circle') } }], labels: [
+      ...labelsOn({ precision: 1 }),
+      { properties: { labelPosition: S('Above'), color: C(PAIR1) }, selector: { metadata: qref('Forecast p90 Coverage') } },
+      { properties: { show: B(false) }, selector: { metadata: qref('Forecast p90 Coverage One Shift') } },
+    ], legend: legend(true), y1AxisReferenceLine: refLine(0.9, ACCENT, '90% target') }),
+    { title: 'Does the p90 hold in the storms that matter', subtitle: 'Labels give the dark dots. Hover a light dot for its value. Storm types with 100 or more test outages, most first. Heavy Snow is under 90% but its 95% interval includes 90% (D-147)', alt: 'p90 coverage by storm type with each storm type calibrated on its own and with one calibration for all, against the 90 percent target line.' },
+    [measureFilter(k + ':min100', 'Forecast Events', 2, '100L'), notInFilter(k + ':nonone', 'Forecasts', 'Storm type so far', ["'none'"])]));
+
+  const gridName = hex(k + ':grid');
+  v.push(container(gridName, [1124, 344, 588, 400], {
+    visualType: 'pivotTable',
+    query: { queryState: { Rows: { projections: [Col('Forecast Band', 'Forecast band', 'p50 forecast')] }, Columns: { projections: [Col('Actual Band', 'Actual band', 'Actual')] }, Values: { projections: [MET('Forecast Grid Count', 'Outages')] } } },
+    objects: {
+      columnHeaders: [{ properties: { fontColor: C(MUTED), backColor: C(CARD), fontFamily: S('Segoe UI Semibold'), fontSize: D(9), wordWrap: B(true), autoSizeColumnWidth: B(true), columnAdjustment: S('growToFit') } }],
+      rowHeaders: [{ properties: { fontColor: C(TEXT), backColor: C(CARD), fontSize: D(9) } }],
+      values: [
+        { properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C(CARD), fontSize: D(10), fontFamily: S('Segoe UI') } },
+        cellBack(qref('Forecast Grid Count'), 'Forecast Grid Color'),
+      ],
+      subTotals: [{ properties: { rowSubtotals: B(false), columnSubtotals: B(false) } }],
+      grid: [{ properties: { gridVertical: B(true), gridVerticalColor: C(CARD), gridHorizontal: B(true), gridHorizontalColor: C(CARD), rowPadding: D(6), outlineColor: C(GRID) } }],
+    },
+    visualContainerObjects: vco({ card: true, header: true, stylePreset: 'None', title: 'Forecast band against what happened', subtitle: 'Each row is one p50 band and its cells are shaded by their share of the row. The diagonal is about right, cells right of it ran longer', alt: 'Calibration grid. Rows are bands of the p50 forecast and columns are bands of the actual hours, from under 1 hour to 48 hours or more. Each cell counts outages and is shaded by its share of the row.' }),
+  }));
+  const gridLegend = heatLegend(k + ':heat', [1744, 356, 128, 376], { metric: 'Share of forecast row', title: 'Share of the row', frame: true, chartHeight: 160, alt: 'Color key of the calibration grid, by share of the row.' });
+  v.push(...gridLegend);
 
   const modelTable = hex(k + ':models');
-  v.push(table(modelTable, [32, 728, 1232, 296], [
-    Col('Forecasts', 'Model'), MET('Forecast Events', 'Events'), MET('Forecast Median Error', 'Median miss hours'), MET('Forecast Mean Log Error', 'Mean log error'), MET('Forecast p90 Coverage', 'p90 coverage'), MET('Forecast p90 Coverage One Shift', 'p90 coverage, one shift'),
-  ], { title: 'Every model on the same events', subtitle: 'For the picked target. The baseline repeats the county\'s past hours', alt: 'All five models on clean 2025 events with median miss, mean log error and p90 coverage.' },
-  { sort: sortBy(Mx('Metrics', 'Forecast Mean Log Error'), 'Ascending') }));
+  v.push(table(modelTable, [32, 760, 1076, 256], [
+    Col('Forecasts', 'Model'), MET('Forecast Events', 'Outages'), MET('Forecast Median Error', 'Median miss hours'), MET('Forecast Mean Log Error', 'Mean log error'), MET('Forecast p90 Coverage', 'p90 coverage'), MET('Forecast p90 Coverage One Shift', 'p90 coverage, one shift'),
+  ], { title: 'Every model on the same outages', subtitle: 'For the picked target. Shorter bars are better. The baseline repeats the county\'s past hours', alt: 'All five models on clean 2025 outages with median miss, mean log error and p90 coverage.' },
+  { sort: sortBy(Mx('Metrics', 'Forecast Mean Log Error'), 'Ascending'), bars: [dataBar(qref('Forecast Median Error')), dataBar(qref('Forecast Mean Log Error'))] }));
 
-  v.push(chart(hex(k + ':imp'), [1280, 728, 608, 296], 'barChart',
+  v.push(chart(hex(k + ':imp'), [1124, 760, 764, 256], 'barChart',
     { queryState: { Category: { projections: [Col('Forecast Importance', 'Feature')] }, Y: { projections: [MET('Forecast Importance Rise', 'Log error rise')] } }, sortDefinition: sortBy(Mx('Metrics', 'Forecast Importance Rise')) },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: [{ properties: { defaultColor: C(GREY) } }], labels: labelsOn({ precision: 4 }), legend: legend(false) }),
+    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: [{ properties: { defaultColor: C(SLATE) } }], labels: labelsOn({ precision: 4 }), legend: legend(false) }),
     { title: 'What LightGBM relies on most', subtitle: 'LightGBM only, for the picked target. Growth in log error when the input is shuffled', alt: 'Inputs ranked by how much the LightGBM error grows when each is shuffled.' }));
 
-  v.push(...footer(k, 'Coverage counts clean events, without possible frozen feeds or empty slots (D-136). Storm types with fewer than 100 calibration events use the shift of all events (D-140). The model card is docs/model_card_restoration.md.'));
+  v.push(...footer(k, 'Coverage counts clean outages, without possible frozen feeds or empty slots (D-136). Storm types with fewer than 100 calibration outages use the shift of all outages (D-140). Model card docs/model_card_restoration.md.'));
   noFilter('forecast', sModel.name, modelTable);
-  pageFilters.forecast = [inFilter('fc:clean', 'Forecasts', 'Is suspect', ['false'])];
+  pageFilters.forecast = [inFilter('fc:clean', 'Forecasts', 'Is suspect', ['false']), legendMetricFilter('fc', 'Share of forecast row')];
   pageVisuals.forecast = v;
+  for (const l of gridLegend) quietSource('forecast', l.name);
+  noFilter('forecast', gridName, gridLegend[2].name);
 }
 
 {
   const k = 'eq';
-  const v = header(k, 'Title Equity', { text: 'All years and all states. No slicers, these are the fixed results of Q6' });
-  v.push(textbox(hex(k + ':strip'), [48, 116, 1824, 24], [{ text: 'CDC/ATSDR SVI 2022 by county. Each outage is compared with outages of the same storm type and size, and intervals come from resampling counties (D-121, D-127).', size: 10, color: MUTED }]));
-  v.push(textbox(hex(k + ':thesis'), [48, 180, 1824, 104], [
-    { text: 'I find no consistent link. Measured by customers out at peak, the most vulnerable quartile restores at 0.95 times the least vulnerable, with a 95% interval of 0.88 to 1.00.', size: 14, color: TEXT, font: 'Segoe UI Semibold' },
-    { text: 'Measured by the share of the county out, it is 1.06 times (0.95 to 1.12). The two views point in opposite directions, and each interval includes no difference or sits at its edge.', size: 14, color: MUTED },
-  ], { alt: 'The equity question has a null result. 0.95 times by size and 1.06 times by share, both intervals include or touch no difference.' }));
+  const v = header(Object.assign(k, pageKeyOf('equity')), { measure: 'Title Equity' }, { text: 'Do more vulnerable counties wait longer for power? All years and all states, the fixed results of Q6' });
+  v.push(textbox(hex(k + ':words'), [32, STRIP_Y + 8, 1856, 40], [{ text: [
+    { text: 'SVI ', bold: true, color: TEXT },
+    { text: 'is the CDC Social Vulnerability Index. It ranks counties by how hard a disaster would hit the people there, from income, age, disability, language, housing and transport. Quartile 4 is the most vulnerable quarter.' },
+  ], size: 11, color: MUTED }], { alt: 'Plain words for the Social Vulnerability Index.' }));
+  v.push(textbox(hex(k + ':thesis'), [32, 152, 1856, 84], [
+    { text: 'I find no consistent link. By customers out at peak, the most vulnerable quartile restores at 0.95 times the least vulnerable, with a 95% interval of 0.88 to 1.00.', size: 14, color: TEXT, font: 'Segoe UI Semibold' },
+    { text: 'By the share of the county out, it is 1.06 times (0.95 to 1.12). The two views point in opposite directions, and each interval includes no difference or sits at its edge.', size: 12, color: MUTED },
+  ], { card: true, pad: 14, padX: 20, alt: 'The equity question has a null result. 0.95 times by size and 1.06 times by share, both intervals include or touch no difference.' }));
   const intervalChart = (key, pos, view, title, subtitle, alt) => chart(hex(key), pos, 'lineChart',
     { queryState: {
       Category: { projections: [Col('SVI Restoration', 'SVI quartile', 'SVI quartile, 1 least vulnerable')] },
       Y: { projections: [Sum('SVI Restoration', 'Longer high', '95% high'), Sum('SVI Restoration', 'Longer %', 'Longer than typical %'), Sum('SVI Restoration', 'Longer low', '95% low')] },
     } },
     Object.assign(axisObjects({ grid: true, valStart: 44, valEnd: 54, catTitle: 'SVI quartile, 1 least vulnerable' }), {
-      dataPoint: seriesFill([['Sum(SVI Restoration.Longer high)', MUTED], ['Sum(SVI Restoration.Longer %)', AMBER], ['Sum(SVI Restoration.Longer low)', MUTED]]),
+      dataPoint: seriesFill([['Sum(SVI Restoration.Longer high)', PAIR2], ['Sum(SVI Restoration.Longer %)', PAIR1], ['Sum(SVI Restoration.Longer low)', PAIR2]]),
       lineStyles: [
         { properties: { lineChartType: S('linear') } },
         { properties: { strokeWidth: D(1), lineStyle: S('dashed'), showMarker: B(false) }, selector: { metadata: 'Sum(SVI Restoration.Longer high)' } },
@@ -752,125 +1024,205 @@ const noFilter = (pageKey, source, target) => (pageInteractions[pageKey] = pageI
       ],
       labels: [{ properties: { show: B(false) } }],
       legend: legend(true),
-      y1AxisReferenceLine: refLine(50, TEXT, 'No link at 50%', 'dotted'),
+      y1AxisReferenceLine: refLine(50, MUTED, 'No link at 50%', 'dotted'),
     }),
     { title, subtitle, alt },
     [inFilter(key + ':part', 'SVI Restoration', 'Part', ["'quartile'"]), inFilter(key + ':view', 'SVI Restoration', 'View', [`'${view}'`])]);
-  v.push(intervalChart(k + ':size', [32, 312, 464, 400], 'size', 'Longer than typical, by customers out', 'Size as customers out at peak. Dashed lines are the 95% interval', 'By customers out at peak, the share of outages longer than typical sits near 50 percent in every SVI quartile, with 95 percent intervals.'));
-  v.push(intervalChart(k + ':share', [496, 312, 456, 400], 'share', 'Longer than typical, by share of county out', 'Size as share of county out. Dashed lines are the 95% interval', 'By share of the county out, the share of outages longer than typical sits near 50 percent in every SVI quartile, with 95 percent intervals.'));
+  v.push(intervalChart(k + ':size', [32, 252, 532, 420], 'size', 'Longer than typical, by customers out', 'Size as customers out at peak. Dashed lines are the 95% interval', 'By customers out at peak, the share of outages longer than typical sits near 50 percent in every SVI quartile, with 95 percent intervals.'));
+  v.push(intervalChart(k + ':share', [580, 252, 528, 420], 'share', 'Longer than typical, by share of county out', 'Size as share of county out. Dashed lines are the 95% interval', 'By share of the county out, the share of outages longer than typical sits near 50 percent in every SVI quartile, with 95 percent intervals.'));
 
-  v.push(table(hex(k + ':contrast'), [968, 312, 920, 400], [
-    Col('SVI Restoration', 'View'), Sum('SVI Restoration', 'Events', 'Events'), Sum('SVI Restoration', 'Strata', 'Groups'),
+  v.push(table(hex(k + ':contrast'), [1124, 252, 764, 236], [
+    Col('SVI Restoration', 'View'), Sum('SVI Restoration', 'Events', 'Outages'), Sum('SVI Restoration', 'Strata', 'Groups'),
     Sum('SVI Restoration', 'Q4 vs Q1', 'Q4 vs Q1'), Sum('SVI Restoration', 'Q4 vs Q1 low', '95% low'), Sum('SVI Restoration', 'Q4 vs Q1 high', '95% high'),
     Sum('SVI Restoration', 'Longer gap', 'Longer gap, points'), Sum('SVI Restoration', 'Longer gap low', 'Gap low'), Sum('SVI Restoration', 'Longer gap high', 'Gap high'),
-  ], { title: 'Most vulnerable quartile against the least', subtitle: 'A ratio of 1 means no difference. Both intervals include 1 or sit at it. Size is customers out at peak, share is the share of the county out', alt: 'The most vulnerable SVI quartile against the least for both views, with 95 percent intervals that include no difference.' },
-  { filters: [inFilter(k + ':pc', 'SVI Restoration', 'Part', ["'contrast'"])], rowPadding: 14, objects: {
-    values: [{ properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C('#1A212B'), fontSize: D(14), fontFamily: S('Segoe UI') } }],
-    columnHeaders: [{ properties: { autoSizeColumnWidth: B(true), columnAdjustment: S('growToFit'), fontColor: C(MUTED), backColor: C(CARD), fontFamily: S('Segoe UI Semibold'), fontSize: D(11), wordWrap: B(true) } }],
-  } }));
+  ], { title: 'Most vulnerable quartile against the least', subtitle: 'A ratio of 1 means no difference. Both intervals include 1 or sit at it', alt: 'The most vulnerable SVI quartile against the least for both views, with 95 percent intervals that include no difference.' },
+  { filters: [inFilter(k + ':pc', 'SVI Restoration', 'Part', ["'contrast'"])], rowPadding: 8, size: 13, headerSize: 10, wrap: true }));
+  v.push(textbox(hex(k + ':reading'), [1124, 504, 764, 168], [
+    { text: 'How to read this', size: 12, color: TEXT, font: 'Segoe UI Semibold' },
+    { text: 'Each outage\'s hours are divided by the median of outages with the same storm type and size, so every group sits on one scale. If vulnerability made no difference, about half of the outages in each quartile would run longer than that median, the dotted 50% line. Q4 vs Q1 compares the median of that ratio in the most vulnerable quartile with the least, so 1 means no difference. The intervals resample whole counties, since outages in one county share a utility and a feed (D-127).', size: 10, color: MUTED },
+  ], { card: true, pad: 12, padX: 16, alt: 'How to read the equity charts and the contrast table.' }));
 
-  v.push(table(hex(k + ':strata'), [32, 728, 1856, 296], [
-    Col('SVI Restoration', 'Storm type'), Col('SVI Restoration', 'Size', 'Customers out'), Sum('SVI Restoration', 'Events', 'Events'),
+  v.push(table(hex(k + ':strata'), [32, 688, 1856, 328], [
+    Col('SVI Restoration', 'Storm type'), Col('SVI Restoration', 'Size', 'Customers out'), Sum('SVI Restoration', 'Events', 'Outages'),
     Sum('SVI Restoration', 'Q1 median hours', 'Q1 median hours'), Sum('SVI Restoration', 'Q2 median hours', 'Q2'), Sum('SVI Restoration', 'Q3 median hours', 'Q3'), Sum('SVI Restoration', 'Q4 median hours', 'Q4 median hours'),
-  ], { title: 'Median hours by quartile in the largest groups', subtitle: 'Single groups can mislead. High Wind of 1,000 to 9,999 out differs by place more than by vulnerability', alt: 'Median outage hours by SVI quartile in the eight largest groups of storm type and size.' },
-  { sort: sortBy(Ax('SVI Restoration', 'Events', 0)), filters: [inFilter(k + ':ps', 'SVI Restoration', 'Part', ["'strata'"])] }));
+  ], { title: 'Median hours by quartile in the largest groups', subtitle: 'Bars compare quartiles on one scale per column. Single groups can mislead. High Wind of 1,000 to 9,999 out differs by place more than by vulnerability', alt: 'Median outage hours by SVI quartile in the eight largest groups of storm type and size.' },
+  { sort: sortBy(Ax('SVI Restoration', 'Events', 0)), filters: [inFilter(k + ':ps', 'SVI Restoration', 'Part', ["'strata'"])],
+    bars: ['Q1', 'Q2', 'Q3', 'Q4'].map(q => dataBar(`Sum(SVI Restoration.${q} median hours)`)) }));
 
-  v.push(...footer(k, 'SVI 2022 has no rank for 12 rankable counties, the old Connecticut counties, the Virgin Islands and Valdez-Cordova. These results describe an association across counties, not a cause, and a county average can hide neighborhoods that wait longer.'));
+  v.push(...footer(k, 'CDC/ATSDR SVI 2022 by county (D-121, D-127). SVI has no rank for 12 rankable counties, the old Connecticut counties, the Virgin Islands and Valdez-Cordova. An association across counties, not a cause.'));
   pageVisuals.equity = v;
 }
 
 {
   const k = 'dq';
-  const v = header(k, 'Title Quality', { measure: 'Subtitle Quality' });
-  v.push(textbox(hex(k + ':strip'), [48, 116, 1824, 24], [{ text: 'No slicers. Every number on this page covers all years and all states. Checks run after each layer of the pipeline and stop it when one fails (D-085).', size: 10, color: MUTED }]));
-  v.push(kpiCard(hex(k + ':kpi1'), [32, 168, 452, 128], [['Checks Passed Text']], { color: '#0AAC23', title: 'Checks with limits passed', subtitle: 'Latest gate run of each layer', alt: 'Quality checks with limits that passed in the latest run.' }));
-  v.push(container(hex(k + ':kpi2'), [500, 168, 452, 128], {
-    visualType: 'cardVisual',
-    query: { queryState: { Data: { projections: [proj(Ax('Year Totals', 'Counties with denominator', 4), 'Counties')] } } },
-    objects: {
-      value: [{ properties: { fontSize: D(32), fontFamily: S('Segoe UI Semibold'), fontColor: C(TEXT), horizontalAlignment: S('left'), labelDisplayUnits: S('1') }, selector: { id: 'default' } }],
-      label: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      outline: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      fillCustom: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      padding: [{ properties: { paddingUniform: D(0) }, selector: { id: 'default' } }],
-      layout: [{ properties: { paddingUniform: D(0), alignment: S('left'), topOuterMargin: I(0), bottomOuterMargin: I(0), leftOuterMargin: I(0), rightOuterMargin: I(0) }, selector: { id: 'default' } }],
-    },
-    visualContainerObjects: vco({ pad: 12, padX: 16, title: 'Counties in the fixed cohort', subtitle: 'The same counties report every year, so only they compare years', alt: 'Counties that report in every study year.', header: false }),
-  }, [inFilter(k + ':cohortset', 'Year Totals', 'County set', ["'fixed_cohort'"])]));
-  v.push(kpiCard(hex(k + ':kpi3'), [968, 168, 452, 128], [['Events Frozen Feed']], { title: 'Possible frozen feeds', subtitle: 'A reading repeated for 24+ hours. Left out of hours (D-044)', alt: 'Events whose feed repeated one reading for more than 24 hours.' }));
-  v.push(kpiCard(hex(k + ':kpi4'), [1436, 168, 452, 128], [['Events Unverified']], { color: AMBER, title: 'Unverified events [2]', subtitle: 'Peak set by a shared feed jump. Kept in every total (D-141)', alt: 'Events kept in the data but marked unverified.' }));
+  const v = header(Object.assign(k, pageKeyOf('quality')), { measure: 'Title Quality' }, { measure: 'Subtitle Quality' });
+  v.push(textbox(hex(k + ':words'), [32, STRIP_Y + 8, 1856, 40], [{ text: 'Every number on this page covers all years and all states. Checks run after each layer of the pipeline and stop it when one fails (D-085).', size: 11, color: MUTED }]));
+  v.push(numberCard(hex(k + ':kpi1'), [32, 152, 452, 120], 'Checks Passed Text', { title: '✓ Checks with limits passed', subtitle: 'Latest gate run of each layer', color: '#1A7F37', alt: 'Quality checks with limits that passed in the latest run.' }));
+  v.push(numberCard(hex(k + ':kpi2'), [500, 152, 452, 120], Ax('Year Totals', 'Counties with denominator', 4), { dn: 'Counties', title: 'Counties in the fixed cohort', subtitle: 'They report every year, so only they compare years', alt: 'Counties that report in every study year.', filters: [inFilter(k + ':cohortset', 'Year Totals', 'County set', ["'fixed_cohort'"])] }));
+  v.push(numberCard(hex(k + ':kpi3'), [968, 152, 452, 120], 'Events Frozen Feed', { title: '⚠ Possible frozen feeds', subtitle: 'One reading repeated for 24+ hours. Left out of hours (D-044)', color: WARN, alt: 'Events whose feed repeated one reading for more than 24 hours.' }));
+  v.push(numberCard(hex(k + ':kpi4'), [1436, 152, 452, 120], 'Events Unverified', { title: '⚠ Unverified events [2]', subtitle: 'Peak set by a shared feed jump. Kept in every total (D-141)', color: WARN, alt: 'Events kept in the data but marked unverified.' }));
 
-  v.push(chart(hex(k + ':cov'), [32, 312, 920, 340], 'clusteredColumnChart',
-    { queryState: { Category: { projections: [Col('Years', 'Year')] }, Y: { projections: [Sum('Year Totals', 'Counties with denominator', 'Counties with a customer count')] }, Series: { projections: [Col('Year Totals', 'County set', 'County set')] } } },
+  v.push(chart(hex(k + ':cov'), [32, 288, 920, 360], 'clusteredColumnChart',
+    { queryState: { Category: { projections: [Col('Years', 'Year')] }, Y: { projections: [MET('Counties Every County', 'Every county'), MET('Counties Fixed Cohort', 'Fixed cohort')] } } },
     Object.assign(axisObjects({ grid: false, valShow: false }), {
-      dataPoint: [
-        { properties: { fill: C(GREY) }, selector: { data: [{ scopeId: { Comparison: { ComparisonKind: 0, Left: Cx('Year Totals', 'County set'), Right: { Literal: { Value: "'all_counties'" } } } } }] } },
-        { properties: { fill: C(AMBER) }, selector: { data: [{ scopeId: { Comparison: { ComparisonKind: 0, Left: Cx('Year Totals', 'County set'), Right: { Literal: { Value: "'fixed_cohort'" } } } } }] } },
-      ],
+      dataPoint: seriesFill([[qref('Counties Every County'), SLATE], [qref('Counties Fixed Cohort'), ACCENT]]),
       labels: labelsOn({ precision: 0, units: 1 }), legend: legend(true),
     }),
-    { title: 'Counties with a customer count each year', subtitle: 'all_counties is every county with a count, fixed_cohort the 3,001 that report every year. Only the cohort compares years', alt: 'Counties reporting each year, all counties against the fixed cohort. 3,049, 3,051, 3,053 and 3,028 against 3,001.' }));
+    { title: 'Counties with a customer count each year', subtitle: 'Every county with a customer count against the 3,001 that report every year. Only the cohort compares years', alt: 'Counties reporting each year, all counties against the fixed cohort. 3,049, 3,051, 3,053 and 3,028 against 3,001.' }));
 
-  v.push(container(hex(k + ':flags'), [968, 312, 920, 340], {
+  const flagMeasures = [['Events Spans Dropout', 'Feed dropout'], ['Events Spans Feed Gap', 'Collection gap'], ['Events Frozen Feed', 'Frozen feed'], ['Events Implausible', 'Implausible'], ['Events Empty Slots', 'Empty 2025'], ['Events Unverified', 'Unverified [2]']];
+  v.push(container(hex(k + ':flagtable'), [968, 288, 920, 360], {
     visualType: 'pivotTable',
     query: { queryState: {
-      Columns: { projections: [Col('Years', 'Year')] },
-      Values: { projections: [MET('Events Spans Dropout', 'Spans a feed dropout'), MET('Events Spans Feed Gap', 'Spans a collection gap'), MET('Events Frozen Feed', 'Possible frozen feed'), MET('Events Implausible', 'Implausible readings'), MET('Events Empty Slots', 'Empty 2025 readings'), MET('Events Unverified', 'Unverified')] },
+      Rows: { projections: [Col('Years', 'Year', 'Start year')] },
+      Values: { projections: flagMeasures.map(([m, dn]) => MET(m, dn)) },
     } },
-    objects: Object.assign((({ total, ...o }) => o)(tableObjects({ rowPadding: 6 })), {
-      values: [{ properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C('#1A212B'), fontSize: D(10), fontFamily: S('Segoe UI'), valuesOnRow: B(true) } }],
+    objects: {
+      columnHeaders: [{ properties: { fontColor: C(MUTED), backColor: C(CARD), fontFamily: S('Segoe UI Semibold'), fontSize: D(10), wordWrap: B(true), autoSizeColumnWidth: B(true), columnAdjustment: S('growToFit') } }],
       rowHeaders: [{ properties: { fontColor: C(TEXT), backColor: C(CARD), fontSize: D(10) } }],
-      subTotals: [{ properties: { columnSubtotals: B(true), rowSubtotals: B(false) } }],
-    }),
-    visualContainerObjects: vco({ header: false, stylePreset: 'None', title: 'Events carrying each data quality flag, by start year', subtitle: 'Flagged events stay in every total. Hours leave out frozen feeds and empty slots', alt: 'Events per year that carry each data quality flag, with a total column.' }),
+      values: [{ properties: { fontColorPrimary: C(TEXT), backColorPrimary: C(CARD), fontColorSecondary: C(TEXT), backColorSecondary: C(ROW_ALT), fontSize: D(10), fontFamily: S('Segoe UI') } }],
+      columnFormatting: flagMeasures.map(([m]) => dataBar(qref(m))),
+      subTotals: [{ properties: { rowSubtotals: B(true), columnSubtotals: B(false) } }],
+      grid: [{ properties: { gridVertical: B(false), gridHorizontal: B(true), gridHorizontalColor: C(GRID), rowPadding: D(12), outlineColor: C(GRID) } }],
+    },
+    visualContainerObjects: vco({ card: true, header: true, stylePreset: 'None', title: 'Events carrying each data quality flag, by start year', subtitle: 'Flagged events stay in every total. Hours leave out frozen feeds and empty slots. Bars compare years within a flag', alt: 'Events per start year that carry each data quality flag, with a total row.' }),
   }));
 
-  v.push(table(hex(k + ':checks'), [32, 668, 1856, 300], [
-    Col('Quality Checks', 'Layer'), Col('Quality Checks', 'Check type', 'Type'), Col('Quality Checks', 'Check name', 'Check'), Col('Quality Checks', 'Table name', 'Table'), Col('Quality Checks', 'Year'),
-    Sum('Quality Checks', 'Value', 'Value'), Sum('Quality Checks', 'Min value', 'Min'), Sum('Quality Checks', 'Max value', 'Max'), Col('Quality Checks', 'Passed'), Col('Quality Checks', 'Description'),
-  ], { title: 'Every check with limits in the latest run', subtitle: 'Sorted by layer. 56 gold rows are footnote counts with no limits and are not listed', alt: 'Every quality check with limits from the latest run, with its value, limits and result.' },
-  { filters: [notBlankFilter(k + ':passed', 'Quality Checks', 'Passed')], wrap: false }));
+  v.push(table(hex(k + ':checks'), [32, 664, 1856, 304], [
+    MET('Check Status Icon', 'Result'), Col('Quality Checks', 'Layer'), Col('Quality Checks', 'Check type', 'Type'), Col('Quality Checks', 'Check name', 'Check'), Col('Quality Checks', 'Table name', 'Table'), Col('Quality Checks', 'Year'),
+    Sum('Quality Checks', 'Value', 'Value'), Sum('Quality Checks', 'Min value', 'Min'), Sum('Quality Checks', 'Max value', 'Max'), Col('Quality Checks', 'Description'),
+  ], { title: 'Every check with limits in the latest run', subtitle: 'Footnote counts with no limits are not listed', alt: 'Every quality check with limits from the latest run, with its result, value and limits.' },
+  { filters: [notBlankFilter(k + ':passed', 'Quality Checks', 'Passed')], cells: [cellFont(qref('Check Status Icon'), { fx: 'Check Status Color' })] }));
 
-  v.push(textbox(hex(k + ':caveat'), [48, 976, 1824, 40], [
-    { text: 'A plateau rule skips feed jumps that 3 or more counties of one state share in the same slots (D-148). It misses a shorter Southern California jump on 2025-01-09 and two northern Indiana clusters in September 2024, which stay in the data. Six events whose peak such a jump sets are unverified (D-141).', size: 9, color: MUTED },
+  v.push(textbox(hex(k + ':caveat'), [32, 976, 1856, 40], [
+    { text: 'A plateau rule skips feed jumps that 3 or more counties of one state share in the same slots (D-148). It misses a shorter Southern California jump on 2025-01-09 and two northern Indiana clusters in September 2024, which stay in the data. Six events whose peak such a jump sets are unverified (D-141).', size: 9, color: FOOT },
   ], { alt: 'Known misses of the plateau rule.' }));
 
   v.push(...footer(k, 'Source the latest gate run of each layer in gold_quality_results. Coverage grew over the years, so only the fixed cohort compares years (D-108). 2025 empty readings add time but no customer-hours (D-103, D-104).'));
   pageVisuals.quality = v;
 }
 
+// Tooltip pages
+const tipCard = (name, pos, field, dn, size, color, o = {}) => container(name, pos, {
+  visualType: 'cardVisual',
+  query: { queryState: { Data: { projections: [proj(field, dn)] } } },
+  objects: Object.assign(cardDefaults(), {
+    value: [{ properties: { fontSize: D(size), fontFamily: S('Segoe UI Semibold'), fontColor: color && color.fx ? FX(color.fx) : C(color), horizontalAlignment: S('left'), textWrap: B(true), labelDisplayUnits: S('1') }, selector: { id: 'default' } }],
+    label: [{ properties: { show: B(!!o.label), fontSize: D(9), fontColor: C(MUTED), horizontalAlignment: S('left'), position: S('belowValue') }, selector: { id: 'default' } }],
+  }),
+  visualContainerObjects: vco({ pad: 0, alt: o.alt || dn }),
+});
+const tipTrend = (name, pos, measure, title, alt) => chart(name, pos, 'columnChart',
+  { queryState: { Category: { projections: [Col('Trend Years', 'Year')] }, Y: { projections: [MET(measure, title)] } } },
+  Object.assign(axisObjects({ grid: false, valShow: false, catType: 'Categorical' }), { dataPoint: fillByMeasure('Accent Year Color'), labels: labelsOn({ units: 1, precision: 0 }), legend: legend(false) }),
+  { card: false, pad: 4, title, alt, header: false });
 {
   const k = 'tc';
-  const plain = (key, pos, field, dn, size, color, o = {}) => container(hex(key), pos, {
-    visualType: 'cardVisual',
-    query: { queryState: { Data: { projections: [proj(field, dn)] } } },
-    objects: {
-      value: [{ properties: { fontSize: D(size), fontFamily: S('Segoe UI Semibold'), fontColor: C(color), horizontalAlignment: S('left'), textWrap: B(true) }, selector: { id: 'default' } }],
-      label: [{ properties: { show: B(!!o.label), fontSize: D(9), fontColor: C(MUTED), horizontalAlignment: S('left'), position: S('belowValue') }, selector: { id: 'default' } }],
-      outline: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      fillCustom: [{ properties: { show: B(false) }, selector: { id: 'default' } }],
-      padding: [{ properties: { paddingUniform: D(0) }, selector: { id: 'default' } }],
-      layout: [{ properties: { paddingUniform: D(0), alignment: S('left'), topOuterMargin: I(0), bottomOuterMargin: I(0), leftOuterMargin: I(0), rightOuterMargin: I(0) }, selector: { id: 'default' } }],
-    },
-    visualContainerObjects: vco({ pad: 0, header: false }),
-  });
-  const v = [];
-  v.push(plain(k + ':county', [16, 12, 300, 28], Ax('Counties', 'Map location', 3), 'County', 12, TEXT));
-  v.push(plain(k + ':state', [324, 12, 140, 28], Ax('Counties', 'State', 3), 'State', 12, MUTED));
-  v.push(plain(k + ':hours', [16, 48, 220, 56], Mx('Metrics', 'Outage Hours per 1k Customers'), 'Hours per 1,000 customers', 18, AMBER, { label: true }));
-  v.push(plain(k + ':events', [244, 48, 220, 56], Mx('Metrics', 'Events'), 'Events', 18, TEXT, { label: true }));
-  v.push(chart(hex(k + ':years'), [16, 112, 448, 142], 'columnChart',
-    { queryState: { Category: { projections: [Col('Years', 'Year')] }, Y: { projections: [MET('Customer Hours Lost', 'Customer-hours')] } } },
-    Object.assign(axisObjects({ grid: false, valShow: false }), { dataPoint: [{ properties: { defaultColor: C(AMBER) } }], labels: labelsOn({ units: 1000, precision: 0 }), legend: legend(false) }),
-    { pad: 4, title: 'Customer-hours by year, thousands', alt: 'Customer-hours lost in the county by year.', header: false }));
-  pageVisuals.ttCounty = v;
+  pageVisuals.ttCounty = [
+    tipCard(hex(k + ':county'), [16, 12, 300, 28], Ax('Counties', 'Map location', 3), 'County', 12, TEXT),
+    tipCard(hex(k + ':state'), [324, 12, 140, 28], Ax('Counties', 'State', 3), 'State', 12, MUTED),
+    tipCard(hex(k + ':hours'), [16, 48, 220, 56], Mx('Metrics', 'Outage Hours per 1k Customers'), 'Hours per 1,000 customers', 18, TEXT, { label: true }),
+    tipCard(hex(k + ':events'), [244, 48, 220, 56], Mx('Metrics', 'Events'), 'Events', 18, TEXT, { label: true }),
+    tipTrend(hex(k + ':years'), [16, 112, 448, 146], 'Trend Hours per 1k', 'Hours per 1,000 customers by year', 'The county\'s outage hours per 1,000 customers in each study year. The picked year is teal.'),
+  ];
+}
+{
+  const k = 'ts';
+  pageVisuals.ttState = [
+    tipCard(hex(k + ':state'), [16, 12, 448, 28], Ax('States', 'State', 3), 'State', 13, TEXT),
+    tipCard(hex(k + ':metric'), [16, 48, 448, 34], Mx('Metrics', 'Map Metric Value'), 'Value', 18, TEXT),
+    textCard(hex(k + ':metricname'), [16, 84, 448, 20], 'Map Metric Name', { size: 9, color: MUTED, alt: 'The metric the value shows, the one picked in the metric chips.' }),
+    tipTrend(hex(k + ':years'), [16, 112, 448, 146], 'Trend Hours per 1k', 'Hours per 1,000 customers by year', 'The state\'s outage hours per 1,000 customers in each study year. The picked year is teal.'),
+  ];
+}
+{
+  const k = 'tm';
+  pageVisuals.ttStorm = [
+    tipCard(hex(k + ':type'), [16, 12, 448, 28], Ax('Storm Types', 'Storm type', 3), 'Storm type', 13, { fx: 'Storm Color' }),
+    tipCard(hex(k + ':family'), [16, 40, 448, 22], Ax('Storm Types', 'Storm family', 3), 'Storm family', 10, MUTED),
+    tipCard(hex(k + ':events'), [16, 68, 220, 52], Mx('Metrics', 'Events'), 'Outages', 16, TEXT, { label: true }),
+    tipCard(hex(k + ':median'), [244, 68, 220, 52], Mx('Metrics', 'Median Restoration Hours'), 'Median hours', 16, TEXT, { label: true }),
+    chart(hex(k + ':months'), [16, 128, 448, 160], 'columnChart',
+      { queryState: { Category: { projections: [Col('Dates', 'Month start', 'Month')] }, Y: { projections: [MET('Customer Hours Lost', 'Customer-hours')] } } },
+      Object.assign(axisObjects({ grid: false, valShow: false, catSize: 8 }), { dataPoint: fillByMeasure('Storm Color'), labels: [{ properties: { show: B(false) } }], legend: legend(false) }),
+      { card: false, pad: 4, title: 'Customer-hours by month, 2022 to 2025', header: false, alt: 'Monthly customer-hours of this storm type across the four years.' }),
+  ];
 }
 {
   const k = 'tn';
+  // A card value stops at four lines and a subtitle at three, while a table row grows with its text
   pageVisuals.ttNotes = [
-    textbox(hex(k + ':head'), [16, 12, 688, 24], [{ text: 'Footnotes for this selection', size: 12, color: TEXT, font: 'Segoe UI Semibold' }]),
-    textCard(hex(k + ':text'), [16, 44, 688, 244], 'Footnote Text', { size: 10, color: TEXT }),
+    table(hex(k + ':text'), [0, 0, 720, 300], [MET('Footnote Text', 'Notes for this selection')],
+      { header: false, alt: 'The footnotes that apply to this selection, one line per marker.' },
+      { wrap: true, banded: false, size: 10, rowPadding: 4, objects: { columnHeaders: [{ properties: { autoSizeColumnWidth: B(false), columnAdjustment: S('growToFit'), fontColor: C(TEXT), backColor: C(CARD), fontFamily: S('Segoe UI Semibold'), fontSize: D(12), wordWrap: B(true) } }] } }),
   ];
 }
 
-module.exports = { PAGE, pageVisuals, pageInteractions, pageFilters, SLICERS, BOOKMARK_RESET, S, B, D, C, Cx, WALL, CARD, SCHEMA_PAGE, SCHEMA_PAGES, SCHEMA_BOOKMARKS, SCHEMA_BOOKMARK, ROOT, DEF, PAGES, RES };
+// Help tooltips. Each names every color on its page and the Desktop Ctrl+click rule.
+const CTRL = 'In Power BI Desktop hold Ctrl and click buttons, chips do not need it. In the service a plain click works.';
+const HELP = {
+  overview: [
+    'Read the headline, then the four cards, then the map, then the timeline.',
+    'Cards show the picked year. Card 1 and the change lines and small bars of cards 1 to 3 use the fixed cohort of 3,001 counties, so the years compare fairly. The big numbers of cards 2 to 4 and all of card 4 count every county. The small bars show the four years with the picked year in teal. ▲ in red means worse than the year before, ▼ in green means better. Grey change has no good or bad direction.',
+    'Hex map tiles use the heat key on the left, pale blue for low through gold and orange to deep brown for the most. Light grey tiles had no events or sit outside the picked regions.',
+    'In the bars the largest item is teal and the rest slate. Timeline colors are storm families from the key at the top right. Named peaks are the largest months.',
+    '⚠ in orange marks a flagged event. Right-click an event and pick Drill through to open it.',
+  ],
+  season: [
+    'Pick a stop in the chips, or step with Previous and Next. Each stop is one storm\'s days and states, the last is all of 2024.',
+    'The county map uses the heat key at its left. Grey counties are outside the stop\'s states or had no events.',
+    'Daily columns use the storm family colors from the key at the top right. Teal marks the picked chip.',
+    'Table bars compare customer-hours, cell colors repeat the map key.',
+  ],
+  hardest: [
+    'Pick one year. The county maps use the heat key at the left of the big map, pale blue for low through gold and orange to deep brown at 100,000 or more hours per 1,000 customers.',
+    'The top state bar is teal and the rest slate. In the table the hours cells repeat the map colors and the bars compare customers.',
+    'Hover a county or state for its four years.',
+  ],
+  storms: [
+    'Dark blue bars are median hours until large outages end, lighter blue bars median hours until 90% are back.',
+    'The region bars and the key at the top right use storm family colors. Unmatched grey means NOAA filed no storm record.',
+    'Table bars compare storm types within a column. Hover a bar for the storm type\'s four years.',
+  ],
+  event: [
+    'This page shows one event. It opens on Allegheny, PA in April 2025. To see another, right-click it in any event table and pick Drill through. Los Angeles in January 2025 shows every flag.',
+    'In the monthly chart teal months hold this event and slate months are the county\'s other outages.',
+    'A set flag shows Yes in warning orange. The peak check shows [2] and the reason only when the peak is not trusted. The NOAA storm name takes its storm family color.',
+  ],
+  utilities: [
+    'Dark blue is with major event days, lighter blue without. The dashed line is twice the peer median.',
+    'In the table ratio cells run pale blue under 1, gold 1 to 2, amber 2 to 4 and orange at 4 or more. Bars compare customers.',
+  ],
+  forecast: [
+    'Pick a model and what it predicts. Dark blue dots calibrate each storm type on its own, lighter blue dots use one calibration for all. The teal line is the 90% target.',
+    'Grid cells are shaded by their share of the row, from the key under the grid. Pale blue is under 10% and orange 30% or more.',
+    'Table bars compare models, shorter is better.',
+  ],
+  equity: [
+    'Dark blue lines with dots are the share of outages longer than typical in each SVI quartile, lighter dashed lines the 95% interval. The dotted line at 50% means no link.',
+    'Table bars compare quartiles on one scale per column.',
+  ],
+  quality: [
+    'Green ✓ means passed, red ✗ failed and grey a count with no limits. Orange ⚠ marks flags that stay in the data but leave hours or peaks out.',
+    'In the coverage chart slate is every county with a count and teal the fixed cohort. In the flags table each row is a start year and the bars compare years within a flag.',
+  ],
+};
+// Each help page is as tall as its text, at about 80 characters and 20 px per line of 11 pt text
+for (const key of VISIBLE) {
+  const k = 'hp:' + key;
+  const lines = [...HELP[key], CTRL];
+  const bodyHeight = lines.reduce((n, line) => n + Math.ceil(line.length / 80), 0) * 20 + 8;
+  PAGE['help_' + key].height = 52 + bodyHeight + 16;
+  pageVisuals['help_' + key] = [
+    textbox(hex(k + ':head'), [20, 16, 600, 28], [{ text: 'How to read this page', size: 14, color: TEXT, font: 'Segoe UI Semibold' }]),
+    textbox(hex(k + ':body'), [20, 52, 600, bodyHeight], lines.map(line => ({ text: line, size: 11, color: TEXT })), { alt: 'How to read this page and what each color means.' }),
+  ];
+}
+
+module.exports = {
+  FAMILIES, iconSvg, HEAT, HEAT_EDGE, FRAME, PAGE, VISIBLE, pageVisuals, pageInteractions, pageFilters, SLICERS, BOOKMARK_RESET,
+  STOP_BOOKMARKS, STOPS, STOP_BUTTONS, MAP_FILES, LEGEND_IMAGE, BACKGROUND_IMAGE, LEGEND_BOX,
+  S, B, D, C, Cx, whereIn, hex,
+  PAGE_BG, CARD, BORDER, TEXT, MUTED, FOOT, GRID, ACCENT, ACCENT_SOFT, SLATE, PAIR1, PAIR2, WARN, ROW_ALT,
+  SCHEMA_PAGE, SCHEMA_PAGES, SCHEMA_BOOKMARKS, SCHEMA_BOOKMARK, ROOT, DEF, PAGES, RES,
+};
