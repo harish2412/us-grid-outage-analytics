@@ -120,22 +120,43 @@ storm_names AS (
         VALUES
         (DATE '2022-09-01', 'Fiona and Ian'),
         (DATE '2022-12-01', 'Elliott'),
-        (DATE '2023-02-01', 'Michigan ice storm'),
+        (DATE '2023-02-01', 'Michigan ice'),
         (DATE '2024-07-01', 'Beryl'),
         (DATE '2024-09-01', 'Helene'),
         (DATE '2024-10-01', 'Milton')
     ) AS t (month_start, storm)
 ),
 
-labelled_months AS (
+marked_months AS (
     SELECT
         m.month_start,
         m.hours,
-        COALESCE(n.storm, w.county) AS label
+        n.storm,
+        w.county
     FROM months AS m
     INNER JOIN month_worst AS w ON m.month_start = w.month_start AND w.place = 1
     LEFT JOIN storm_names AS n ON m.month_start = n.month_start
     WHERE m.hours >= 125000000 OR m.month_start = DATE '2022-12-01'
+),
+
+-- A county name gives way to a larger marked month next to it, so the labels do not collide
+crowded_months AS (
+    SELECT DISTINCT m.month_start
+    FROM marked_months AS m
+    INNER JOIN marked_months AS n
+        ON
+            n.month_start IN (m.month_start - INTERVAL 1 MONTH, m.month_start + INTERVAL 1 MONTH)
+            AND n.hours > m.hours
+),
+
+labelled_months AS (
+    SELECT
+        m.month_start,
+        m.hours,
+        COALESCE(m.storm, m.county) AS label
+    FROM marked_months AS m
+    LEFT JOIN crowded_months AS c ON m.month_start = c.month_start
+    WHERE m.storm IS NOT NULL OR c.month_start IS NULL
 ),
 
 default_event AS (
@@ -191,7 +212,7 @@ rows AS (
 )
 
 SELECT
-    item,
-    value
+    item AS "Item",
+    value AS "Value"
 FROM rows
 ORDER BY item
