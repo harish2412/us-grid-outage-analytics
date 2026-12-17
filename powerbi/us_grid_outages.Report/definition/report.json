@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.4.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.5.0/schema.json",
   "themeCollection": {
     "baseTheme": {
       "name": "Fluent2-CY26SU11",
@@ -9,6 +9,15 @@
         "page": "2.3.1"
       },
       "type": "SharedResources"
+    },
+    "customTheme": {
+      "name": "NightGrid-f328b5e6.json",
+      "reportVersionAtImport": {
+        "visual": "2.15.0",
+        "report": "3.4.0",
+        "page": "2.3.1"
+      },
+      "type": "RegisteredResources"
     }
   },
   "objects": {
@@ -19,6 +28,19 @@
             "expr": {
               "Literal": {
                 "Value": "'Top'"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "outspacePane": [
+      {
+        "properties": {
+          "visible": {
+            "expr": {
+              "Literal": {
+                "Value": "true"
               }
             }
           }
@@ -38,6 +60,77 @@
           "name": "Fluent2-CY26SU11",
           "path": "BaseThemes/Fluent2-CY26SU11.json",
           "type": "BaseTheme"
+        }
+      ]
+    },
+    {
+      "name": "RegisteredResources",
+      "type": "RegisteredResources",
+      "items": [
+        {
+          "name": "01_overview.svg",
+          "path": "01_overview.svg",
+          "type": "Image"
+        },
+        {
+          "name": "02_where_it_hits_hardest.svg",
+          "path": "02_where_it_hits_hardest.svg",
+          "type": "Image"
+        },
+        {
+          "name": "03_storms_and_restoration.svg",
+          "path": "03_storms_and_restoration.svg",
+          "type": "Image"
+        },
+        {
+          "name": "04_event_detail.svg",
+          "path": "04_event_detail.svg",
+          "type": "Image"
+        },
+        {
+          "name": "05_utility_benchmark.svg",
+          "path": "05_utility_benchmark.svg",
+          "type": "Image"
+        },
+        {
+          "name": "06_restoration_forecast.svg",
+          "path": "06_restoration_forecast.svg",
+          "type": "Image"
+        },
+        {
+          "name": "07_equity.svg",
+          "path": "07_equity.svg",
+          "type": "Image"
+        },
+        {
+          "name": "08_data_quality_and_coverage.svg",
+          "path": "08_data_quality_and_coverage.svg",
+          "type": "Image"
+        },
+        {
+          "name": "09_county_tooltip.svg",
+          "path": "09_county_tooltip.svg",
+          "type": "Image"
+        },
+        {
+          "name": "NightGrid-f328b5e6.json",
+          "path": "NightGrid-f328b5e6.json",
+          "type": "CustomTheme"
+        },
+        {
+          "name": "us-counties-alaska.json",
+          "path": "us-counties-alaska.json",
+          "type": "ShapeMap"
+        },
+        {
+          "name": "us-counties-hawaii.json",
+          "path": "us-counties-hawaii.json",
+          "type": "ShapeMap"
+        },
+        {
+          "name": "us-counties-lower48.json",
+          "path": "us-counties-lower48.json",
+          "type": "ShapeMap"
         }
       ]
     }
