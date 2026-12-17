@@ -1,0 +1,187 @@
+[
+  {
+    "name": "Title Overview",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Overview headline. The worst fixed cohort year in the selection, its hours per 1,000 customers and its ratio to the first study year (D-108). The fixed cohort is national, so the region slicer does not change it.",
+    "expression": "VAR FirstYear = CALCULATE(MIN(Years[Year]), REMOVEFILTERS(Years))\nVAR ByYear =\n    ADDCOLUMNS(\n        VALUES(Years[Year]),\n        \"@Value\", [Fixed Cohort Hours per 1k],\n        \"@Ratio\", [Fixed-Cohort Ratio to First Year]\n    )\nVAR Worst = TOPN(1, FILTER(ByYear, NOT ISBLANK([@Value])), [@Value], DESC, Years[Year], ASC)\nVAR WorstYear = MAXX(Worst, Years[Year])\nVAR WorstValue = MAXX(Worst, [@Value])\nVAR WorstRatio = MAXX(Worst, [@Ratio])\nRETURN\n    IF(\n        NOT ISBLANK(WorstYear),\n        \"In \" & FORMAT(WorstYear, \"0\") & \" the fixed cohort lost \" & FORMAT(WorstValue, \"#,0.0\") & \" hours per 1,000 customers, \"\n            & IF(WorstYear = FirstYear, \"the first study year\", FORMAT(WorstRatio, \"0.00\") & \" times \" & FORMAT(FirstYear, \"0\"))\n    )"
+  },
+  {
+    "name": "Title Hardest Hit",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Hardest hit headline. The rankable county with the most outage hours per 1,000 customers in the selection, as in Q2 (D-023, D-042).",
+    "expression": "VAR Ranked =\n    CALCULATETABLE(\n        ADDCOLUMNS(VALUES(Counties[FIPS code]), \"@Hours\", [Outage Hours per 1k Customers]),\n        'County Years'[Ranking eligible] = TRUE()\n    )\nVAR Leader = TOPN(1, FILTER(Ranked, NOT ISBLANK([@Hours])), [@Hours], DESC, Counties[FIPS code], ASC)\nVAR TopCode = MAXX(Leader, Counties[FIPS code])\nVAR TopHours = MAXX(Leader, [@Hours])\nVAR CountyName = LOOKUPVALUE(Counties[County], Counties[FIPS code], TopCode)\nVAR StateCode = LOOKUPVALUE(Counties[State abbr], Counties[FIPS code], TopCode)\nVAR RegionText = [Selected Region Text]\nRETURN\n    IF(\n        NOT ISBLANK(TopCode),\n        CountyName & \", \" & StateCode & \" lost \" & FORMAT(TopHours, \"#,0.0\") & \" hours per 1,000 customers in \" & [Selected Years Text]\n            & SWITCH(\n                TRUE(),\n                RegionText = \"all states and territories\", \", the most of any county\",\n                ISFILTERED(States[State]), \", the most of any county in \" & RegionText,\n                \", the most of any county in the \" & RegionText & \" region\"\n            )\n    )"
+  },
+  {
+    "name": "Title Storms",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Storms headline. The storm type whose large outages, peaks of 10,000 or more, ran longest at the median, with at least 10 usable events as in Q4, and its median T90.",
+    "expression": "VAR ByType =\n    CALCULATETABLE(\n        ADDCOLUMNS(\n            VALUES('Storm Types'[Storm type]),\n            \"@Usable\", [Usable Events],\n            \"@Median\", [Median Restoration Hours],\n            \"@T90\", [T90 Hours]\n        ),\n        KEEPFILTERS('Outage Events'[Peak customers out] >= 10000)\n    )\nVAR Leader = TOPN(1, FILTER(ByType, [@Usable] >= 10), [@Median], DESC, 'Storm Types'[Storm type], ASC)\nVAR TopType = MAXX(Leader, 'Storm Types'[Storm type])\nRETURN\n    IF(\n        NOT ISBLANK(TopType),\n        \"Large \" & TopType & \" outages ran a median \" & FORMAT(MAXX(Leader, [@Median]), \"0.00\") & \" hours, with 90% back in \" & FORMAT(MAXX(Leader, [@T90]), \"0.00\")\n    )"
+  },
+  {
+    "name": "Title Event",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Event detail headline. The drilled event's county, customer-hours, hours and footnote markers, or a count when several events are in the filters.",
+    "expression": "VAR EventId = SELECTEDVALUE('Outage Events'[Event ID])\nVAR CountyCode = SELECTEDVALUE('Outage Events'[FIPS code])\nVAR CountyName = LOOKUPVALUE(Counties[County], Counties[FIPS code], CountyCode)\nVAR StateCode = LOOKUPVALUE(Counties[State abbr], Counties[FIPS code], CountyCode)\nVAR EventHours = SELECTEDVALUE('Outage Events'[Duration hours])\nVAR Markers = [Footnote Markers]\nRETURN\n    IF(\n        NOT ISBLANK(EventId),\n        CountyName & \", \" & StateCode & \" lost \" & FORMAT([Customer Hours Lost], \"#,0\") & \" customer-hours over \" & FORMAT(EventHours, \"0.00\") & \" hours\"\n            & IF(Markers <> \"\", \" \" & Markers),\n        FORMAT([Events], \"#,0\") & \" events in the filters. Drill through from an event to see one.\"\n    )"
+  },
+  {
+    "name": "Title Utilities",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Utilities headline. The utility with 100,000 or more customers furthest above its peer median SAIDI in the selection, with and without major event days, as in Q5.",
+    "expression": "VAR Ratios =\n    CALCULATETABLE(\n        ADDCOLUMNS(\n            SUMMARIZE(\n                'Utility Reliability',\n                Utilities[Utility name],\n                'Utility Reliability'[Utility number],\n                'Utility Reliability'[State abbr],\n                'Utility Reliability'[Year]\n            ),\n            \"@Ratio\", [Utility SAIDI vs Peer Median],\n            \"@Without\", [Utility SAIDI vs Peer Median without MED]\n        ),\n        KEEPFILTERS('Utility Reliability'[Customers] >= 100000)\n    )\nVAR Leader =\n    TOPN(\n        1,\n        FILTER(Ratios, NOT ISBLANK([@Ratio])),\n        [@Ratio], DESC,\n        'Utility Reliability'[Utility number], ASC,\n        'Utility Reliability'[State abbr], ASC\n    )\nVAR TopName = MAXX(Leader, Utilities[Utility name])\nRETURN\n    IF(\n        NOT ISBLANK(TopName),\n        TopName & \" hit \" & FORMAT(MAXX(Leader, [@Ratio]), \"0.00\") & \" times peer SAIDI in \" & FORMAT(MAXX(Leader, 'Utility Reliability'[Year]), \"0\")\n            & \", \" & FORMAT(MAXX(Leader, [@Without]), \"0.00\") & \" without major event days\"\n    )"
+  },
+  {
+    "name": "Title Forecast",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Forecast headline. p90 coverage of the picked model and target over the events in the filters, LightGBM and remaining hours when nothing is picked.",
+    "expression": "VAR ModelCode = IF(ISFILTERED(Forecasts[Model]), SELECTEDVALUE(Forecasts[Model]), \"lightgbm\")\nVAR ModelName =\n    SWITCH(\n        ModelCode,\n        \"lightgbm\", \"LightGBM\",\n        \"xgboost_aft\", \"XGBoost AFT\",\n        \"random_forest\", \"random forest\",\n        \"ridge\", \"ridge\",\n        \"baseline\", \"baseline\",\n        \"picked model\"\n    )\nVAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], \"Remaining hours\") = \"Remaining hours\"\nVAR TestYear = MAX(Forecasts[Year])\nRETURN\n    \"Two hours into a \" & FORMAT(TestYear, \"0\") & \" outage, the \" & ModelName & \" p90\" & IF(IsRemaining, \"\", \" for hours to T90\")\n        & \" held for \" & FORMAT([Forecast p90 Coverage], \"0.0%\") & \" of clean events\""
+  },
+  {
+    "name": "Title Equity",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Equity headline. The Q6 contrast of the most against the least vulnerable SVI quartile, with size as customers out, and its 95% interval (D-127).",
+    "expression": "VAR Ratio = CALCULATE(MAX('SVI Restoration'[Q4 vs Q1]), 'SVI Restoration'[Part] = \"contrast\", 'SVI Restoration'[View] = \"size\")\nVAR Low = CALCULATE(MAX('SVI Restoration'[Q4 vs Q1 low]), 'SVI Restoration'[Part] = \"contrast\", 'SVI Restoration'[View] = \"size\")\nVAR High = CALCULATE(MAX('SVI Restoration'[Q4 vs Q1 high]), 'SVI Restoration'[Part] = \"contrast\", 'SVI Restoration'[View] = \"size\")\nRETURN\n    \"No consistent link between social vulnerability and restoration time, Q4 runs \" & FORMAT(Ratio, \"0.00\") & \" times Q1 (\"\n        & FORMAT(Low, \"0.00\") & \" to \" & FORMAT(High, \"0.00\") & \")\""
+  },
+  {
+    "name": "Title Quality",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Data quality headline. Checks with limits that passed in the latest run of each layer, against all checks of that run. Gold footnote rows only record counts and have no limits.",
+    "expression": "VAR LatestRuns =\n    ADDCOLUMNS(VALUES('Quality Checks'[Layer]), \"@Run\", CALCULATE(MAX('Quality Checks'[Run started at])))\nVAR LatestFilter = TREATAS(SELECTCOLUMNS(LatestRuns, \"Layer\", 'Quality Checks'[Layer], \"Run\", [@Run]), 'Quality Checks'[Layer], 'Quality Checks'[Run started at])\nVAR AllChecks = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter)\nVAR WithLimits = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS(NOT ISBLANK('Quality Checks'[Passed])))\nVAR Passed = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS('Quality Checks'[Passed] = TRUE()))\nRETURN\n    IF(\n        Passed = WithLimits,\n        \"All \" & FORMAT(WithLimits, \"#,0\") & \" checks with limits passed in the latest gate run, \" & FORMAT(AllChecks, \"#,0\") & \" checks in all\",\n        FORMAT(WithLimits - Passed, \"#,0\") & \" of \" & FORMAT(WithLimits, \"#,0\") & \" checks with limits failed in the latest gate run\"\n    )"
+  },
+  {
+    "name": "Subtitle Quality",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Data quality subtitle. When the latest run started, in UTC, and its checks by layer.",
+    "expression": "VAR LatestRuns =\n    ADDCOLUMNS(VALUES('Quality Checks'[Layer]), \"@Run\", CALCULATE(MAX('Quality Checks'[Run started at])))\nVAR LatestFilter = TREATAS(SELECTCOLUMNS(LatestRuns, \"Layer\", 'Quality Checks'[Layer], \"Run\", [@Run]), 'Quality Checks'[Layer], 'Quality Checks'[Run started at])\nVAR Bronze = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS('Quality Checks'[Layer] = \"bronze\"))\nVAR Silver = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS('Quality Checks'[Layer] = \"silver\"))\nVAR Gold = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS('Quality Checks'[Layer] = \"gold\"))\nVAR Counts = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS(ISBLANK('Quality Checks'[Passed])))\nRETURN\n    \"Latest run \" & FORMAT(MAXX(LatestRuns, [@Run]), \"yyyy-mm-dd hh:nn\") & \" UTC · \" & FORMAT(Bronze, \"0\") & \" bronze, \" & FORMAT(Silver, \"0\") & \" silver and \" & FORMAT(Gold, \"0\")\n        & \" gold checks · \" & FORMAT(Counts, \"0\") & \" gold rows are footnote counts with no limits · all years, all states\""
+  },
+  {
+    "name": "Title Forecast Range",
+    "tableName": "Metrics",
+    "displayFolder": "Titles",
+    "description": "Title of the forecast table on Event detail. It says when the event has no forecast and why.",
+    "expression": "IF(\n    CALCULATE(COUNTROWS(Forecasts)) > 0,\n    \"Forecast of remaining hours made 2 hours in, by model, against what happened\",\n    \"No forecast for this event. The forecast covers 2025 events still out 2 hours after they start (D-133)\"\n)"
+  },
+  {
+    "name": "Footnote Line",
+    "tableName": "Metrics",
+    "displayFolder": "Footnotes",
+    "description": "Short one-line version of Footnote Text for the footnote strip. The full notes show in the strip's tooltip.",
+    "expression": "VAR Lines =\n    {\n        ([Footnote Beryl], 1, \"[1] Beryl has no NOAA storm record, so it counts as unmatched.\"),\n        ([Footnote Unverified], 2, \"[2] Peak not trusted, set by a feed jump that several counties share (D-141, D-148).\"),\n        ([Footnote Puerto Rico], 3, \"[3] Puerto Rico by LUMA region, capped at the island total.\"),\n        ([Footnote Connecticut], 4, \"[4] Connecticut planning regions from 2025, counted once.\")\n    }\nVAR Joined = CONCATENATEX(FILTER(Lines, NOT ISBLANK([Value1])), [Value3], \"   \", [Value2], ASC)\nRETURN\n    IF(Joined = \"\", \"No footnote markers apply to this selection.\", Joined & \"   Hover for the full notes.\")"
+  },
+  {
+    "name": "Cohort Bar Color",
+    "tableName": "Metrics",
+    "displayFolder": "Colors",
+    "description": "Amber for the year with the most fixed cohort hours per 1,000 customers among the years shown, grey for the others.",
+    "expression": "VAR Worst = MAXX(ALLSELECTED(Years[Year]), [Fixed Cohort Hours per 1k])\nRETURN\n    IF([Fixed Cohort Hours per 1k] = Worst, \"#FFB000\", \"#6E7A88\")"
+  },
+  {
+    "name": "Event Month Color",
+    "tableName": "Metrics",
+    "displayFolder": "Colors",
+    "description": "Amber for the months that the drilled event covers, grey for the other months of the county history.",
+    "expression": "VAR EventStart = CALCULATE(MIN('Outage Events'[Event start date]), REMOVEFILTERS(Dates))\nVAR EventEnd = CALCULATE(MAX('Outage Events'[Event end date]), REMOVEFILTERS(Dates))\nRETURN\n    IF(MIN(Dates[Date]) <= EventEnd && MAX(Dates[Date]) >= EventStart, \"#FFB000\", \"#6E7A88\")"
+  },
+  {
+    "name": "County Customer Hours All Events",
+    "tableName": "Metrics",
+    "displayFolder": "Outages",
+    "formatString": "#,0",
+    "description": "Customer-hours lost over every event of the county or counties in the filters, ignoring the event filter, for the county history on Event detail.",
+    "expression": "VAR CountyCodes = CALCULATETABLE(VALUES('Outage Events'[FIPS code]), REMOVEFILTERS(Dates))\nRETURN\n    CALCULATE([Customer Hours Lost], REMOVEFILTERS('Outage Events'[Event ID]), CountyCodes)"
+  },
+  {
+    "name": "County Count Source",
+    "tableName": "Metrics",
+    "displayFolder": "Normalized",
+    "description": "MCC when the county's customer count comes from the EAGLE-I MCC file after the EIA check, so its rank depends on that choice (D-058).",
+    "expression": "VAR SourceName = SELECTEDVALUE(Counties[Denominator source])\nRETURN\n    IF(LEFT(SourceName, 3) = \"mcc\", \"MCC\")"
+  },
+  {
+    "name": "Forecast P50 Hours",
+    "tableName": "Metrics",
+    "displayFolder": "Forecast",
+    "formatString": "#,0.00",
+    "description": "p50 forecast hours for the picked target and model, for one event at a time in the forecast scatter. LightGBM when no model is picked.",
+    "expression": "VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], \"Remaining hours\") = \"Remaining hours\"\nVAR UseMain = NOT ISFILTERED(Forecasts[Model])\nVAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = \"lightgbm\")\nRETURN\n    IF(\n        IsRemaining,\n        CALCULATE(AVERAGE(Forecasts[Remaining P50]), KEEPFILTERS(PickedModels), KEEPFILTERS(Forecasts[Remaining observed] = TRUE())),\n        CALCULATE(\n            AVERAGE(Forecasts[T90 P50]),\n            KEEPFILTERS(PickedModels),\n            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),\n            KEEPFILTERS(Forecasts[T90 observed] = TRUE())\n        )\n    )"
+  },
+  {
+    "name": "Forecast Actual Hours",
+    "tableName": "Metrics",
+    "displayFolder": "Forecast",
+    "formatString": "#,0.00",
+    "description": "Actual hours for the picked target, for one event at a time in the forecast scatter, over the same events as Forecast P50 Hours.",
+    "expression": "VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], \"Remaining hours\") = \"Remaining hours\"\nVAR UseMain = NOT ISFILTERED(Forecasts[Model])\nVAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = \"lightgbm\")\nRETURN\n    IF(\n        IsRemaining,\n        CALCULATE(AVERAGE(Forecasts[Actual remaining hours]), KEEPFILTERS(PickedModels), KEEPFILTERS(Forecasts[Remaining observed] = TRUE())),\n        CALCULATE(\n            AVERAGE(Forecasts[Actual hours to T90]),\n            KEEPFILTERS(PickedModels),\n            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),\n            KEEPFILTERS(Forecasts[T90 observed] = TRUE())\n        )\n    )"
+  },
+  {
+    "name": "Forecast Importance Rise",
+    "tableName": "Metrics",
+    "displayFolder": "Forecast",
+    "formatString": "0.0000",
+    "description": "LightGBM permutation importance for the picked target, how much the mean log error grows when the feature is shuffled.",
+    "expression": "VAR Predicts = IF(SELECTEDVALUE('Forecast Target'[Target], \"Remaining hours\") = \"Remaining hours\", \"remaining\", \"t90\")\nRETURN\n    CALCULATE(SUM('Forecast Importance'[Log error rise]), KEEPFILTERS('Forecast Importance'[Predicts] = Predicts))"
+  },
+  {
+    "name": "Checks Passed Text",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "description": "Checks with limits that passed in the latest run of each layer, as passed of total, for the Data quality card.",
+    "expression": "VAR LatestRuns =\n    ADDCOLUMNS(VALUES('Quality Checks'[Layer]), \"@Run\", CALCULATE(MAX('Quality Checks'[Run started at])))\nVAR LatestFilter = TREATAS(SELECTCOLUMNS(LatestRuns, \"Layer\", 'Quality Checks'[Layer], \"Run\", [@Run]), 'Quality Checks'[Layer], 'Quality Checks'[Run started at])\nVAR WithLimits = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS(NOT ISBLANK('Quality Checks'[Passed])))\nVAR Passed = CALCULATE(COUNTROWS('Quality Checks'), LatestFilter, KEEPFILTERS('Quality Checks'[Passed] = TRUE()))\nRETURN\n    FORMAT(Passed, \"#,0\") & \" of \" & FORMAT(WithLimits, \"#,0\")"
+  },
+  {
+    "name": "Events Spans Dropout",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "formatString": "#,0",
+    "description": "Events that bridge a feed dropout (D-026, D-078).",
+    "expression": "CALCULATE([Events], KEEPFILTERS('Outage Events'[Spans dropout] = TRUE()))"
+  },
+  {
+    "name": "Events Spans Feed Gap",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "formatString": "#,0",
+    "description": "Events that bridge a nationwide collection gap (D-021).",
+    "expression": "CALCULATE([Events], KEEPFILTERS('Outage Events'[Spans feed gap] = TRUE()))"
+  },
+  {
+    "name": "Events Frozen Feed",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "formatString": "#,0",
+    "description": "Events whose feed repeated one reading for more than 24 hours, possible frozen feeds (D-044).",
+    "expression": "CALCULATE([Events], KEEPFILTERS('Outage Events'[Possible frozen feed] = TRUE()))"
+  },
+  {
+    "name": "Events Implausible",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "formatString": "#,0",
+    "description": "Events that hold implausible readings, more than twice the county's customers (D-028).",
+    "expression": "CALCULATE([Events], KEEPFILTERS('Outage Events'[Implausible readings] = TRUE()))"
+  },
+  {
+    "name": "Events Empty Slots",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "formatString": "#,0",
+    "description": "Events that hold empty 2025 readings, which add time but no customer-hours (D-103, D-104).",
+    "expression": "CALCULATE([Events], KEEPFILTERS('Outage Events'[Empty hours] > 0))"
+  },
+  {
+    "name": "Events Unverified",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "formatString": "#,0",
+    "description": "Events kept in every total but marked unverified, because their peak is set by a shared jump (D-141).",
+    "expression": "CALCULATE([Events], KEEPFILTERS('Outage Events'[Is unverified] = TRUE()))"
+  }
+]

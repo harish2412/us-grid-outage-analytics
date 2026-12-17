@@ -235,6 +235,19 @@ If the docs changed on purpose, update the CSV from the new docs, not from the q
 
 The theme is `powerbi/theme.json`, under View, Themes, Browse for themes. The page backgrounds are in `powerbi/backgrounds/`. `uv run python scripts/powerbi_backgrounds.py` redraws them and prints every card's position. The page layout is in `powerbi/dashboard_plan.md`.
 
+### Report pages
+
+I write the report pages with a small Node.js script instead of by hand. `powerbi/tools/gen.js` holds every page, visual, slicer and filter. `powerbi/tools/build.js` writes them into `powerbi/us_grid_outages.Report`, registers the theme, backgrounds and county maps, and writes the Reset bookmark. It needs Node.js and no packages.
+
+1. Save the report in Power BI Desktop first. A build over unsaved work in Desktop loses that work on the next reload.
+2. Run `node powerbi/tools/build.js` from the repo root. It rewrites only the pages it owns.
+3. Run `powerbi-report-author validate powerbi/us_grid_outages.Report` and fix any error.
+4. Reload the report in Desktop, check each page, then use File, Save as to the same pbip.
+
+Desktop saves the report files in its own format, with a newer schema version and extra slicer annotations. So a build right after a Desktop save shows many small changes in git that are only formatting. Commit what Desktop wrote after step 4.
+
+`powerbi/tools/measures.json` lists the report measures the pages use, such as the page titles, the color measures and the flag counts. I added them to the model in one transaction, so the model files are the source of truth now. A change to one of these measures goes into the model and into this file.
+
 ## Local runner
 
 `uv run python tasks.py pipeline` still runs the same SQL from my laptop, with the upload and compare steps. It is the fallback when the job cannot run.
