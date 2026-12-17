@@ -225,11 +225,17 @@ The report is the Power BI project `powerbi/us_grid_outages.pbip` (D-143 to D-14
 
 ### Measure checks
 
-`powerbi/measure_checks/` holds ten DAX queries, each with a CSV of the values it must return. Checks 01 to 09 copy their values from `docs/findings.md` and `docs/forecast_results.md` (D-144). Check 10 covers the numbers the redesign put on screen that no other check holds, such as the fixed cohort changes, the 2024 season stops and the labelled timeline months (D-151). Rerun them after a refresh, after an export, after changing a measure and after `check-findings` changed a published number.
+`powerbi/measure_checks/` holds ten DAX queries, each with a CSV of the values it must return. Checks 01 to 09 copy their values from `docs/findings.md` and `docs/forecast_results.md` (D-144). Check 10 covers the numbers on screen that no other check holds (D-151, D-161 to D-163). Those are the fixed cohort changes, the 2024 season stops, the labelled timeline months, the How long ranges and picks, each region's worst month, the worst day of each year, the Fiona shares, the similar outages card and the 12 utilities on the Utilities chart. Rerun them after a refresh, after an export, after changing a measure and after `check-findings` changed a published number.
 
-1. In Power BI Desktop open the DAX query view.
-2. Paste a `.dax` file and run it.
-3. Compare the result with the `.csv` of the same name. Every row and every value must match.
+With `powerbi/us_grid_outages.pbip` open in Power BI Desktop, run from the repo root
+
+```
+uv run python tasks.py check-pbi
+```
+
+It runs every `.dax` file against the open model with `powerbi/tools/run_checks.ps1`, writes each result to `build/pbi_checks/` and compares it with its CSV through `powerbi/tools/compare_checks.py` (D-164). Numbers must match within 1e-9 and text exactly. It prints one line per check and fails on any difference, naming the row and the column. It needs Windows and exactly one open Desktop, because the model only runs there. On any other system it stops with a message before it runs anything, and CI does not run it.
+
+To run one check by hand instead, open the DAX query view in Desktop, paste the `.dax` file, run it and compare the result with the `.csv` of the same name.
 
 If the docs changed on purpose, update the CSV of checks 01 to 09 from the new docs, not from the query result, then rerun the query. If a query differs and the docs did not change, the measure or the model is wrong.
 
@@ -239,7 +245,7 @@ Check 10 takes its expected values from the exports, never from the model. After
 uv run python -c "import duckdb, sys; duckdb.sql(open(sys.argv[1], encoding='utf-8').read()).write_csv(sys.argv[2])" powerbi/measure_checks/10_report_numbers.sql powerbi/measure_checks/10_report_numbers.csv
 ```
 
-A changed CSV means the data changed. Then run `10_report_numbers.dax` in Desktop and compare it with the new CSV, the same way as the other checks.
+A changed CSV means the data changed. Then run `tasks.py check-pbi` to compare the model with the new CSV.
 
 ### Report pages
 
@@ -250,13 +256,13 @@ I write the report pages with a small Node.js script instead of by hand (D-155).
 3. Close and reopen `powerbi/us_grid_outages.pbip` in Desktop, so Desktop reads the new files.
 4. Check each page, its help tooltip and its footnotes tooltip. Scores and open items go in `powerbi/review_notes.md`.
 
-A model change, such as a new measure, goes into the model in Desktop. After it I use File, Save as to the same pbip and check that the TMDL files changed. Then I run step 2 again, because the save also rewrites the page files in Desktop's own format. So git holds what build.js wrote. `powerbi/tools/measures.json` lists the report measures the pages use, and a change to one of them goes into the model and into that file.
+A model change, such as a new measure, goes into the model in Desktop. After it I use File, Save as to the same pbip and check that the TMDL files changed. Save as can write a second tool name into `PBI_ProTooling` in `powerbi/us_grid_outages.SemanticModel/definition/model.tmdl`. I set it back to `["DevMode"]` before I commit. Then I run step 2 again, because the save also rewrites the page files in Desktop's own format. So git holds what build.js wrote. `powerbi/tools/measures.json` lists the 59 report measures that the redesigns added or changed, copied from the model, and a change to one of them goes into the model and into that file.
 
 The theme is `powerbi/theme.json`. `node powerbi/tools/backgrounds.js` redraws `powerbi/backgrounds/daylight.svg` and the storm key `storm-legend.svg` from the constants in gen.js, and prints the contrast of every text color on the surfaces it uses. Run build.js after it to copy them into the report.
 
 The two hex maps on Overview come from `uv run python powerbi/maps/build_hex.py` (D-153) and the county maps from `uv run python powerbi/maps/build_maps.py` (D-150). build.js copies all five into the report.
 
-Final screenshots of the pages, cropped to the canvas, go in `powerbi/screenshots/`.
+Final screenshots of the pages, cropped to the canvas, go in `powerbi/screenshots/`. Before I take them I check that 2024 season opens on Beryl and Event detail on Allegheny, PA, the defaults in gen.js.
 
 ## Local runner
 

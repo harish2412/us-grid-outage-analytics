@@ -59,7 +59,7 @@ Every layer is plain SQL in `sql/databricks/`. The same files run in DuckDB for 
 | Forecast | LightGBM, XGBoost, scikit-learn |
 | Python | pandas, pyarrow, matplotlib, uv |
 | Checks and CI | ruff, sqlfluff, GitHub Actions |
-| BI | Power BI semantic model with DAX measure checks |
+| BI | Power BI report and semantic model, pages written by a Node.js script, DAX measure checks |
 
 ## Repository Structure
 
@@ -72,7 +72,7 @@ scripts/            downloads, runners, forecast, exports and charts
 tests/              pytest suite and the real data fixture
 data/reference/     lookup tables committed with the repo
 data/gold_exports/  summary exports for Power BI
-powerbi/            semantic model, theme, page backgrounds and measure checks
+powerbi/            report pages, page generator, semantic model, theme, maps, screenshots and measure checks
 docs/               decisions log, findings, case study, model card and runbook
 databricks.yml      the Databricks job
 tasks.py            the task runner
@@ -111,6 +111,7 @@ uv run python tasks.py <target> [<target> ...]
 | `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html`. It also writes `docs/data_dictionary.md` from the same docs. |
 | `forecast` | Trains the restoration forecast on 2022 to 2024, scores 2025 once and writes the predictions mart and `docs/forecast/` |
 | `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md`, the forecast docs or the findings below has changed |
+| `check-pbi` | Runs the ten Power BI measure checks against the model open in Power BI Desktop and compares each with its expected CSV. It needs Windows and an open Desktop, so it is not part of `all` and CI does not run it. |
 | `all` | Runs setup, download, test, pipeline, dbt-build, forecast, export and check-findings in that order |
 | `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
 
@@ -169,6 +170,39 @@ I answer six questions in `docs/findings.md`, with a table and a few insights ea
 ![Outage hours per 1,000 customers in the fixed cohort](docs/images/cohort_hours_per_1000.png)
 
 ![How long large outages last, by storm type](docs/images/restoration_by_storm.png)
+
+## Power BI Report
+
+The report `powerbi/us_grid_outages.pbip` has 11 pages. Each title states the finding with its number, and every number on screen is checked against DuckDB or the findings (see below). It uses only the visuals that ship with Power BI.
+
+![Overview page](powerbi/screenshots/01_overview.png)
+
+![Event detail page](powerbi/screenshots/05_event_detail.png)
+
+![2024 season page](powerbi/screenshots/02_2024_season.png)
+
+| Page | What it shows |
+|---|---|
+| [Overview](powerbi/screenshots/01_overview.png) | The four years on the fixed cohort, a hex map of the states, the monthly timeline and the ten largest events |
+| [Event detail](powerbi/screenshots/05_event_detail.png) | One event with its data quality flags, its county's 48 months, the forecast made two hours in and how it compares with similar outages |
+| [2024 season](powerbi/screenshots/02_2024_season.png) | Five storms of 2024 and the whole year, with a map zoomed to each storm's states and its daily losses |
+| [How long](powerbi/screenshots/10_how_long.png) | How long past outages lasted for a storm family, size and region, with a range only when 30 or more outages sit behind it |
+| [Storms](powerbi/screenshots/04_storms.png) | Restoration hours by storm type and what drives large outages in each region |
+| [Seasons](powerbi/screenshots/11_seasons.png) | Each region's customer-hours by month and a calendar of the worst days in one year |
+| [Hardest hit](powerbi/screenshots/03_hardest_hit.png) | County and state ranks of outage hours per 1,000 customers |
+| [Forecast](powerbi/screenshots/07_forecast.png) | How the restoration forecast scored on 2025, by storm type and by model |
+| [Utilities](powerbi/screenshots/06_utilities.png) | Utilities against their same-size peers on SAIDI, with and without major event days |
+| [Equity](powerbi/screenshots/08_equity.png) | Outage length by county social vulnerability |
+| [Data quality](powerbi/screenshots/09_data_quality.png) | The latest quality gate run, the fixed cohort and the data quality flags by year |
+
+To open it you need Power BI Desktop on Windows.
+
+1. Run `uv run python tasks.py export`. Git keeps the small summary CSVs but not the three large Parquet files.
+2. Open `powerbi/us_grid_outages.pbip`.
+3. Under Transform data, Edit parameters, set `ExportFolder` to the full path of `data/gold_exports` in your clone.
+4. Refresh.
+
+I write the pages with a small Node.js script, `powerbi/tools/gen.js`, instead of by hand, and `powerbi/dashboard_plan.md` is its readable copy. `powerbi/measure_checks/` holds ten DAX queries with the values they must return. With the report open, `uv run python tasks.py check-pbi` runs them all against the model and fails on any difference. `powerbi/review_notes.md` has my review scores and what is left, and `docs/runbook.md` the full steps.
 
 ## Known Limitations
 

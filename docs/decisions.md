@@ -2289,3 +2289,92 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - The largest event card on 2024 season uses 16 pt text with wrap, so "Terrebonne, LA" fits.
 - **Why:** Writing pages from one script keeps the grid, colors and chip states the same on every page, and a rebuild after a model change takes seconds. The duplicate name check exists because two visuals with one name share a folder, and the later one silently replaced the first. That is how the Data quality flags table once went missing.
 - **Rows affected:** none.
+
+## D-156: Utility and state as the key of the worst 12 chart
+
+- **What:**
+  - A column `Utility Reliability[Utility and state]` joins the utility name and the state, for example "Appalachian Power Co (VA)". It drops the " - (TN)" style suffix that EIA adds to some names, since the state follows anyway.
+  - The Utilities chart of the 12 large utilities furthest above their peer median, and its Top N filter, rank on that column instead of the utility name.
+  - Labels sit only on the darker bar with major event days, on a white background. The value without major event days is in the tooltip and the table.
+  - The headline starts "Of utilities with 100,000+ customers", since the table below includes small utilities with far higher ratios.
+- **Why:** The independent review (`powerbi/review_16d.md`, A1) found that the Top N filter worked the ratio out per utility name. For a utility that reports in several states the ratio is blank at that level, so the chart dropped Appalachian Power Co in Virginia (6.09) and West Virginia (5.65), Avista Corp in Idaho (5.31) and Indiana Michigan Power Co in Michigan (5.09). Name and state is unique in every year, with as many rows as utility number and state.
+- **Rows affected:** none in the data. The chart now runs from Great Lakes Energy Coop (MI) at 24.02 to Consumers Energy Co (MI) at 3.78, and all 12 rows are in measure check 10 (D-164).
+
+## D-157: Event detail takes only the event ID from a drill-through
+
+- **What:**
+  - The drill-through on Event detail no longer keeps all filters. Only the Event ID passes.
+  - `County Customer Hours All Events` removes every filter, then keeps the event's county and the month on the axis. So the county history holds even if another filter slips through.
+- **Why:** A drill-through kept every filter of the source row by default, including its event start and the year chip. After a drill from Overview the chart titled "by month, 2022 to 2025" showed one month for Los Angeles instead of 48 (review A2).
+- **Rows affected:** none. A DAX query gives 48 months for Los Angeles with and without a filter on its event start. The click itself is in `powerbi/review_notes.md` under the interactions I could not see.
+
+## D-158: Headlines and words that follow the selection
+
+- **What:**
+  - `Selected Region Text` notices a filter on any state column, so a click on the Texas hex reads "in Texas". `Title Hardest Hit` says "had" instead of "lost the most" when one county is picked. `Title Forecast` names a storm type picked on the dot chart.
+  - The Storms headline skips unmatched outages, as the findings table does. The event table title names the pick, for example "Ten largest events, 2024".
+  - Display columns give readable names. `Storm Types[Storm type name]` reads "Unmatched, no NOAA record" for unmatched outages, and `Forecasts[Model name]` reads Baseline, LightGBM, Random forest, Ridge and XGBoost AFT. The model chips and tables use them.
+  - Equity says "most vulnerable" and "least vulnerable" and "Quartile 1 to 4" instead of Q1 and Q4. Question numbers and decision IDs moved out of subtitles into footers. The flag column on Data quality reads "Empty slots (2025 data)".
+  - The Overview subtitle says the card bars and change lines keep the same 3,001 counties. The Forecast card value and the Data quality subtitle no longer cut off.
+- **Why:** The review found three headlines that kept their national wording after a click had narrowed the number, and a headline that read wider than its scope (B1, B2). Q4 meant a quartile on one page and a question on another (C1).
+- **Rows affected:** none. The review records the DAX results before and after, for example "2024 was the worst year in Texas, 20,795.5 hours per 1,000 customers, 8.48 times 2022" after a hex click.
+
+## D-159: Colors that pass contrast and keep their meaning
+
+- **What:**
+  - Heat bin 4 is `#E3722C` instead of `#D5621C`, in the `Heat Legend` table and in `HEAT` in gen.js. Dark text on it reaches 4.71 to 1.
+  - The forecast calibration grid uses its own teal ramp, `TEAL` in gen.js, from `#F2F3F5` to `#0F766E`. Cells at 30% or more of their row take white text.
+  - The NOAA storm card on Event detail writes the storm name in dark text, with the family icon in color at its left.
+  - The forecast table on Event detail has no data bars.
+- **Why:** Dark text on the old bin 4 reached only 3.93 to 1 (review D1). Of the lighter and darker shades I tested, `#E3722C` keeps the larger step to its neighbours under simulated color blindness. On the grid the darkest cells sit on the diagonal, where the forecast was right, so the outage palette read as bad news there (B4). Three family colors sit at the 3 to 1 floor as text (D3). The Ridge p90 of 5,021.25 hours set the bar scale and left the other models as slivers (B5).
+- **Rows affected:** none. `node powerbi/tools/backgrounds.js` prints every pair and reports none under its target.
+
+## D-160: The 2024 season map and daily chart follow the stop
+
+- **What:**
+  - The county map zooms on its own data. `Story Heat Color` is blank outside the picked stop's states, so the map shows Texas for Beryl and the Southeast for Helene.
+  - Two measures, `Story Axis Start` and `Story Axis End`, set the range of the daily chart's date axis. A stop shorter than a week gets two empty days on each side. Whole year keeps 1 January to 31 December. The subtitle and the help say the empty days fall outside the stop.
+  - The Largest event card now comes before Explained by a NOAA storm in the tab order, as on screen.
+- **Why:** A date axis labels hours when it spans two days, so Beryl read "Jul 08, 12" (review F2). The review proposed a category axis with a small minimum width. I built and tested it. Power BI keeps each category about 18 pixels wide whatever the setting, so Whole year showed only January and a scroll bar. A week or more on a date axis gives day labels, and Debby, Beryl and Whole year all read by day or month on screen. The `Dates[Day label]` column I added for the category axis went with it.
+- **Rows affected:** none.
+
+## D-161: How long, a page of past restoration times
+
+- **What:**
+  - A page after Storms. A reader picks one storm family, one outage size and any regions, and four cards give how long past outages like that lasted. They show the 10th percentile, the median and the 90th percentile of duration, and the median hours from the peak until 90% of the peak customers were back (T90).
+  - A card shows a number only when 30 or more usable past outages sit behind it, or 30 usable T90 values for the T90 card. Below that it says "Too few past outages to estimate", and the line under the cards gives the count. The duration band chart is empty under 30 as well.
+  - Outage size is peak customers out, under 1,000, 1,000 to 10,000, 10,000 to 100,000 and 100,000 or more. Duration bands run from under 1 hour to 4 days or more. Both are columns of `Outage Events` with a hidden sort order.
+  - A table lists the 15 longest usable outages of the pick, and a right-click opens one in Event detail.
+  - The subtitle and the help say the page describes past outages, not a forecast for one outage.
+  - The page is called How long in the navigation. "What to expect" does not fit, since eleven buttons leave about 72 pixels each.
+- **Why:** A range resting on a handful of events would look more certain than it is, so I set the floor at 30. Usable outages follow the findings rule and leave out possible frozen feeds and events with empty 2025 slots (D-044, D-103, D-104). Duration ends when the county falls back under its event threshold (D-038), and the page says so.
+- **Rows affected:** none. All outages give 634,019 usable past outages, 0.25, 1.50 and 6.75 hours and a T90 of 1.50 hours. These, the eight band shares, the 15 longest and four sample picks are in check 10.
+
+## D-162: Seasons, a page of months and days
+
+- **What:**
+  - Small multiples, one panel per census region. Each panel stacks the region's customer-hours by month and storm family as a share of the region's four years, so the panels compare on one scale.
+  - A calendar for one picked year below it. Rows are months, columns days 1 to 31, and each cell gives millions of customer-hours of outages that started that day, colored on a new `Heat Legend` metric, customer-hours per day. A dot means under 1 million and 0 means no outage.
+  - The headline names each region's worst month, and the calendar title names the worst day of the picked year and regions. Region chips change both views and the year chip only the calendar.
+- **Why:** The other pages answer where and which storm, but not when in the year. Four years is a short record, so the subtitle says one storm can own a month and gives Fiona as the example.
+- **Rows affected:** none. Check 10 holds each region's worst month and its share, from South September at 31.2% to Territory September at 50.2%, the worst day of each year with 359.0 million on 27 September 2024, and the Fiona share. Events that started from 17 to 30 September 2022 hold 85.1% of the Territory's September customer-hours, and 83.4% of its large outage thunderstorm customer-hours. That second share backs the new note on the Storms region chart.
+
+## D-163: Against similar outages, and the Event detail layout
+
+- **What:**
+  - A card on Event detail gives the share of usable past outages of the same storm family and outage size that ended sooner than this one. When fewer than 30 share the family, it compares by size alone and says how many shared the family. It compares nothing when the event itself has a possible frozen feed or empty 2025 slots, or when fewer than 30 peers exist.
+  - The peak check is a wrapped one-column table under a Peak check heading, sized for the longest reason, which runs to seven lines for San Bernardino. A card title stops at three lines and a card value at fewer, while a table row grows with its text.
+  - The forecast table shrank to its five rows and lists models by display name.
+- **Why:** The review found empty space and a cut reason on Event detail (F5, C4). The card fills the space with a question a reader asks of one event, whether it was unusual for its kind.
+- **Rows affected:** none. Allegheny is longer than 72.1% of 111 past outages of 100,000 or more customers, of which only 27 were thunderstorm outages. Lee, FL is longer than 94.3% of 35 tropical storm outages of that size. Los Angeles in January 2025 is not compared. All three are in check 10.
+
+## D-164: The measure checks from one command
+
+- **What:**
+  - `powerbi/tools/run_checks.ps1` finds the one Analysis Services engine that Power BI Desktop runs, reads its port and loads the query client that ships with Desktop. It runs every `.dax` file in `powerbi/measure_checks/` and writes each result to `build/pbi_checks/`.
+  - `powerbi/tools/compare_checks.py` compares each result with the expected CSV of the same name, numbers within 1e-9 and text exactly. It prints one line per check and exits with 1 on any difference.
+  - `uv run python tasks.py check-pbi` runs both. On any system but Windows it stops before anything runs and says why. CI does not run it. Two tests cover the comparer and that stop.
+  - Check 10 grew from 65 to 187 rows with the numbers of D-156 and D-160 to D-163, all computed with DuckDB on the exports.
+  - `powerbi/tools/measures.json` now holds the 59 report measures that the redesigns added or changed, copied from the model. `Event Month Color` there still had the old amber and grey of the dark theme.
+- **Why:** Running ten queries by hand and comparing by eye took long enough that it was skipped. The checks need the model that only Desktop holds, so they cannot run in CI.
+- **Rows affected:** none. All ten checks match in 318 rows. A copy of the expected files with one value changed fails with the row named.
