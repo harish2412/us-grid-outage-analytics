@@ -3,11 +3,11 @@
   "name": "308c2fcd2cd53aabe094",
   "position": {
     "x": 32,
-    "y": 60,
-    "z": 102000,
-    "height": 24,
-    "width": 1040,
-    "tabOrder": 102000
+    "y": 54,
+    "z": 187000,
+    "height": 26,
+    "width": 976,
+    "tabOrder": 187000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,11 +19,11 @@
               {
                 "textRuns": [
                   {
-                    "value": "All years and all states. No slicers, these are the fixed results of Q6",
+                    "value": "Do more vulnerable counties wait longer for power? All years and all states, the fixed results of Q6",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
-                      "fontSize": "10pt",
-                      "color": "#9AA5B1"
+                      "fontSize": "11pt",
+                      "color": "#52606D"
                     }
                   }
                 ],
@@ -140,7 +140,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'The scope the page covers.'"
+                  "Value": "'What the page covers.'"
                 }
               }
             }
@@ -151,6 +151,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

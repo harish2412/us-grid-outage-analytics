@@ -3,11 +3,11 @@
   "name": "285ab87489d4dfca43ac",
   "position": {
     "x": 32,
-    "y": 60,
-    "z": 84000,
-    "height": 24,
-    "width": 1040,
-    "tabOrder": 84000
+    "y": 54,
+    "z": 163000,
+    "height": 26,
+    "width": 976,
+    "tabOrder": 163000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,11 +19,11 @@
               {
                 "textRuns": [
                   {
-                    "value": "2025 test set, clean events, predictions made 2 hours into each outage. Trained on 2022 and 2023, calibrated on 2024 (D-136)",
+                    "value": "How long will this outage last? Forecasts made 2 hours into each clean 2025 outage. Trained on 2022 and 2023, calibrated on 2024 (D-136)",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
-                      "fontSize": "10pt",
-                      "color": "#9AA5B1"
+                      "fontSize": "11pt",
+                      "color": "#52606D"
                     }
                   }
                 ],
@@ -140,7 +140,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'The scope the page covers.'"
+                  "Value": "'What the page covers.'"
                 }
               }
             }
@@ -151,6 +151,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

@@ -3,11 +3,11 @@
   "name": "eea72cc3f6cb20cab06f",
   "position": {
     "x": 32,
-    "y": 108,
-    "z": 55000,
+    "y": 96,
+    "z": 114000,
     "height": 40,
-    "width": 120,
-    "tabOrder": 55000
+    "width": 104,
+    "tabOrder": 114000
   },
   "visual": {
     "visualType": "actionButton",
@@ -29,7 +29,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Back'"
+                  "Value": "'‹ Back'"
                 }
               }
             },
@@ -52,7 +52,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -82,20 +82,6 @@
               }
             }
           }
-        },
-        {
-          "properties": {
-            "placement": {
-              "expr": {
-                "Literal": {
-                  "Value": "'left'"
-                }
-              }
-            }
-          },
-          "selector": {
-            "id": "default"
-          }
         }
       ],
       "fill": [
@@ -117,15 +103,47 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#1C2430'"
+                      "Value": "'#FFFFFF'"
                     }
                   }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
                 }
               }
             }
           },
           "selector": {
             "id": "default"
+          }
+        },
+        {
+          "properties": {
+            "fillColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#F1EFE9'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "hover"
           }
         }
       ],
@@ -148,7 +166,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#3A4552'"
+                      "Value": "'#E4E0D8'"
                     }
                   }
                 }
@@ -157,6 +175,24 @@
           },
           "selector": {
             "id": "default"
+          }
+        },
+        {
+          "properties": {
+            "lineColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#0F766E'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "hover"
           }
         }
       ],
@@ -301,7 +337,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Go back to the page you came from.'"
+                  "Value": "'Go back to the page you came from. In Power BI Desktop hold Ctrl and click.'"
                 }
               }
             }
@@ -312,6 +348,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

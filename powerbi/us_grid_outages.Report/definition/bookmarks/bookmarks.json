@@ -3,6 +3,18 @@
   "items": [
     {
       "name": "1d71ee62f4d01d692b61"
+    },
+    {
+      "name": "fb1427dbe0f0eb48e0f5",
+      "displayName": "2024 season",
+      "children": [
+        "ea87ccdb25753e35ae5e",
+        "bd36429fc4d2a3b80468",
+        "78cb38f73b6d4b730baf",
+        "343883cc7bb05f07c5f2",
+        "1d32c263c4dd96311c27",
+        "bc1ef0e7ca4d2308091b"
+      ]
     }
   ]
 }

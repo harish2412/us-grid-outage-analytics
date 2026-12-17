@@ -14,7 +14,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#0B0F14'"
+                    "Value": "'#F6F4EF'"
                   }
                 }
               }
@@ -32,7 +32,7 @@
               "name": {
                 "expr": {
                   "Literal": {
-                    "Value": "'07_equity.svg'"
+                    "Value": "'daylight.svg'"
                   }
                 }
               },
@@ -41,7 +41,7 @@
                   "ResourcePackageItem": {
                     "PackageName": "RegisteredResources",
                     "PackageType": 1,
-                    "ItemName": "07_equity.svg"
+                    "ItemName": "daylight.svg"
                   }
                 }
               },
@@ -65,7 +65,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#0B0F14'"
+                    "Value": "'#F6F4EF'"
                   }
                 }
               }
@@ -84,12 +84,30 @@
     "outspacePane": [
       {
         "properties": {
+          "checkboxAndApplyColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#0F766E'"
+                  }
+                }
+              }
+            }
+          },
+          "fontFamily": {
+            "expr": {
+              "Literal": {
+                "Value": "'Segoe UI'"
+              }
+            }
+          },
           "backgroundColor": {
             "solid": {
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#10161D'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }
@@ -100,7 +118,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#E8EDF2'"
+                    "Value": "'#1F2933'"
                   }
                 }
               }
@@ -118,7 +136,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#2A333E'"
+                    "Value": "'#E4E0D8'"
                   }
                 }
               }
@@ -129,27 +147,9 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#1C2430'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
-              }
-            }
-          },
-          "checkboxAndApplyColor": {
-            "solid": {
-              "color": {
-                "expr": {
-                  "Literal": {
-                    "Value": "'#FFB000'"
-                  }
-                }
-              }
-            }
-          },
-          "fontFamily": {
-            "expr": {
-              "Literal": {
-                "Value": "'Segoe UI'"
               }
             }
           }
@@ -164,7 +164,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#151B23'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }
@@ -175,7 +175,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#E8EDF2'"
+                    "Value": "'#1F2933'"
                   }
                 }
               }
@@ -193,7 +193,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#2A333E'"
+                    "Value": "'#E4E0D8'"
                   }
                 }
               }
@@ -204,7 +204,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#1C2430'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }
@@ -222,7 +222,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#151B23'"
+                    "Value": "'#E3F2EF'"
                   }
                 }
               }
@@ -233,7 +233,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#E8EDF2'"
+                    "Value": "'#1F2933'"
                   }
                 }
               }
@@ -251,7 +251,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#2A333E'"
+                    "Value": "'#E4E0D8'"
                   }
                 }
               }
@@ -262,7 +262,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#1C2430'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }

@@ -2,12 +2,12 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "07f034404cf75d5530e8",
   "position": {
-    "x": 656,
-    "y": 312,
-    "z": 64000,
-    "height": 348,
-    "width": 1232,
-    "tabOrder": 64000
+    "x": 568,
+    "y": 288,
+    "z": 136000,
+    "height": 400,
+    "width": 1320,
+    "tabOrder": 136000
   },
   "visual": {
     "visualType": "columnChart",
@@ -23,27 +23,12 @@
                       "Entity": "Dates"
                     }
                   },
-                  "Property": "Year"
+                  "Property": "Month start"
                 }
               },
-              "queryRef": "Dates.Year",
-              "nativeQueryRef": "Year",
-              "active": true
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Dates"
-                    }
-                  },
-                  "Property": "Month"
-                }
-              },
-              "queryRef": "Dates.Month",
-              "nativeQueryRef": "Month",
-              "active": true
+              "queryRef": "Dates.Month start",
+              "nativeQueryRef": "Month start",
+              "displayName": "Month"
             }
           ]
         },
@@ -84,7 +69,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -136,7 +121,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -175,7 +160,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#2A333E'"
+                      "Value": "'#E9ECEF'"
                     }
                   }
                 }
@@ -237,7 +222,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -315,7 +300,25 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
                 }
               }
             }
@@ -328,7 +331,32 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#E4E0D8'"
+                    }
+                  }
+                }
+              }
+            },
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "width": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
                 }
               }
             }
@@ -341,7 +369,67 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#1F2933'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "92D"
+                }
+              }
+            },
+            "position": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Outer'"
+                }
+              }
+            },
+            "preset": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Custom'"
+                }
+              }
+            },
+            "shadowSpread": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
+                }
+              }
+            },
+            "shadowBlur": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
+                }
+              }
+            },
+            "angle": {
+              "expr": {
+                "Literal": {
+                  "Value": "90D"
+                }
+              }
+            },
+            "shadowDistance": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
                 }
               }
             }
@@ -361,14 +449,14 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Customer-hours in the same county by month, 2022 to 2025'"
+                  "Value": "'Customer-hours in this county by month, 2022 to 2025'"
                 }
               }
             },
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "14D"
+                  "Value": "12D"
                 }
               }
             },
@@ -384,7 +472,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -420,7 +508,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'The months of this event are in amber. Every event in the county counts'"
+                  "Value": "'Teal months hold this event, slate months are the county''s other outages'"
                 }
               }
             },
@@ -443,7 +531,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -472,7 +560,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Monthly customer-hours lost in the county of the drilled event across four years, with the event months highlighted.'"
+                  "Value": "'Monthly customer-hours lost in the county of the event across four years, with the event months in teal.'"
                 }
               }
             }

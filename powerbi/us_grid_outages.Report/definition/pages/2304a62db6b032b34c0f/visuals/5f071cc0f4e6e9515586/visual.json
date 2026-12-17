@@ -3,11 +3,11 @@
   "name": "5f071cc0f4e6e9515586",
   "position": {
     "x": 32,
-    "y": 668,
-    "z": 122000,
-    "height": 300,
+    "y": 664,
+    "z": 211000,
+    "height": 304,
     "width": 1856,
-    "tabOrder": 122000
+    "tabOrder": 211000
   },
   "visual": {
     "visualType": "tableEx",
@@ -15,6 +15,21 @@
       "queryState": {
         "Values": {
           "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Metrics"
+                    }
+                  },
+                  "Property": "Check Status Icon"
+                }
+              },
+              "queryRef": "Metrics.Check Status Icon",
+              "nativeQueryRef": "Check Status Icon",
+              "displayName": "Result"
+            },
             {
               "field": {
                 "Column": {
@@ -156,20 +171,6 @@
                       "Entity": "Quality Checks"
                     }
                   },
-                  "Property": "Passed"
-                }
-              },
-              "queryRef": "Quality Checks.Passed",
-              "nativeQueryRef": "Passed"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Quality Checks"
-                    }
-                  },
                   "Property": "Description"
                 }
               },
@@ -203,7 +204,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -214,7 +215,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#151B23'"
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -252,7 +253,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -263,7 +264,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#151B23'"
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -274,7 +275,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -285,7 +286,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#1A212B'"
+                      "Value": "'#FAF9F6'"
                     }
                   }
                 }
@@ -313,6 +314,36 @@
               }
             }
           }
+        },
+        {
+          "properties": {
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Metrics"
+                        }
+                      },
+                      "Property": "Check Status Color"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Metrics.Check Status Icon",
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ]
+          }
         }
       ],
       "grid": [
@@ -337,7 +368,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#2A333E'"
+                      "Value": "'#E9ECEF'"
                     }
                   }
                 }
@@ -355,9 +386,16 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#2A333E'"
+                      "Value": "'#E9ECEF'"
                     }
                   }
+                }
+              }
+            },
+            "imageHeight": {
+              "expr": {
+                "Literal": {
+                  "Value": "16D"
                 }
               }
             }
@@ -419,7 +457,25 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
                 }
               }
             }
@@ -432,7 +488,32 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#E4E0D8'"
+                    }
+                  }
+                }
+              }
+            },
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "width": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
                 }
               }
             }
@@ -445,7 +526,67 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#1F2933'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "92D"
+                }
+              }
+            },
+            "position": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Outer'"
+                }
+              }
+            },
+            "preset": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Custom'"
+                }
+              }
+            },
+            "shadowSpread": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
+                }
+              }
+            },
+            "shadowBlur": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
+                }
+              }
+            },
+            "angle": {
+              "expr": {
+                "Literal": {
+                  "Value": "90D"
+                }
+              }
+            },
+            "shadowDistance": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
                 }
               }
             }
@@ -472,7 +613,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "14D"
+                  "Value": "12D"
                 }
               }
             },
@@ -488,7 +629,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -524,7 +665,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Sorted by layer. 56 gold rows are footnote counts with no limits and are not listed'"
+                  "Value": "'Footnote counts with no limits are not listed'"
                 }
               }
             },
@@ -547,7 +688,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -576,7 +717,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Every quality check with limits from the latest run, with its value, limits and result.'"
+                  "Value": "'Every quality check with limits from the latest run, with its result, value and limits.'"
                 }
               }
             }
@@ -587,6 +728,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

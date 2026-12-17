@@ -14,7 +14,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#0B0F14'"
+                    "Value": "'#F6F4EF'"
                   }
                 }
               }
@@ -32,7 +32,7 @@
               "name": {
                 "expr": {
                   "Literal": {
-                    "Value": "'02_where_it_hits_hardest.svg'"
+                    "Value": "'daylight.svg'"
                   }
                 }
               },
@@ -41,7 +41,7 @@
                   "ResourcePackageItem": {
                     "PackageName": "RegisteredResources",
                     "PackageType": 1,
-                    "ItemName": "02_where_it_hits_hardest.svg"
+                    "ItemName": "daylight.svg"
                   }
                 }
               },
@@ -65,7 +65,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#0B0F14'"
+                    "Value": "'#F6F4EF'"
                   }
                 }
               }
@@ -84,12 +84,30 @@
     "outspacePane": [
       {
         "properties": {
+          "checkboxAndApplyColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#0F766E'"
+                  }
+                }
+              }
+            }
+          },
+          "fontFamily": {
+            "expr": {
+              "Literal": {
+                "Value": "'Segoe UI'"
+              }
+            }
+          },
           "backgroundColor": {
             "solid": {
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#10161D'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }
@@ -100,7 +118,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#E8EDF2'"
+                    "Value": "'#1F2933'"
                   }
                 }
               }
@@ -118,7 +136,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#2A333E'"
+                    "Value": "'#E4E0D8'"
                   }
                 }
               }
@@ -129,27 +147,9 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#1C2430'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
-              }
-            }
-          },
-          "checkboxAndApplyColor": {
-            "solid": {
-              "color": {
-                "expr": {
-                  "Literal": {
-                    "Value": "'#FFB000'"
-                  }
-                }
-              }
-            }
-          },
-          "fontFamily": {
-            "expr": {
-              "Literal": {
-                "Value": "'Segoe UI'"
               }
             }
           }
@@ -164,7 +164,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#151B23'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }
@@ -175,7 +175,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#E8EDF2'"
+                    "Value": "'#1F2933'"
                   }
                 }
               }
@@ -193,7 +193,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#2A333E'"
+                    "Value": "'#E4E0D8'"
                   }
                 }
               }
@@ -204,7 +204,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#1C2430'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }
@@ -222,7 +222,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#151B23'"
+                    "Value": "'#E3F2EF'"
                   }
                 }
               }
@@ -233,7 +233,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#E8EDF2'"
+                    "Value": "'#1F2933'"
                   }
                 }
               }
@@ -251,7 +251,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#2A333E'"
+                    "Value": "'#E4E0D8'"
                   }
                 }
               }
@@ -262,7 +262,7 @@
               "color": {
                 "expr": {
                   "Literal": {
-                    "Value": "'#1C2430'"
+                    "Value": "'#FFFFFF'"
                   }
                 }
               }
@@ -274,5 +274,306 @@
         }
       }
     ]
-  }
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "Filter7a2f80b0cb2f5b2910204ca1",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Heat Legend"
+              }
+            },
+            "Property": "Metric"
+          }
+        },
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "t",
+              "Entity": "Heat Legend",
+              "Type": 0
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "t"
+                          }
+                        },
+                        "Property": "Metric"
+                      }
+                    }
+                  ],
+                  "Values": [
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'Outage hours per 1,000 customers'"
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "howCreated": "User",
+        "isHiddenInViewMode": true
+      }
+    ]
+  },
+  "visualInteractions": [
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "867d0ca5ec3f23ae30ac",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "4f3b3f2e358bc8ecf8d1",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "786f91c920f1e438ce7b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "0fc202ff4e61ac5a8d8e",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "588154c7e5f7c71dc190",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "27aecaab9522311aaa94",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "be6b1f3df308ef14571a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "10a68ba1b13ba3ed6db4",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "7fd184a2606a5f02b948",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "d4903f31974b51344407",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "e252fc350f2bb45e5576",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "fbcda6380e4a45584b5c",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "1dfc34009ee2c83f96c9",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "c829e41163e078e09b60",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "05457ec0b15a37774274",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "0296a1fb2ca97da03e0c",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "771c8f31f987870ce00d",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "6548dcd0fcf8140da442",
+      "type": "NoFilter"
+    },
+    {
+      "source": "2872d4277fe42ad0627a",
+      "target": "5b1b2038d4adf3ae689a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "867d0ca5ec3f23ae30ac",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "4f3b3f2e358bc8ecf8d1",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "786f91c920f1e438ce7b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "0fc202ff4e61ac5a8d8e",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "588154c7e5f7c71dc190",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "27aecaab9522311aaa94",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "be6b1f3df308ef14571a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "10a68ba1b13ba3ed6db4",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "7fd184a2606a5f02b948",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "d4903f31974b51344407",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "2872d4277fe42ad0627a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "fbcda6380e4a45584b5c",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "1dfc34009ee2c83f96c9",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "c829e41163e078e09b60",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "05457ec0b15a37774274",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "0296a1fb2ca97da03e0c",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "771c8f31f987870ce00d",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "6548dcd0fcf8140da442",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e252fc350f2bb45e5576",
+      "target": "5b1b2038d4adf3ae689a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "fbcda6380e4a45584b5c",
+      "target": "2872d4277fe42ad0627a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "fbcda6380e4a45584b5c",
+      "target": "e252fc350f2bb45e5576",
+      "type": "NoFilter"
+    },
+    {
+      "source": "1dfc34009ee2c83f96c9",
+      "target": "2872d4277fe42ad0627a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "1dfc34009ee2c83f96c9",
+      "target": "e252fc350f2bb45e5576",
+      "type": "NoFilter"
+    },
+    {
+      "source": "c829e41163e078e09b60",
+      "target": "2872d4277fe42ad0627a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "c829e41163e078e09b60",
+      "target": "e252fc350f2bb45e5576",
+      "type": "NoFilter"
+    },
+    {
+      "source": "05457ec0b15a37774274",
+      "target": "2872d4277fe42ad0627a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "05457ec0b15a37774274",
+      "target": "e252fc350f2bb45e5576",
+      "type": "NoFilter"
+    },
+    {
+      "source": "0296a1fb2ca97da03e0c",
+      "target": "2872d4277fe42ad0627a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "0296a1fb2ca97da03e0c",
+      "target": "e252fc350f2bb45e5576",
+      "type": "NoFilter"
+    }
+  ]
 }

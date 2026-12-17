@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "72248516f991499dc2e7",
   "position": {
     "x": 32,
-    "y": 312,
-    "z": 95000,
+    "y": 344,
+    "z": 176000,
     "height": 400,
-    "width": 1232,
-    "tabOrder": 95000
+    "width": 1076,
+    "tabOrder": 176000
   },
   "visual": {
     "visualType": "lineChart",
@@ -28,27 +28,7 @@
               },
               "queryRef": "Forecasts.Storm type so far",
               "nativeQueryRef": "Storm type so far",
-              "active": true,
               "displayName": "Storm type so far"
-            }
-          ]
-        },
-        "Tooltips": {
-          "projections": [
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Metrics"
-                    }
-                  },
-                  "Property": "Forecast Events"
-                }
-              },
-              "queryRef": "Metrics.Forecast Events",
-              "nativeQueryRef": "Forecast Events",
-              "displayName": "Events"
             }
           ]
         },
@@ -67,7 +47,7 @@
               },
               "queryRef": "Metrics.Forecast p90 Coverage",
               "nativeQueryRef": "Forecast p90 Coverage",
-              "displayName": "Own calibration"
+              "displayName": "Own calibration per storm type"
             },
             {
               "field": {
@@ -83,6 +63,25 @@
               "queryRef": "Metrics.Forecast p90 Coverage One Shift",
               "nativeQueryRef": "Forecast p90 Coverage One Shift",
               "displayName": "One calibration for all"
+            }
+          ]
+        },
+        "Tooltips": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Metrics"
+                    }
+                  },
+                  "Property": "Forecast Events"
+                }
+              },
+              "queryRef": "Metrics.Forecast Events",
+              "nativeQueryRef": "Forecast Events",
+              "displayName": "Outages"
             }
           ]
         }
@@ -122,7 +121,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -131,7 +130,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "10D"
+                  "Value": "9D"
                 }
               }
             },
@@ -174,7 +173,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -213,7 +212,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#2A333E'"
+                      "Value": "'#E9ECEF'"
                     }
                   }
                 }
@@ -244,7 +243,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#334E68'"
                     }
                   }
                 }
@@ -262,7 +261,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#6E7A88'"
+                      "Value": "'#7A93AB'"
                     }
                   }
                 }
@@ -323,7 +322,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -360,6 +359,17 @@
                   "Value": "'Above'"
                 }
               }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#334E68'"
+                    }
+                  }
+                }
+              }
             }
           },
           "selector": {
@@ -368,21 +378,10 @@
         },
         {
           "properties": {
-            "labelPosition": {
+            "show": {
               "expr": {
                 "Literal": {
-                  "Value": "'Under'"
-                }
-              }
-            },
-            "color": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Literal": {
-                      "Value": "'#9AA5B1'"
-                    }
-                  }
+                  "Value": "false"
                 }
               }
             }
@@ -414,7 +413,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -459,7 +458,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#FFB000'"
+                      "Value": "'#0F766E'"
                     }
                   }
                 }
@@ -512,7 +511,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#FFB000'"
+                      "Value": "'#0F766E'"
                     }
                   }
                 }
@@ -566,7 +565,25 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
                 }
               }
             }
@@ -579,7 +596,32 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#E4E0D8'"
+                    }
+                  }
+                }
+              }
+            },
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
+                }
+              }
+            },
+            "width": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
                 }
               }
             }
@@ -592,7 +634,67 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#1F2933'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "92D"
+                }
+              }
+            },
+            "position": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Outer'"
+                }
+              }
+            },
+            "preset": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Custom'"
+                }
+              }
+            },
+            "shadowSpread": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
+                }
+              }
+            },
+            "shadowBlur": {
+              "expr": {
+                "Literal": {
+                  "Value": "8D"
+                }
+              }
+            },
+            "angle": {
+              "expr": {
+                "Literal": {
+                  "Value": "90D"
+                }
+              }
+            },
+            "shadowDistance": {
+              "expr": {
+                "Literal": {
+                  "Value": "2D"
                 }
               }
             }
@@ -619,7 +721,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "14D"
+                  "Value": "12D"
                 }
               }
             },
@@ -635,7 +737,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -671,7 +773,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Storm types with 100+ test events, most events first. Heavy Snow is under 90% but its 95% interval includes 90% (D-147)'"
+                  "Value": "'Labels give the dark dots. Hover a light dot for its value. Storm types with 100 or more test outages, most first. Heavy Snow is under 90% but its 95% interval includes 90% (D-147)'"
                 }
               }
             },
@@ -694,7 +796,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -723,7 +825,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'p90 coverage by storm type with each storm type calibrated on its own and with one calibration for all, against the 90 percent target.'"
+                  "Value": "'p90 coverage by storm type with each storm type calibrated on its own and with one calibration for all, against the 90 percent target line.'"
                 }
               }
             }

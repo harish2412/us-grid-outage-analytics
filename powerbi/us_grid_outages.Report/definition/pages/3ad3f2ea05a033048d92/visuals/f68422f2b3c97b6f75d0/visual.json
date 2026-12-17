@@ -3,11 +3,11 @@
   "name": "f68422f2b3c97b6f75d0",
   "position": {
     "x": 32,
-    "y": 60,
-    "z": 53000,
-    "height": 24,
-    "width": 1040,
-    "tabOrder": 53000
+    "y": 54,
+    "z": 111000,
+    "height": 26,
+    "width": 976,
+    "tabOrder": 111000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,11 +19,11 @@
               {
                 "textRuns": [
                   {
-                    "value": "One event at a time. It opens on Beryl in Harris County. Drill through from any event table to see another. Times are UTC",
+                    "value": "One county event at a time. Times are UTC",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
-                      "fontSize": "10pt",
-                      "color": "#9AA5B1"
+                      "fontSize": "11pt",
+                      "color": "#52606D"
                     }
                   }
                 ],
@@ -140,7 +140,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'The scope the page covers.'"
+                  "Value": "'What the page covers.'"
                 }
               }
             }
@@ -151,6 +151,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

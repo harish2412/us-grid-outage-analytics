@@ -4,30 +4,20 @@
   "name": "1d71ee62f4d01d692b61",
   "options": {
     "targetVisualNames": [],
+    "suppressData": false,
+    "suppressDisplay": true,
     "suppressActiveSection": true,
-    "suppressDisplay": true
+    "applyOnlyToTargetVisuals": false
   },
   "explorationState": {
-    "version": "1.0",
+    "version": "1.3",
     "activeSection": "17a6e7484f574d12568d",
     "sections": {
       "17a6e7484f574d12568d": {
         "visualContainers": {
           "99b10940650f84159b95": {
             "singleVisual": {
-              "visualType": "slicer",
-              "objects": {}
-            }
-          },
-          "9785b93ffca81018ebbf": {
-            "singleVisual": {
-              "visualType": "slicer",
-              "objects": {}
-            }
-          },
-          "fdfd57f806b18cde1ca5": {
-            "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {
                 "merge": {
                   "general": [
@@ -38,7 +28,69 @@
                             "Version": 2,
                             "From": [
                               {
-                                "Name": "s",
+                                "Name": "t",
+                                "Entity": "Years",
+                                "Type": 0
+                              }
+                            ],
+                            "Where": [
+                              {
+                                "Condition": {
+                                  "In": {
+                                    "Expressions": [
+                                      {
+                                        "Column": {
+                                          "Expression": {
+                                            "SourceRef": {
+                                              "Source": "t"
+                                            }
+                                          },
+                                          "Property": "Year"
+                                        }
+                                      }
+                                    ],
+                                    "Values": [
+                                      [
+                                        {
+                                          "Literal": {
+                                            "Value": "2024L"
+                                          }
+                                        }
+                                      ]
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "9785b93ffca81018ebbf": {
+            "singleVisual": {
+              "visualType": "advancedSlicerVisual",
+              "objects": {}
+            }
+          },
+          "fdfd57f806b18cde1ca5": {
+            "singleVisual": {
+              "visualType": "advancedSlicerVisual",
+              "objects": {
+                "merge": {
+                  "general": [
+                    {
+                      "properties": {
+                        "filter": {
+                          "filter": {
+                            "Version": 2,
+                            "From": [
+                              {
+                                "Name": "t",
                                 "Entity": "Metric",
                                 "Type": 0
                               }
@@ -52,7 +104,7 @@
                                         "Column": {
                                           "Expression": {
                                             "SourceRef": {
-                                              "Source": "s"
+                                              "Source": "t"
                                             }
                                           },
                                           "Property": "Metric Fields"
@@ -63,7 +115,7 @@
                                       [
                                         {
                                           "Literal": {
-                                            "Value": "'''Metrics''[Customer Hours Lost]'"
+                                            "Value": "'''Metrics''[Outage Hours per 1k Customers]'"
                                           }
                                         }
                                       ]
@@ -83,7 +135,7 @@
           },
           "628729d75fa3702492e5": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {
                 "merge": {
                   "general": [
@@ -94,7 +146,7 @@
                             "Version": 2,
                             "From": [
                               {
-                                "Name": "s",
+                                "Name": "t",
                                 "Entity": "Grouping",
                                 "Type": 0
                               }
@@ -108,7 +160,7 @@
                                         "Column": {
                                           "Expression": {
                                             "SourceRef": {
-                                              "Source": "s"
+                                              "Source": "t"
                                             }
                                           },
                                           "Property": "Grouping Fields"
@@ -143,7 +195,7 @@
         "visualContainers": {
           "27aecaab9522311aaa94": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {
                 "merge": {
                   "general": [
@@ -154,7 +206,7 @@
                             "Version": 2,
                             "From": [
                               {
-                                "Name": "s",
+                                "Name": "t",
                                 "Entity": "Years",
                                 "Type": 0
                               }
@@ -168,7 +220,7 @@
                                         "Column": {
                                           "Expression": {
                                             "SourceRef": {
-                                              "Source": "s"
+                                              "Source": "t"
                                             }
                                           },
                                           "Property": "Year"
@@ -199,7 +251,7 @@
           },
           "10a68ba1b13ba3ed6db4": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {}
             }
           }
@@ -209,13 +261,13 @@
         "visualContainers": {
           "320ac30b848fddf4e0f9": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {}
             }
           },
           "c994ab68d924b1e17110": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {}
             }
           }
@@ -225,7 +277,7 @@
         "visualContainers": {
           "be2569e64245882f7beb": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {
                 "merge": {
                   "general": [
@@ -236,7 +288,7 @@
                             "Version": 2,
                             "From": [
                               {
-                                "Name": "s",
+                                "Name": "t",
                                 "Entity": "Years",
                                 "Type": 0
                               }
@@ -250,7 +302,7 @@
                                         "Column": {
                                           "Expression": {
                                             "SourceRef": {
-                                              "Source": "s"
+                                              "Source": "t"
                                             }
                                           },
                                           "Property": "Year"
@@ -281,13 +333,13 @@
           },
           "44bd2fd2e127c525b6ab": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {}
             }
           },
           "3fc15a197c57fb0ba650": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {}
             }
           }
@@ -297,7 +349,7 @@
         "visualContainers": {
           "f6832f98a5b659a4ac54": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {
                 "merge": {
                   "general": [
@@ -308,7 +360,7 @@
                             "Version": 2,
                             "From": [
                               {
-                                "Name": "s",
+                                "Name": "t",
                                 "Entity": "Forecasts",
                                 "Type": 0
                               }
@@ -322,7 +374,7 @@
                                         "Column": {
                                           "Expression": {
                                             "SourceRef": {
-                                              "Source": "s"
+                                              "Source": "t"
                                             }
                                           },
                                           "Property": "Model"
@@ -353,7 +405,7 @@
           },
           "085ef0a7b1433d90d020": {
             "singleVisual": {
-              "visualType": "slicer",
+              "visualType": "advancedSlicerVisual",
               "objects": {
                 "merge": {
                   "general": [
@@ -364,7 +416,7 @@
                             "Version": 2,
                             "From": [
                               {
-                                "Name": "s",
+                                "Name": "t",
                                 "Entity": "Forecast Target",
                                 "Type": 0
                               }
@@ -378,7 +430,7 @@
                                         "Column": {
                                           "Expression": {
                                             "SourceRef": {
-                                              "Source": "s"
+                                              "Source": "t"
                                             }
                                           },
                                           "Property": "Target"

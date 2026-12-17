@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "1928112e181a927c40da",
   "position": {
-    "x": 1088,
-    "y": 28,
+    "x": 1024,
+    "y": 22,
     "z": 3000,
     "height": 40,
-    "width": 800,
+    "width": 804,
     "tabOrder": 3000
   },
   "visual": {
@@ -82,7 +82,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "10D"
+                  "Value": "9D"
                 }
               }
             },
@@ -98,7 +98,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -128,7 +128,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "10D"
+                  "Value": "9D"
                 }
               }
             },
@@ -144,7 +144,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#0B0F14'"
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -174,7 +174,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "10D"
+                  "Value": "9D"
                 }
               }
             },
@@ -190,7 +190,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -235,7 +235,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#1C2430'"
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -260,7 +260,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#FFB000'"
+                      "Value": "'#0F766E'"
                     }
                   }
                 }
@@ -285,7 +285,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#26303C'"
+                      "Value": "'#E3F2EF'"
                     }
                   }
                 }
@@ -323,7 +323,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#3A4552'"
+                      "Value": "'#E4E0D8'"
                     }
                   }
                 }
@@ -341,7 +341,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#FFB000'"
+                      "Value": "'#0F766E'"
                     }
                   }
                 }
@@ -460,7 +460,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Page navigation. The current page is in amber.'"
+                  "Value": "'Page navigation. The current page is filled teal. In Power BI Desktop hold Ctrl and click a page.'"
                 }
               }
             }
@@ -471,6 +471,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

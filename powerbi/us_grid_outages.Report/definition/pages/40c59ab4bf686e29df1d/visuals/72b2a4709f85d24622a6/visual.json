@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "72b2a4709f85d24622a6",
   "position": {
     "x": 16,
     "y": 112,
-    "z": 130000,
-    "height": 142,
+    "z": 220000,
+    "height": 146,
     "width": 448,
-    "tabOrder": 130000
+    "tabOrder": 220000
   },
   "visual": {
     "visualType": "columnChart",
@@ -20,15 +20,14 @@
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Years"
+                      "Entity": "Trend Years"
                     }
                   },
                   "Property": "Year"
                 }
               },
-              "queryRef": "Years.Year",
-              "nativeQueryRef": "Year",
-              "active": true
+              "queryRef": "Trend Years.Year",
+              "nativeQueryRef": "Year"
             }
           ]
         },
@@ -42,12 +41,12 @@
                       "Entity": "Metrics"
                     }
                   },
-                  "Property": "Customer Hours Lost"
+                  "Property": "Trend Hours per 1k"
                 }
               },
-              "queryRef": "Metrics.Customer Hours Lost",
-              "nativeQueryRef": "Customer Hours Lost",
-              "displayName": "Customer-hours"
+              "queryRef": "Metrics.Trend Hours per 1k",
+              "nativeQueryRef": "Trend Hours per 1k",
+              "displayName": "Hours per 1,000 customers by year"
             }
           ]
         }
@@ -69,7 +68,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -102,6 +101,13 @@
                   "Value": "false"
                 }
               }
+            },
+            "axisType": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Categorical'"
+                }
+              }
             }
           }
         }
@@ -121,7 +127,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -160,7 +166,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#2A333E'"
+                      "Value": "'#E9ECEF'"
                     }
                   }
                 }
@@ -172,17 +178,31 @@
       "dataPoint": [
         {
           "properties": {
-            "defaultColor": {
+            "fill": {
               "solid": {
                 "color": {
                   "expr": {
-                    "Literal": {
-                      "Value": "'#FFB000'"
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Metrics"
+                        }
+                      },
+                      "Property": "Accent Year Color"
                     }
                   }
                 }
               }
             }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ]
           }
         }
       ],
@@ -201,7 +221,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -224,7 +244,7 @@
             "labelDisplayUnits": {
               "expr": {
                 "Literal": {
-                  "Value": "1000D"
+                  "Value": "1D"
                 }
               }
             },
@@ -260,7 +280,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#9AA5B1'"
+                      "Value": "'#52606D'"
                     }
                   }
                 }
@@ -371,14 +391,14 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Customer-hours by year, thousands'"
+                  "Value": "'Hours per 1,000 customers by year'"
                 }
               }
             },
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "14D"
+                  "Value": "12D"
                 }
               }
             },
@@ -394,7 +414,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#E8EDF2'"
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -436,7 +456,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Customer-hours lost in the county by year.'"
+                  "Value": "'The county''s outage hours per 1,000 customers in each study year. The picked year is teal.'"
                 }
               }
             }
@@ -447,6 +467,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

@@ -2,12 +2,12 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "3d976d0c011bda09e99c",
   "position": {
-    "x": 328,
-    "y": 116,
-    "z": 88000,
-    "height": 24,
-    "width": 56,
-    "tabOrder": 88000
+    "x": 744,
+    "y": 106,
+    "z": 168000,
+    "height": 22,
+    "width": 64,
+    "tabOrder": 168000
   },
   "visual": {
     "visualType": "textbox",
@@ -23,7 +23,7 @@
                     "textStyle": {
                       "fontFamily": "Segoe UI Semibold",
                       "fontSize": "10pt",
-                      "color": "#9AA5B1"
+                      "color": "#52606D"
                     }
                   }
                 ],
@@ -138,6 +138,13 @@
         {
           "properties": {
             "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showFilterRestatementButton": {
               "expr": {
                 "Literal": {
                   "Value": "false"

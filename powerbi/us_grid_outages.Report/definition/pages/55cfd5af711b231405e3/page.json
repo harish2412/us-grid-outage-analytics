@@ -1,0 +1,659 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "55cfd5af711b231405e3",
+  "displayName": "2024 season",
+  "displayOption": "FitToPage",
+  "height": 1080,
+  "width": 1920,
+  "objects": {
+    "background": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#F6F4EF'"
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          },
+          "image": {
+            "image": {
+              "name": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'daylight.svg'"
+                  }
+                }
+              },
+              "url": {
+                "expr": {
+                  "ResourcePackageItem": {
+                    "PackageName": "RegisteredResources",
+                    "PackageType": 1,
+                    "ItemName": "daylight.svg"
+                  }
+                }
+              },
+              "scaling": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'Fit'"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "outspace": [
+      {
+        "properties": {
+          "color": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#F6F4EF'"
+                  }
+                }
+              }
+            }
+          },
+          "transparency": {
+            "expr": {
+              "Literal": {
+                "Value": "0D"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "outspacePane": [
+      {
+        "properties": {
+          "checkboxAndApplyColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#0F766E'"
+                  }
+                }
+              }
+            }
+          },
+          "fontFamily": {
+            "expr": {
+              "Literal": {
+                "Value": "'Segoe UI'"
+              }
+            }
+          },
+          "backgroundColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#FFFFFF'"
+                  }
+                }
+              }
+            }
+          },
+          "foregroundColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#1F2933'"
+                  }
+                }
+              }
+            }
+          },
+          "border": {
+            "expr": {
+              "Literal": {
+                "Value": "true"
+              }
+            }
+          },
+          "borderColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#E4E0D8'"
+                  }
+                }
+              }
+            }
+          },
+          "inputBoxColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#FFFFFF'"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "filterCard": [
+      {
+        "properties": {
+          "backgroundColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#FFFFFF'"
+                  }
+                }
+              }
+            }
+          },
+          "foregroundColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#1F2933'"
+                  }
+                }
+              }
+            }
+          },
+          "border": {
+            "expr": {
+              "Literal": {
+                "Value": "true"
+              }
+            }
+          },
+          "borderColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#E4E0D8'"
+                  }
+                }
+              }
+            }
+          },
+          "inputBoxColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#FFFFFF'"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "selector": {
+          "id": "Available"
+        }
+      },
+      {
+        "properties": {
+          "backgroundColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#E3F2EF'"
+                  }
+                }
+              }
+            }
+          },
+          "foregroundColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#1F2933'"
+                  }
+                }
+              }
+            }
+          },
+          "border": {
+            "expr": {
+              "Literal": {
+                "Value": "true"
+              }
+            }
+          },
+          "borderColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#E4E0D8'"
+                  }
+                }
+              }
+            }
+          },
+          "inputBoxColor": {
+            "solid": {
+              "color": {
+                "expr": {
+                  "Literal": {
+                    "Value": "'#FFFFFF'"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "selector": {
+          "id": "Applied"
+        }
+      }
+    ]
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "Filter15c81e7a8a1fc526cda61deb",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Heat Legend"
+              }
+            },
+            "Property": "Metric"
+          }
+        },
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "t",
+              "Entity": "Heat Legend",
+              "Type": 0
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "t"
+                          }
+                        },
+                        "Property": "Metric"
+                      }
+                    }
+                  ],
+                  "Values": [
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'Outage hours per 1,000 customers'"
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "howCreated": "User",
+        "isHiddenInViewMode": true
+      }
+    ]
+  },
+  "visualInteractions": [
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "a7275cfd6d2917f7f2f1",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "fc6cd8821e4f2ba6b8d7",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "515b73d5c75f48d3009b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "aca0d15306286fde4d07",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "7e81c7846f3e8e575594",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "114a0b6f72479c471594",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "3963a581b1b908e28434",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "fb7c88ed2e50bc87f827",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "9b50ebc25fc876c43d35",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "19a7ec73d07579cf8a3a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "5212d9b0681cac516df8",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "3db5b55c79314ebf4c9f",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "b65e74cc5a12ffb5b429",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "410aa3e058dd4e373d79",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "4a1511d5ab5d4aa982f0",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "65a45c37a227dc04768f",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "4d71ca09e66c0be96b71",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "adedd503da3040d209e6",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "e4c8849fbd4f8be668ac",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "f599de2eade5e7ab798a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "527f0e6188e79fe7dc9b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "597f3104b3caec41a86e",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "8ec14226526d00d90a80",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "4d0c1c38b344d132c636",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "792aa13a13e6d537f748",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "11f2ddbb3a35c59ff50a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "8fb8dc4f29f5774c0bd3",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "e0ab554b604c1a0a82a2",
+      "type": "NoFilter"
+    },
+    {
+      "source": "d08e75f3c50655a1b222",
+      "target": "0fedcb871511f6a64ff5",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "a7275cfd6d2917f7f2f1",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "fc6cd8821e4f2ba6b8d7",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "515b73d5c75f48d3009b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "aca0d15306286fde4d07",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "7e81c7846f3e8e575594",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "114a0b6f72479c471594",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "3963a581b1b908e28434",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "fb7c88ed2e50bc87f827",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "9b50ebc25fc876c43d35",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "19a7ec73d07579cf8a3a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "5212d9b0681cac516df8",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "3db5b55c79314ebf4c9f",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "b65e74cc5a12ffb5b429",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "410aa3e058dd4e373d79",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "4a1511d5ab5d4aa982f0",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "65a45c37a227dc04768f",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "4d71ca09e66c0be96b71",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "adedd503da3040d209e6",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "e4c8849fbd4f8be668ac",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "f599de2eade5e7ab798a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "527f0e6188e79fe7dc9b",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "597f3104b3caec41a86e",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "8ec14226526d00d90a80",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "d08e75f3c50655a1b222",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "792aa13a13e6d537f748",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "11f2ddbb3a35c59ff50a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "8fb8dc4f29f5774c0bd3",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "e0ab554b604c1a0a82a2",
+      "type": "NoFilter"
+    },
+    {
+      "source": "4d0c1c38b344d132c636",
+      "target": "0fedcb871511f6a64ff5",
+      "type": "NoFilter"
+    },
+    {
+      "source": "8ec14226526d00d90a80",
+      "target": "d08e75f3c50655a1b222",
+      "type": "NoFilter"
+    },
+    {
+      "source": "8ec14226526d00d90a80",
+      "target": "4d0c1c38b344d132c636",
+      "type": "NoFilter"
+    },
+    {
+      "source": "792aa13a13e6d537f748",
+      "target": "d08e75f3c50655a1b222",
+      "type": "NoFilter"
+    },
+    {
+      "source": "792aa13a13e6d537f748",
+      "target": "4d0c1c38b344d132c636",
+      "type": "NoFilter"
+    },
+    {
+      "source": "11f2ddbb3a35c59ff50a",
+      "target": "d08e75f3c50655a1b222",
+      "type": "NoFilter"
+    },
+    {
+      "source": "11f2ddbb3a35c59ff50a",
+      "target": "4d0c1c38b344d132c636",
+      "type": "NoFilter"
+    }
+  ]
+}
