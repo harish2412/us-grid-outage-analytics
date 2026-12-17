@@ -29,6 +29,9 @@ Targets run in the order given and the run stops at the first failure.
               rerun the analysis queries on the marts and fail if a table or number in
               docs/findings.md, docs/case_study.md, the forecast docs or the README findings has
               changed (D-123, D-138)
+    check-pbi run the ten Power BI measure checks on the model open in Power BI Desktop and
+              compare each with its CSV (D-164). It needs Windows and an open Desktop, so CI
+              does not run it
     all       setup, download, test, pipeline, dbt-build, forecast, export and check-findings
     clean     delete git-ignored caches. With --raw, also delete data/raw/, which holds every
               download, the Parquet copies and the DuckDB test database
@@ -64,6 +67,7 @@ TARGETS = [
     "dbt-docs",
     "forecast",
     "check-findings",
+    "check-pbi",
     "all",
     "clean",
 ]
@@ -130,6 +134,12 @@ def commands(target: str, real: bool, incremental: bool) -> list[list[str]]:
         return [script("forecast_restoration.py", "--final")]
     if target == "check-findings":
         return [script("run_analysis.py")]
+    if target == "check-pbi":
+        runner = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
+        return [
+            [*runner, "powerbi/tools/run_checks.ps1"],
+            [sys.executable, "powerbi/tools/compare_checks.py"],
+        ]
     if target == "job-deploy":
         return [script("build_job_sql.py"), bundle("validate"), bundle("deploy")]
     load = ["--incremental"] if incremental else []
@@ -277,6 +287,11 @@ def main() -> int:
         parser.error("--real only applies to the test target")
     if args.incremental and not {"pipeline", "job-run"} & set(targets):
         parser.error("--incremental only applies to the pipeline and job-run targets")
+    if "check-pbi" in targets and sys.platform != "win32":
+        parser.error(
+            "check-pbi queries the model open in Power BI Desktop, which runs only on Windows. "
+            "Run it on Windows with powerbi/us_grid_outages.pbip open."
+        )
 
     log = RunLog("tasks")
     try:
