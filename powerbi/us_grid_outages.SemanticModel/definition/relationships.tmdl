@@ -62,3 +62,7 @@ relationship OE417_Year_Years
 	fromColumn: 'OE-417 Incidents'.Year
 	toColumn: Years.Year
 
+relationship HeatLegend_Metric_Metric
+	fromColumn: 'Heat Legend'.Metric
+	toColumn: Metric.Metric
+

@@ -9,7 +9,7 @@ model Model
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-annotation PBI_ProTooling = ["DevMode","MCP-PBIModeling"]
+annotation PBI_ProTooling = ["DevMode"]
 
 annotation PBI_QueryOrder = ["ExportFolder","Counties","Year Totals","State Years","Utility Reliability","OE-417 Incidents","Quality Checks","SVI Restoration","Forecast Importance","Years","Dates","States","Storm Types","Utilities","Outage Events","County Years","Forecasts"]
 

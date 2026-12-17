@@ -70,20 +70,6 @@
     "expression": "IF(\n    CALCULATE(COUNTROWS(Forecasts)) > 0,\n    \"Forecast of remaining hours made 2 hours in, by model, against what happened\",\n    \"No forecast for this event. The forecast covers 2025 events still out 2 hours after they start (D-133)\"\n)"
   },
   {
-    "name": "Footnote Line",
-    "tableName": "Metrics",
-    "displayFolder": "Footnotes",
-    "description": "Short one-line version of Footnote Text for the footnote strip. The full notes show in the strip's tooltip.",
-    "expression": "VAR Lines =\n    {\n        ([Footnote Beryl], 1, \"[1] Beryl has no NOAA storm record, so it counts as unmatched.\"),\n        ([Footnote Unverified], 2, \"[2] Peak not trusted, set by a feed jump that several counties share (D-141, D-148).\"),\n        ([Footnote Puerto Rico], 3, \"[3] Puerto Rico by LUMA region, capped at the island total.\"),\n        ([Footnote Connecticut], 4, \"[4] Connecticut planning regions from 2025, counted once.\")\n    }\nVAR Joined = CONCATENATEX(FILTER(Lines, NOT ISBLANK([Value1])), [Value3], \"   \", [Value2], ASC)\nRETURN\n    IF(Joined = \"\", \"No footnote markers apply to this selection.\", Joined & \"   Hover for the full notes.\")"
-  },
-  {
-    "name": "Cohort Bar Color",
-    "tableName": "Metrics",
-    "displayFolder": "Colors",
-    "description": "Amber for the year with the most fixed cohort hours per 1,000 customers among the years shown, grey for the others.",
-    "expression": "VAR Worst = MAXX(ALLSELECTED(Years[Year]), [Fixed Cohort Hours per 1k])\nRETURN\n    IF([Fixed Cohort Hours per 1k] = Worst, \"#FFB000\", \"#6E7A88\")"
-  },
-  {
     "name": "Event Month Color",
     "tableName": "Metrics",
     "displayFolder": "Colors",
@@ -104,22 +90,6 @@
     "displayFolder": "Normalized",
     "description": "MCC when the county's customer count comes from the EAGLE-I MCC file after the EIA check, so its rank depends on that choice (D-058).",
     "expression": "VAR SourceName = SELECTEDVALUE(Counties[Denominator source])\nRETURN\n    IF(LEFT(SourceName, 3) = \"mcc\", \"MCC\")"
-  },
-  {
-    "name": "Forecast P50 Hours",
-    "tableName": "Metrics",
-    "displayFolder": "Forecast",
-    "formatString": "#,0.00",
-    "description": "p50 forecast hours for the picked target and model, for one event at a time in the forecast scatter. LightGBM when no model is picked.",
-    "expression": "VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], \"Remaining hours\") = \"Remaining hours\"\nVAR UseMain = NOT ISFILTERED(Forecasts[Model])\nVAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = \"lightgbm\")\nRETURN\n    IF(\n        IsRemaining,\n        CALCULATE(AVERAGE(Forecasts[Remaining P50]), KEEPFILTERS(PickedModels), KEEPFILTERS(Forecasts[Remaining observed] = TRUE())),\n        CALCULATE(\n            AVERAGE(Forecasts[T90 P50]),\n            KEEPFILTERS(PickedModels),\n            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),\n            KEEPFILTERS(Forecasts[T90 observed] = TRUE())\n        )\n    )"
-  },
-  {
-    "name": "Forecast Actual Hours",
-    "tableName": "Metrics",
-    "displayFolder": "Forecast",
-    "formatString": "#,0.00",
-    "description": "Actual hours for the picked target, for one event at a time in the forecast scatter, over the same events as Forecast P50 Hours.",
-    "expression": "VAR IsRemaining = SELECTEDVALUE('Forecast Target'[Target], \"Remaining hours\") = \"Remaining hours\"\nVAR UseMain = NOT ISFILTERED(Forecasts[Model])\nVAR PickedModels = FILTER(ALL(Forecasts[Model]), NOT UseMain || Forecasts[Model] = \"lightgbm\")\nRETURN\n    IF(\n        IsRemaining,\n        CALCULATE(AVERAGE(Forecasts[Actual remaining hours]), KEEPFILTERS(PickedModels), KEEPFILTERS(Forecasts[Remaining observed] = TRUE())),\n        CALCULATE(\n            AVERAGE(Forecasts[Actual hours to T90]),\n            KEEPFILTERS(PickedModels),\n            KEEPFILTERS(Forecasts[T90 in scope] = TRUE()),\n            KEEPFILTERS(Forecasts[T90 observed] = TRUE())\n        )\n    )"
   },
   {
     "name": "Forecast Importance Rise",
