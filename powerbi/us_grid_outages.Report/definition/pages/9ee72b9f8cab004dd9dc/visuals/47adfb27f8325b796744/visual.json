@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Source DOE EAGLE-I and NOAA Storm Events. Hours leave out possible frozen feeds and events with empty 2025 slots (D-044, D-103, D-104). Beryl counts as unmatched because NOAA filed no storm for it [1].",
+                    "value": "Source DOE EAGLE-I and NOAA Storm Events. Hours leave out possible frozen feeds and events with empty 2025 slots (D-044, D-103, D-104). T90 as in D-131. Beryl counts as unmatched because NOAA filed no storm for it [1].",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "9pt",

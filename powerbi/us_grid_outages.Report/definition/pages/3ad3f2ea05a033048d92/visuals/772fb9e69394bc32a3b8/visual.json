@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 1028,
-    "z": 138000,
+    "z": 184000,
     "height": 40,
     "width": 1188,
-    "tabOrder": 138000
+    "tabOrder": 184000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Source DOE EAGLE-I. Customer-hours cap each reading at the county customers (D-024). An unverified event stays in every total, but its peak is not trusted (D-141).",
+                    "value": "Source DOE EAGLE-I. Customer-hours cap each reading at the county customers (D-024). An unverified event stays in every total, but its peak is not trusted (D-141, D-148). Similar outages need 30 or more peers (D-163).",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "9pt",

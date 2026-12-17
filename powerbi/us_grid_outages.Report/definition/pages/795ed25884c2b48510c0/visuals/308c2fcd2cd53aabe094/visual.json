@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 54,
-    "z": 187000,
+    "z": 233000,
     "height": 26,
-    "width": 976,
-    "tabOrder": 187000
+    "width": 904,
+    "tabOrder": 233000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Do more vulnerable counties wait longer for power? All years and all states, the fixed results of Q6",
+                    "value": "Do more vulnerable counties wait longer for power? Fixed results over all years and all states",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

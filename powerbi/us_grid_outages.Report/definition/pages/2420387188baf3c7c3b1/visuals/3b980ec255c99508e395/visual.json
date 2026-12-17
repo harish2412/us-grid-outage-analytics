@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 760,
-    "z": 181000,
+    "z": 227000,
     "height": 256,
     "width": 1076,
-    "tabOrder": 181000
+    "tabOrder": 227000
   },
   "visual": {
     "visualType": "tableEx",
@@ -23,11 +23,12 @@
                       "Entity": "Forecasts"
                     }
                   },
-                  "Property": "Model"
+                  "Property": "Model name"
                 }
               },
-              "queryRef": "Forecasts.Model",
-              "nativeQueryRef": "Model"
+              "queryRef": "Forecasts.Model name",
+              "nativeQueryRef": "Model name",
+              "displayName": "Model"
             },
             {
               "field": {

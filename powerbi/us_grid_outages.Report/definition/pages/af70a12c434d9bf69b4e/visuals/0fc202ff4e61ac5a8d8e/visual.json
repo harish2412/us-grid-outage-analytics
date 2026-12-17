@@ -3,9 +3,9 @@
   "name": "0fc202ff4e61ac5a8d8e",
   "position": {
     "x": 1840,
-    "y": 22,
+    "y": 48,
     "z": 77000,
-    "height": 40,
+    "height": 32,
     "width": 48,
     "tabOrder": 77000
   },
@@ -155,7 +155,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "16D"
+                  "Value": "14D"
                 }
               }
             },
@@ -219,14 +219,14 @@
             "top": {
               "expr": {
                 "Literal": {
-                  "Value": "4D"
+                  "Value": "2D"
                 }
               }
             },
             "bottom": {
               "expr": {
                 "Literal": {
-                  "Value": "4D"
+                  "Value": "2D"
                 }
               }
             },

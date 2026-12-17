@@ -4,10 +4,10 @@
   "position": {
     "x": 20,
     "y": 52,
-    "z": 234000,
-    "height": 188,
+    "z": 280000,
+    "height": 208,
     "width": 600,
-    "tabOrder": 234000
+    "tabOrder": 280000
   },
   "visual": {
     "visualType": "textbox",
@@ -32,7 +32,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "The county map uses the heat key at its left. Grey counties are outside the stop's states or had no events.",
+                    "value": "The county map zooms to the stop's states and uses the heat key at its left. Grey counties had no events.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",
@@ -45,7 +45,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Daily columns use the storm family colors from the key at the top right. Teal marks the picked chip.",
+                    "value": "Daily columns use the storm family colors from the key at the top right. A short stop shows two empty days either side, which fall outside it. Teal marks the picked chip.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

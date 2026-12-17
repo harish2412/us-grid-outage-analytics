@@ -4,10 +4,10 @@
   "position": {
     "x": 20,
     "y": 52,
-    "z": 240000,
-    "height": 208,
+    "z": 290000,
+    "height": 268,
     "width": 600,
-    "tabOrder": 240000
+    "tabOrder": 290000
   },
   "visual": {
     "visualType": "textbox",
@@ -45,7 +45,20 @@
               {
                 "textRuns": [
                   {
-                    "value": "A set flag shows Yes in warning orange. The peak check shows [2] and the reason only when the peak is not trusted. The NOAA storm name takes its storm family color.",
+                    "value": "A set flag shows Yes in warning orange. The peak check shows [2] and the reason only when the peak is not trusted. The NOAA storm card shows the storm family icon beside the name.",
+                    "textStyle": {
+                      "fontFamily": "Segoe UI",
+                      "fontSize": "11pt",
+                      "color": "#1F2933"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "left"
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "The similar outages card compares the event with usable past outages of the same storm family and size. When fewer than 30 share the family it compares by size alone.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

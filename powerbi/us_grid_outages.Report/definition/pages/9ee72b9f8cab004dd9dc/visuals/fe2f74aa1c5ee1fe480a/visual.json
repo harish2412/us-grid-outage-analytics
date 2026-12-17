@@ -38,11 +38,12 @@
                       "Entity": "Storm Types"
                     }
                   },
-                  "Property": "Storm type"
+                  "Property": "Storm type name"
                 }
               },
-              "queryRef": "Storm Types.Storm type",
-              "nativeQueryRef": "Storm type"
+              "queryRef": "Storm Types.Storm type name",
+              "nativeQueryRef": "Storm type name",
+              "displayName": "Storm type"
             },
             {
               "field": {
@@ -795,7 +796,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'The Q4 table of the findings. Bars compare types within a column. T90 runs from the peak until 90% of the peak is back (D-131)'"
+                  "Value": "'Bars compare types within a column. T90 runs from the peak until 90% of the peak customers are back'"
                 }
               }
             },

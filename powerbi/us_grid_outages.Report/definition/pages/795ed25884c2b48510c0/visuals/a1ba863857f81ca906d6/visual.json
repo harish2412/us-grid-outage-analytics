@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 688,
-    "z": 196000,
+    "z": 242000,
     "height": 328,
     "width": 1856,
-    "tabOrder": 196000
+    "tabOrder": 242000
   },
   "visual": {
     "visualType": "tableEx",
@@ -82,7 +82,7 @@
               },
               "queryRef": "Sum(SVI Restoration.Q1 median hours)",
               "nativeQueryRef": "Sum of Q1 median hours",
-              "displayName": "Q1 median hours"
+              "displayName": "Quartile 1 median hours"
             },
             {
               "field": {
@@ -102,7 +102,7 @@
               },
               "queryRef": "Sum(SVI Restoration.Q2 median hours)",
               "nativeQueryRef": "Sum of Q2 median hours",
-              "displayName": "Q2"
+              "displayName": "Quartile 2"
             },
             {
               "field": {
@@ -122,7 +122,7 @@
               },
               "queryRef": "Sum(SVI Restoration.Q3 median hours)",
               "nativeQueryRef": "Sum of Q3 median hours",
-              "displayName": "Q3"
+              "displayName": "Quartile 3"
             },
             {
               "field": {
@@ -142,7 +142,7 @@
               },
               "queryRef": "Sum(SVI Restoration.Q4 median hours)",
               "nativeQueryRef": "Sum of Q4 median hours",
-              "displayName": "Q4 median hours"
+              "displayName": "Quartile 4 median hours"
             }
           ]
         }

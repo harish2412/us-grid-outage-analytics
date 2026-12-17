@@ -867,7 +867,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Share of customer-hours by storm family. Colors follow the storm key above'"
+                  "Value": "'Share of customer-hours by storm family. Colors follow the storm key above. Most of the Territory''s thunderstorm share is Hurricane Fiona. NOAA filed no hurricane record for Puerto Rico in 2022, so its outages match Thunderstorm Wind'"
                 }
               }
             },
@@ -919,7 +919,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'For each census region, the share of large outage customer-hours by storm family. Tropical storms lead in the South and Territory, thunderstorms in the Midwest.'"
+                  "Value": "'For each census region, the share of large outage customer-hours by storm family. Tropical storms lead in the South, thunderstorms in the Midwest and the Territory and wind in the West, while thunderstorms and snow almost tie in the Northeast. Most of the Territory thunderstorm share is Hurricane Fiona, which NOAA filed as Thunderstorm Wind.'"
                 }
               }
             }

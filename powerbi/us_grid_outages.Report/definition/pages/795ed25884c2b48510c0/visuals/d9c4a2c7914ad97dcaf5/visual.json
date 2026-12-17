@@ -4,10 +4,10 @@
   "position": {
     "x": 1124,
     "y": 252,
-    "z": 194000,
+    "z": 240000,
     "height": 236,
     "width": 764,
-    "tabOrder": 194000
+    "tabOrder": 240000
   },
   "visual": {
     "visualType": "tableEx",
@@ -87,7 +87,7 @@
               },
               "queryRef": "Sum(SVI Restoration.Q4 vs Q1)",
               "nativeQueryRef": "Sum of Q4 vs Q1",
-              "displayName": "Q4 vs Q1"
+              "displayName": "Most vs least vulnerable"
             },
             {
               "field": {

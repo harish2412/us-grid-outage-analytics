@@ -4,10 +4,10 @@
   "position": {
     "x": 20,
     "y": 52,
-    "z": 244000,
-    "height": 168,
+    "z": 294000,
+    "height": 188,
     "width": 600,
-    "tabOrder": 244000
+    "tabOrder": 294000
   },
   "visual": {
     "visualType": "textbox",
@@ -32,7 +32,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Grid cells are shaded by their share of the row, from the key under the grid. Pale blue is under 10% and orange 30% or more.",
+                    "value": "Grid cells are shaded by their share of the row, from the key beside the grid. Pale teal is under 10% and dark teal 30% or more. Teal here means how often, not good or bad.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

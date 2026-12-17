@@ -121,6 +121,30 @@
                   "Value": "false"
                 }
               }
+            },
+            "start": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Metrics"
+                    }
+                  },
+                  "Property": "Story Axis Start"
+                }
+              }
+            },
+            "end": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Metrics"
+                    }
+                  },
+                  "Property": "Story Axis End"
+                }
+              }
             }
           }
         }
@@ -874,7 +898,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Millions. Colors follow the storm key above'"
+                  "Value": "'Millions. Colors follow the storm key above. The empty days either side of a short stop fall outside it'"
                 }
               }
             },

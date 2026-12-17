@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 1028,
-    "z": 213000,
+    "z": 259000,
     "height": 40,
     "width": 1188,
-    "tabOrder": 213000
+    "tabOrder": 259000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Source the latest gate run of each layer in gold_quality_results. Coverage grew over the years, so only the fixed cohort compares years (D-108). 2025 empty readings add time but no customer-hours (D-103, D-104).",
+                    "value": "Source the latest gate run of each layer in gold_quality_results (D-085). Frozen feeds D-044, unverified D-141. Coverage grew over the years, so only the fixed cohort compares years (D-108). 2025 empty readings add time but no customer-hours (D-103, D-104).",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "9pt",

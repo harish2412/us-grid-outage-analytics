@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 196,
-    "z": 153000,
+    "z": 199000,
     "height": 500,
     "width": 1232,
-    "tabOrder": 153000
+    "tabOrder": 199000
   },
   "visual": {
     "visualType": "clusteredBarChart",
@@ -20,32 +20,15 @@
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Utilities"
-                    }
-                  },
-                  "Property": "Utility name"
-                }
-              },
-              "queryRef": "Utilities.Utility name",
-              "nativeQueryRef": "Utility name",
-              "displayName": "Utility",
-              "active": true
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
                       "Entity": "Utility Reliability"
                     }
                   },
-                  "Property": "State abbr"
+                  "Property": "Utility and state"
                 }
               },
-              "queryRef": "Utility Reliability.State abbr",
-              "nativeQueryRef": "State abbr",
-              "displayName": "State",
-              "active": true
+              "queryRef": "Utility Reliability.Utility and state",
+              "nativeQueryRef": "Utility and state",
+              "displayName": "Utility"
             }
           ]
         },
@@ -150,13 +133,6 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
-                }
-              }
-            },
-            "concatenateLabels": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
                 }
               }
             },
@@ -327,6 +303,20 @@
                 }
               }
             }
+          }
+        },
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Metrics.Utility SAIDI vs Peer Median without MED"
           }
         }
       ],
@@ -712,7 +702,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'100,000 or more customers and more than twice the peer median, worst first. The dashed line is twice the peer median. A bar that shrinks without major event days points to storms'"
+                  "Value": "'100,000 or more customers and more than twice the peer median, worst first. A utility that reports in several states gets one bar per state. Labels give the dark bar, hover for the light one. The dashed line is twice the peer median'"
                 }
               }
             },
@@ -764,7 +754,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'SAIDI against the peer median for utilities with 100,000 or more customers that run more than twice their peers, with and without major event days. Great Lakes Energy Coop leads in 2025 at 24.02, 3.22 without major event days.'"
+                  "Value": "'SAIDI against the peer median for utilities with 100,000 or more customers that run more than twice their peers, with and without major event days, one bar per utility and state. Great Lakes Energy Coop in Michigan leads in 2025 at 24.02, 3.22 without major event days.'"
                 }
               }
             }
@@ -900,10 +890,10 @@
           "Column": {
             "Expression": {
               "SourceRef": {
-                "Entity": "Utilities"
+                "Entity": "Utility Reliability"
               }
             },
-            "Property": "Utility name"
+            "Property": "Utility and state"
           }
         },
         "type": "TopN",
@@ -919,7 +909,7 @@
                     "From": [
                       {
                         "Name": "a",
-                        "Entity": "Utilities",
+                        "Entity": "Utility Reliability",
                         "Type": 0
                       },
                       {
@@ -936,7 +926,7 @@
                               "Source": "a"
                             }
                           },
-                          "Property": "Utility name"
+                          "Property": "Utility and state"
                         },
                         "Name": "field"
                       }
@@ -964,7 +954,7 @@
             },
             {
               "Name": "t",
-              "Entity": "Utilities",
+              "Entity": "Utility Reliability",
               "Type": 0
             }
           ],
@@ -980,7 +970,7 @@
                             "Source": "t"
                           }
                         },
-                        "Property": "Utility name"
+                        "Property": "Utility and state"
                       }
                     }
                   ],

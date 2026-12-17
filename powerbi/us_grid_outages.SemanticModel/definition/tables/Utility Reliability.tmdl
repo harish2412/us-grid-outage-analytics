@@ -132,6 +132,17 @@ table 'Utility Reliability'
 		summarizeBy: none
 		sourceColumn: saifi_without_med_rank
 
+	/// Utility name with the state of the row, like Appalachian Power Co (VA). EIA adds the home state to some names, which is dropped so the state shows once. One utility can report in several states, so charts that rank utilities key on this (D-156).
+	column 'Utility and state' =
+			VAR UtilityName = RELATED(Utilities[Utility name])
+			VAR Tail = RIGHT(UtilityName, 7)
+			VAR HasSuffix = LEN(UtilityName) > 7 && LEFT(Tail, 4) = " - (" && RIGHT(Tail, 1) = ")"
+			VAR BaseName = IF(HasSuffix, LEFT(UtilityName, LEN(UtilityName) - 7), UtilityName)
+			RETURN BaseName & " (" & 'Utility Reliability'[State abbr] & ")"
+		dataType: string
+		lineageTag: 7fcb7d44-647a-438f-955c-02d9e717bd35
+		summarizeBy: none
+
 	partition 'Utility Reliability' = m
 		mode: import
 		source =

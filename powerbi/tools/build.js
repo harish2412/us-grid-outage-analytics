@@ -59,7 +59,8 @@ for (const key of order) {
   if (pageFilters[key]) page.filterConfig = { filters: pageFilters[key] };
   if (key === 'event') {
     const f = pageFilters.event[0];
-    page.pageBinding = { name: 'Pod', type: 'Drillthrough', parameters: [{ name: 'Param_' + f.name, boundFilter: f.name, fieldExpr: Cx('Outage Events', 'Event ID') }] };
+    // Only the Event ID passes. Keeping all filters would bring the source row's start time and year along and cut the county history
+    page.pageBinding = { name: 'Pod', type: 'Drillthrough', acceptsFilterContext: 'None', parameters: [{ name: 'Param_' + f.name, boundFilter: f.name, fieldExpr: Cx('Outage Events', 'Event ID') }] };
   }
   if (p.tooltip) {
     page.pageBinding = { name: 'Pod_' + p.name, type: 'Tooltip', parameters: [] };

@@ -4,10 +4,10 @@
   "position": {
     "x": 20,
     "y": 52,
-    "z": 242000,
-    "height": 128,
+    "z": 292000,
+    "height": 148,
     "width": 600,
-    "tabOrder": 242000
+    "tabOrder": 292000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Dark blue is with major event days, lighter blue without. The dashed line is twice the peer median.",
+                    "value": "Dark blue is with major event days, lighter blue without. Labels give the dark bars, hover for the light ones. A utility that reports in several states gets one bar per state. The dashed line is twice the peer median.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

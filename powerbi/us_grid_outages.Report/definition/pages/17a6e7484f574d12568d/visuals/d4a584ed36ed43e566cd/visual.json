@@ -6,7 +6,7 @@
     "y": 54,
     "z": 2000,
     "height": 26,
-    "width": 976,
+    "width": 904,
     "tabOrder": 2000
   },
   "visual": {
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "County power outages from DOE EAGLE-I, 2022 to 2025. Pick one year and any regions. Years compare on the same 3,001 counties",
+                    "value": "County outages from DOE EAGLE-I, 2022 to 2025. Pick one year and any regions. Card bars and change lines keep the same 3,001 counties",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

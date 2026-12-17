@@ -4,10 +4,10 @@
   "position": {
     "x": 968,
     "y": 152,
-    "z": 207000,
+    "z": 253000,
     "height": 120,
     "width": 452,
-    "tabOrder": 207000
+    "tabOrder": 253000
   },
   "visual": {
     "visualType": "cardVisual",
@@ -461,7 +461,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'One reading repeated for 24+ hours. Left out of hours (D-044)'"
+                  "Value": "'One reading repeated for 24+ hours. Left out of hours'"
                 }
               }
             },

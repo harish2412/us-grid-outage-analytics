@@ -4,10 +4,10 @@
   "position": {
     "x": 16,
     "y": 12,
-    "z": 225000,
+    "z": 271000,
     "height": 28,
     "width": 448,
-    "tabOrder": 225000
+    "tabOrder": 271000
   },
   "visual": {
     "visualType": "cardVisual",
@@ -25,14 +25,14 @@
                           "Entity": "Storm Types"
                         }
                       },
-                      "Property": "Storm type"
+                      "Property": "Storm type name"
                     }
                   },
                   "Function": 3
                 }
               },
-              "queryRef": "Min(Storm Types.Storm type)",
-              "nativeQueryRef": "Min of Storm type",
+              "queryRef": "Min(Storm Types.Storm type name)",
+              "nativeQueryRef": "Min of Storm type name",
               "displayName": "Storm type"
             }
           ]
@@ -208,13 +208,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Measure": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "Metrics"
-                        }
-                      },
-                      "Property": "Storm Color"
+                    "Literal": {
+                      "Value": "'#1F2933'"
                     }
                   }
                 }

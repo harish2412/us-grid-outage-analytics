@@ -4,10 +4,10 @@
   "position": {
     "x": 568,
     "y": 288,
-    "z": 136000,
+    "z": 178000,
     "height": 400,
     "width": 1320,
-    "tabOrder": 136000
+    "tabOrder": 178000
   },
   "visual": {
     "visualType": "columnChart",

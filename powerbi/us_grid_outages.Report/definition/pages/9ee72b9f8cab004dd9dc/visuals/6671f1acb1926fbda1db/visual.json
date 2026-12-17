@@ -23,11 +23,12 @@
                       "Entity": "Storm Types"
                     }
                   },
-                  "Property": "Storm type"
+                  "Property": "Storm type name"
                 }
               },
-              "queryRef": "Storm Types.Storm type",
-              "nativeQueryRef": "Storm type"
+              "queryRef": "Storm Types.Storm type name",
+              "nativeQueryRef": "Storm type name",
+              "displayName": "Storm type"
             }
           ]
         },

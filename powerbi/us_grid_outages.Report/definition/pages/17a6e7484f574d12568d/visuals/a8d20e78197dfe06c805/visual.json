@@ -632,8 +632,13 @@
             },
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Ten largest events'"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Metrics"
+                    }
+                  },
+                  "Property": "Title Largest Events"
                 }
               }
             },

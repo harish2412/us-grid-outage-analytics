@@ -4,10 +4,10 @@
   "position": {
     "x": 80,
     "y": 92,
-    "z": 167000,
+    "z": 213000,
     "height": 48,
     "width": 640,
-    "tabOrder": 167000
+    "tabOrder": 213000
   },
   "visual": {
     "visualType": "advancedSlicerVisual",
@@ -23,11 +23,11 @@
                       "Entity": "Forecasts"
                     }
                   },
-                  "Property": "Model"
+                  "Property": "Model name"
                 }
               },
-              "queryRef": "Forecasts.Model",
-              "nativeQueryRef": "Model"
+              "queryRef": "Forecasts.Model name",
+              "nativeQueryRef": "Model name"
             }
           ]
         }
@@ -596,7 +596,7 @@
                                   "Source": "t"
                                 }
                               },
-                              "Property": "Model"
+                              "Property": "Model name"
                             }
                           }
                         ],
@@ -604,7 +604,7 @@
                           [
                             {
                               "Literal": {
-                                "Value": "'lightgbm'"
+                                "Value": "'LightGBM'"
                               }
                             }
                           ]

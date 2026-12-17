@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 54,
-    "z": 163000,
+    "z": 209000,
     "height": 26,
-    "width": 976,
-    "tabOrder": 163000
+    "width": 904,
+    "tabOrder": 209000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "How long will this outage last? Forecasts made 2 hours into each clean 2025 outage. Trained on 2022 and 2023, calibrated on 2024 (D-136)",
+                    "value": "How long will this outage last? Forecasts made 2 hours into each clean 2025 outage. Trained on 2022 and 2023, calibrated on 2024",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

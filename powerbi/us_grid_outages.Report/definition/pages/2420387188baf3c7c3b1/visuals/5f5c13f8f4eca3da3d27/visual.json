@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 152,
-    "z": 171000,
+    "z": 217000,
     "height": 120,
     "width": 452,
-    "tabOrder": 171000
+    "tabOrder": 217000
   },
   "visual": {
     "visualType": "cardVisual",
@@ -203,7 +203,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "24D"
+                  "Value": "20D"
                 }
               }
             },
@@ -253,14 +253,14 @@
             "top": {
               "expr": {
                 "Literal": {
-                  "Value": "12D"
+                  "Value": "8D"
                 }
               }
             },
             "bottom": {
               "expr": {
                 "Literal": {
-                  "Value": "12D"
+                  "Value": "8D"
                 }
               }
             },

@@ -104,6 +104,13 @@ table 'Storm Types'
 		dataCategory: ImageUrl
 		summarizeBy: none
 
+	/// Storm type for display, with Unmatched capitalized like the storm family (D-160).
+	column 'Storm type name' = IF('Storm Types'[Storm type] = "unmatched", "Unmatched", 'Storm Types'[Storm type])
+		dataType: string
+		lineageTag: 2fb21639-8e52-461b-85f1-ae99cf7cd202
+		summarizeBy: none
+		sortByColumn: 'Severity rank'
+
 	partition 'Storm Types' = m
 		mode: import
 		source =

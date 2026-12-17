@@ -267,6 +267,30 @@ table Forecasts
 		summarizeBy: none
 		sourceColumn: t90_p90_single_shift
 
+	/// Order of the models in chips and tables, the main model first and the baseline last.
+	column 'Model order' = SWITCH(Forecasts[Model], "lightgbm", 1, "xgboost_aft", 2, "random_forest", 3, "ridge", 4, "baseline", 5, 9)
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e7bc7691-c1f6-4af9-9d3e-35a75ae052a1
+		summarizeBy: none
+
+	/// Display name of the model, LightGBM, XGBoost AFT, Random forest, Ridge or Baseline (D-160).
+	column 'Model name' =
+			SWITCH(
+			    Forecasts[Model],
+			    "lightgbm", "LightGBM",
+			    "xgboost_aft", "XGBoost AFT",
+			    "random_forest", "Random forest",
+			    "ridge", "Ridge",
+			    "baseline", "Baseline",
+			    Forecasts[Model]
+			)
+		dataType: string
+		lineageTag: 7fe0e978-9477-4a69-8a25-8655609ef4dd
+		summarizeBy: none
+		sortByColumn: 'Model order'
+
 	partition Forecasts = m
 		mode: import
 		source =

@@ -32,7 +32,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Counties of the stop's states. Click a county to highlight it in the table",
+                    "value": "The map zooms to the stop's states. Click a county to highlight it in the table",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "10pt",

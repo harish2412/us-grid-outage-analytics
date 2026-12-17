@@ -95,6 +95,13 @@ table Dates
 		lineageTag: a2269e7c-ac49-49f9-8418-b6c21d948144
 		summarizeBy: none
 
+	/// Three-letter month name, the axis of the Seasons panels and the rows of the calendar.
+	column 'Month short' = FORMAT(Dates[Date], "mmm")
+		dataType: string
+		lineageTag: 4cd9736b-731e-4d21-96fa-7e09a05ecd76
+		summarizeBy: none
+		sortByColumn: Month
+
 	partition Dates = m
 		mode: import
 		source =

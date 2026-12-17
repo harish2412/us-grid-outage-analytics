@@ -3,11 +3,11 @@
   "name": "6a618bab645d5fba8060",
   "position": {
     "x": 1840,
-    "y": 22,
-    "z": 113000,
-    "height": 40,
+    "y": 48,
+    "z": 155000,
+    "height": 32,
     "width": 48,
-    "tabOrder": 113000
+    "tabOrder": 155000
   },
   "visual": {
     "visualType": "cardVisual",
@@ -155,7 +155,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "16D"
+                  "Value": "14D"
                 }
               }
             },
@@ -219,14 +219,14 @@
             "top": {
               "expr": {
                 "Literal": {
-                  "Value": "4D"
+                  "Value": "2D"
                 }
               }
             },
             "bottom": {
               "expr": {
                 "Literal": {
-                  "Value": "4D"
+                  "Value": "2D"
                 }
               }
             },

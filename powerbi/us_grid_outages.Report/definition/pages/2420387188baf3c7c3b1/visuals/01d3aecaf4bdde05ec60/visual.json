@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 1028,
-    "z": 183000,
+    "z": 229000,
     "height": 40,
     "width": 1188,
-    "tabOrder": 183000
+    "tabOrder": 229000
   },
   "visual": {
     "visualType": "textbox",
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Coverage counts clean outages, without possible frozen feeds or empty slots (D-136). Storm types with fewer than 100 calibration outages use the shift of all outages (D-140). Model card docs/model_card_restoration.md.",
+                    "value": "Coverage counts clean outages, without possible frozen feeds or empty slots (D-136). Storm types with fewer than 100 calibration outages use the shift of all outages (D-140). Heavy Snow interval in D-147. Model card docs/model_card_restoration.md.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "9pt",

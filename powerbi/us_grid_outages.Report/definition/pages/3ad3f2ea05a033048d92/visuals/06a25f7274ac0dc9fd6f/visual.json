@@ -4,10 +4,10 @@
   "position": {
     "x": 1588,
     "y": 152,
-    "z": 123000,
+    "z": 165000,
     "height": 120,
     "width": 300,
-    "tabOrder": 123000
+    "tabOrder": 165000
   },
   "visual": {
     "visualType": "cardVisual",
@@ -17,22 +17,18 @@
           "projections": [
             {
               "field": {
-                "Aggregation": {
+                "Measure": {
                   "Expression": {
-                    "Column": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "Outage Events"
-                        }
-                      },
-                      "Property": "Storm event type"
+                    "SourceRef": {
+                      "Entity": "Metrics"
                     }
                   },
-                  "Function": 3
+                  "Property": "Event Storm Name"
                 }
               },
-              "queryRef": "Min(Outage Events.Storm event type)",
-              "nativeQueryRef": "Min of Storm event type"
+              "queryRef": "Metrics.Event Storm Name",
+              "nativeQueryRef": "Event Storm Name",
+              "displayName": "NOAA storm"
             }
           ]
         }
@@ -175,13 +171,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "Measure": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "Metrics"
-                        }
-                      },
-                      "Property": "Storm Color"
+                    "Literal": {
+                      "Value": "'#1F2933'"
                     }
                   }
                 }
@@ -194,20 +185,6 @@
                 }
               }
             },
-            "bold": {
-              "expr": {
-                "Literal": {
-                  "Value": "false"
-                }
-              }
-            },
-            "labelDisplayUnits": {
-              "expr": {
-                "Literal": {
-                  "Value": "'1'"
-                }
-              }
-            },
             "textWrap": {
               "expr": {
                 "Literal": {
@@ -215,10 +192,66 @@
                 }
               }
             },
-            "showBlankAs": {
+            "bold": {
               "expr": {
                 "Literal": {
-                  "Value": "'Unmatched, no NOAA record'"
+                  "Value": "false"
+                }
+              }
+            }
+          },
+          "selector": {
+            "id": "default"
+          }
+        }
+      ],
+      "image": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "imageType": {
+              "expr": {
+                "Literal": {
+                  "Value": "'imageUrl'"
+                }
+              }
+            },
+            "imageUrl": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Metrics"
+                    }
+                  },
+                  "Property": "Storm Icon"
+                }
+              }
+            },
+            "position": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Left'"
+                }
+              }
+            },
+            "size": {
+              "expr": {
+                "Literal": {
+                  "Value": "28L"
+                }
+              }
+            },
+            "padding": {
+              "expr": {
+                "Literal": {
+                  "Value": "10L"
                 }
               }
             }
@@ -484,7 +517,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'The NOAA storm type that explains the event, or unmatched.'"
+                  "Value": "'The NOAA storm type that explains the event with its storm family icon, or unmatched when NOAA has no record.'"
                 }
               }
             }

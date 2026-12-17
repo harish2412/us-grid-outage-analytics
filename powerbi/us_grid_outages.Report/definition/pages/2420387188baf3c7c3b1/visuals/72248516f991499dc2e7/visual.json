@@ -4,10 +4,10 @@
   "position": {
     "x": 32,
     "y": 344,
-    "z": 176000,
+    "z": 222000,
     "height": 400,
     "width": 1076,
-    "tabOrder": 176000
+    "tabOrder": 222000
   },
   "visual": {
     "visualType": "lineChart",
@@ -773,7 +773,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Labels give the dark dots. Hover a light dot for its value. Storm types with 100 or more test outages, most first. Heavy Snow is under 90% but its 95% interval includes 90% (D-147)'"
+                  "Value": "'Labels give the dark dots. Hover a light dot for its value. Storm types with 100 or more test outages, most first. Heavy Snow is under 90% but its 95% interval includes 90%'"
                 }
               }
             },

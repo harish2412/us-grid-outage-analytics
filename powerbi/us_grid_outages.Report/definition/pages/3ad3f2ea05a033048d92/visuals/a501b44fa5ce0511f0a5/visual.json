@@ -3,11 +3,11 @@
   "name": "a501b44fa5ce0511f0a5",
   "position": {
     "x": 32,
-    "y": 12,
-    "z": 110000,
-    "height": 38,
-    "width": 984,
-    "tabOrder": 110000
+    "y": 8,
+    "z": 152000,
+    "height": 40,
+    "width": 1856,
+    "tabOrder": 152000
   },
   "visual": {
     "visualType": "cardVisual",

@@ -252,6 +252,33 @@
             }
           }
         }
+      ],
+      "zoom": [
+        {
+          "properties": {
+            "autoZoom": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "selectionZoom": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "manualZoom": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "visualContainerObjects": {
@@ -360,7 +387,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'County map of outage hours per 1,000 customers in the picked stop''s days and states, colored on the heat scale in the key at its left.'"
+                  "Value": "'County map of outage hours per 1,000 customers in the picked stop''s days and states, zoomed to those states and colored on the heat scale in the key at its left.'"
                 }
               }
             }

@@ -708,7 +708,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Hours per 1,000 use the map colors. MCC in Count marks a modeled customer count (D-058). Under 1,000 customers and Puerto Rico regions are not ranked (D-023, D-042)'"
+                  "Value": "'Hours per 1,000 use the map colors. MCC in Count marks a modeled customer count. Counties under 1,000 customers and Puerto Rico regions are not ranked'"
                 }
               }
             },

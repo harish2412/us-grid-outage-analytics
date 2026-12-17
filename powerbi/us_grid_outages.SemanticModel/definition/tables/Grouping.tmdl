@@ -43,6 +43,6 @@ table Grouping
 				{
 				    ("State", NAMEOF('States'[State]), 0),
 				    ("Census region", NAMEOF('States'[Census region]), 1),
-				    ("Storm type", NAMEOF('Storm Types'[Storm type]), 2)
+				    ("Storm type", NAMEOF('Storm Types'[Storm type name]), 2)
 				}
 

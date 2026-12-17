@@ -4,10 +4,10 @@
   "position": {
     "x": 1124,
     "y": 344,
-    "z": 177000,
+    "z": 223000,
     "height": 400,
     "width": 588,
-    "tabOrder": 177000
+    "tabOrder": 223000
   },
   "visual": {
     "visualType": "pivotTable",
@@ -247,6 +247,64 @@
                         }
                       },
                       "Property": "Forecast Grid Color"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Metrics.Forecast Grid Count",
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Conditional": {
+                      "Cases": [
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 2,
+                              "Left": {
+                                "Measure": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "Metrics"
+                                    }
+                                  },
+                                  "Property": "Forecast Grid Share"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "0.3D"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#FFFFFF'"
+                            }
+                          }
+                        }
+                      ],
+                      "DefaultValue": {
+                        "Literal": {
+                          "Value": "'#1F2933'"
+                        }
+                      }
                     }
                   }
                 }

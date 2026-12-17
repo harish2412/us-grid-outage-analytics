@@ -55,7 +55,10 @@ const checks = [
   ...G.FAMILIES.map(f => [f.name, 'CARD', 3, f.color]),
 ];
 
-const heatLabels = G.HEAT.map((h, i) => [`heat bin ${i}`, h, i >= 5 ? '#FFFFFF' : G.TEXT]);
+const heatLabels = [
+  ...G.HEAT.map((h, i) => [`heat bin ${i}`, h, i >= 5 ? '#FFFFFF' : G.TEXT]),
+  ...G.TEAL.map((h, i) => [`teal bin ${i}`, h, i >= 4 ? '#FFFFFF' : G.TEXT]),
+];
 let failed = 0;
 for (const [fg, bg, need, fgColor] of checks) {
   const ratio = contrast(fgColor || G[fg], G[bg]);

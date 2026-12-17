@@ -336,6 +336,7 @@
   "pageBinding": {
     "name": "Pod",
     "type": "Drillthrough",
+    "acceptsFilterContext": "None",
     "parameters": [
       {
         "name": "Param_Filter8094b53175532bbe8d851676",

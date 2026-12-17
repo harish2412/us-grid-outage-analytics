@@ -4,10 +4,10 @@
   "position": {
     "x": 20,
     "y": 52,
-    "z": 238000,
-    "height": 168,
+    "z": 284000,
+    "height": 188,
     "width": 600,
-    "tabOrder": 238000
+    "tabOrder": 284000
   },
   "visual": {
     "visualType": "textbox",
@@ -32,7 +32,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "The region bars and the key at the top right use storm family colors. Unmatched grey means NOAA filed no storm record.",
+                    "value": "The region bars and the key at the top right use storm family colors. Unmatched grey means NOAA filed no storm record. Most of the Territory thunderstorm share is Hurricane Fiona, which NOAA filed as Thunderstorm Wind.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "11pt",

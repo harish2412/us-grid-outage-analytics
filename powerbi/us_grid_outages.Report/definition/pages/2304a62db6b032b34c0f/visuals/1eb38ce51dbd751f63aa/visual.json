@@ -4,10 +4,10 @@
   "position": {
     "x": 1436,
     "y": 152,
-    "z": 208000,
+    "z": 254000,
     "height": 120,
     "width": 452,
-    "tabOrder": 208000
+    "tabOrder": 254000
   },
   "visual": {
     "visualType": "cardVisual",
@@ -461,7 +461,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Peak set by a shared feed jump. Kept in every total (D-141)'"
+                  "Value": "'Peak set by a shared feed jump. Kept in every total'"
                 }
               }
             },

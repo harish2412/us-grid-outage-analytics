@@ -273,6 +273,94 @@
           }
         }
       },
+      "3da71874246be894fdd2": {
+        "visualContainers": {
+          "06231d7feab6d817279b": {
+            "singleVisual": {
+              "visualType": "advancedSlicerVisual",
+              "objects": {}
+            }
+          },
+          "9cb633cf2ec6780683a2": {
+            "singleVisual": {
+              "visualType": "advancedSlicerVisual",
+              "objects": {}
+            }
+          },
+          "9c4f60f2af8fb573a0d8": {
+            "singleVisual": {
+              "visualType": "advancedSlicerVisual",
+              "objects": {}
+            }
+          }
+        }
+      },
+      "6b2b2d5ecea2ccb5ab01": {
+        "visualContainers": {
+          "094764d2c66bcdf22bb7": {
+            "singleVisual": {
+              "visualType": "advancedSlicerVisual",
+              "objects": {}
+            }
+          },
+          "1367fd649f574e550ddd": {
+            "singleVisual": {
+              "visualType": "advancedSlicerVisual",
+              "objects": {
+                "merge": {
+                  "general": [
+                    {
+                      "properties": {
+                        "filter": {
+                          "filter": {
+                            "Version": 2,
+                            "From": [
+                              {
+                                "Name": "t",
+                                "Entity": "Years",
+                                "Type": 0
+                              }
+                            ],
+                            "Where": [
+                              {
+                                "Condition": {
+                                  "In": {
+                                    "Expressions": [
+                                      {
+                                        "Column": {
+                                          "Expression": {
+                                            "SourceRef": {
+                                              "Source": "t"
+                                            }
+                                          },
+                                          "Property": "Year"
+                                        }
+                                      }
+                                    ],
+                                    "Values": [
+                                      [
+                                        {
+                                          "Literal": {
+                                            "Value": "2024L"
+                                          }
+                                        }
+                                      ]
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
       "70f31df397a4fc2d317d": {
         "visualContainers": {
           "be2569e64245882f7beb": {
@@ -377,7 +465,7 @@
                                               "Source": "t"
                                             }
                                           },
-                                          "Property": "Model"
+                                          "Property": "Model name"
                                         }
                                       }
                                     ],
@@ -385,7 +473,7 @@
                                       [
                                         {
                                           "Literal": {
-                                            "Value": "'lightgbm'"
+                                            "Value": "'LightGBM'"
                                           }
                                         }
                                       ]

@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Source DOE EAGLE-I. Hours per 1,000 divide customer-hours by one locked customer count per county (D-021, D-058). Census 2017 county lines (us-atlas 3.0.1), so Puerto Rico regions, Connecticut planning regions and Chugach, AK are not drawn.",
+                    "value": "Source DOE EAGLE-I. Hours per 1,000 divide customer-hours by one locked customer count per county (D-021, D-058). Small counties and Puerto Rico regions are not ranked (D-023, D-042). Census 2017 county lines (us-atlas 3.0.1), so Puerto Rico regions, Connecticut planning regions and Chugach, AK are not drawn.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "9pt",

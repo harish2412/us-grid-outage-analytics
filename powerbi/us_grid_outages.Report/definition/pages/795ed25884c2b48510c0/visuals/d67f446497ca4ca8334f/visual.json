@@ -4,10 +4,10 @@
   "position": {
     "x": 1124,
     "y": 504,
-    "z": 195000,
+    "z": 241000,
     "height": 168,
     "width": 764,
-    "tabOrder": 195000
+    "tabOrder": 241000
   },
   "visual": {
     "visualType": "textbox",
@@ -32,7 +32,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Each outage's hours are divided by the median of outages with the same storm type and size, so every group sits on one scale. If vulnerability made no difference, about half of the outages in each quartile would run longer than that median, the dotted 50% line. Q4 vs Q1 compares the median of that ratio in the most vulnerable quartile with the least, so 1 means no difference. The intervals resample whole counties, since outages in one county share a utility and a feed (D-127).",
+                    "value": "Each outage's hours are divided by the median of outages with the same storm type and size, so every group sits on one scale. If vulnerability made no difference, about half of the outages in each quartile would run longer than that median, the dotted 50% line. The table above compares the median of that ratio in the most vulnerable quartile with the least, so 1 means no difference. The intervals resample whole counties, since outages in one county share a utility and a feed.",
                     "textStyle": {
                       "fontFamily": "Segoe UI",
                       "fontSize": "10pt",

@@ -4,10 +4,10 @@
   "position": {
     "x": 968,
     "y": 288,
-    "z": 210000,
+    "z": 256000,
     "height": 360,
     "width": 920,
-    "tabOrder": 210000
+    "tabOrder": 256000
   },
   "visual": {
     "visualType": "pivotTable",
@@ -107,7 +107,7 @@
               },
               "queryRef": "Metrics.Events Empty Slots",
               "nativeQueryRef": "Events Empty Slots",
-              "displayName": "Empty 2025"
+              "displayName": "Empty slots (2025 data)"
             },
             {
               "field": {
