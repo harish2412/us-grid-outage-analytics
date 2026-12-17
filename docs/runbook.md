@@ -225,28 +225,38 @@ The report is the Power BI project `powerbi/us_grid_outages.pbip` (D-143 to D-14
 
 ### Measure checks
 
-`powerbi/measure_checks/` holds nine DAX queries, each with a CSV of the values it must return, copied from `docs/findings.md` and `docs/forecast_results.md` (D-144). Rerun them after a refresh, after changing a measure and after `check-findings` changed a published number.
+`powerbi/measure_checks/` holds ten DAX queries, each with a CSV of the values it must return. Checks 01 to 09 copy their values from `docs/findings.md` and `docs/forecast_results.md` (D-144). Check 10 covers the numbers the redesign put on screen that no other check holds, such as the fixed cohort changes, the 2024 season stops and the labelled timeline months (D-151). Rerun them after a refresh, after an export, after changing a measure and after `check-findings` changed a published number.
 
 1. In Power BI Desktop open the DAX query view.
 2. Paste a `.dax` file and run it.
 3. Compare the result with the `.csv` of the same name. Every row and every value must match.
 
-If the docs changed on purpose, update the CSV from the new docs, not from the query result, then rerun the query. If a query differs and the docs did not change, the measure or the model is wrong.
+If the docs changed on purpose, update the CSV of checks 01 to 09 from the new docs, not from the query result, then rerun the query. If a query differs and the docs did not change, the measure or the model is wrong.
 
-The theme is `powerbi/theme.json`, under View, Themes, Browse for themes. The page backgrounds are in `powerbi/backgrounds/`. `uv run python scripts/powerbi_backgrounds.py` redraws them and prints every card's position. The page layout is in `powerbi/dashboard_plan.md`.
+Check 10 takes its expected values from the exports, never from the model. After `tasks.py export`, write them again from the repo root.
+
+```
+uv run python -c "import duckdb, sys; duckdb.sql(open(sys.argv[1], encoding='utf-8').read()).write_csv(sys.argv[2])" powerbi/measure_checks/10_report_numbers.sql powerbi/measure_checks/10_report_numbers.csv
+```
+
+A changed CSV means the data changed. Then run `10_report_numbers.dax` in Desktop and compare it with the new CSV, the same way as the other checks.
 
 ### Report pages
 
-I write the report pages with a small Node.js script instead of by hand. `powerbi/tools/gen.js` holds every page, visual, slicer and filter. `powerbi/tools/build.js` writes them into `powerbi/us_grid_outages.Report`, registers the theme, backgrounds and county maps, and writes the Reset bookmark. It needs Node.js and no packages.
+I write the report pages with a small Node.js script instead of by hand (D-155). `powerbi/tools/gen.js` holds every page, visual, chip, filter, interaction and bookmark. `powerbi/tools/build.js` writes them into `powerbi/us_grid_outages.Report` and registers the theme, the two images and the five maps. It needs Node.js and no packages. `powerbi/dashboard_plan.md` is the readable copy of the layout.
 
-1. Save the report in Power BI Desktop first. A build over unsaved work in Desktop loses that work on the next reload.
-2. Run `node powerbi/tools/build.js` from the repo root. It rewrites only the pages it owns.
-3. Run `powerbi-report-author validate powerbi/us_grid_outages.Report` and fix any error.
-4. Reload the report in Desktop, check each page, then use File, Save as to the same pbip.
+1. Save the report in Power BI Desktop first. A reload over unsaved work loses that work.
+2. Run `node powerbi/tools/build.js` from the repo root. It rewrites only the pages it owns and stops if a page repeats a visual name.
+3. Close and reopen `powerbi/us_grid_outages.pbip` in Desktop, so Desktop reads the new files.
+4. Check each page, its help tooltip and its footnotes tooltip. Scores and open items go in `powerbi/review_notes.md`.
 
-Desktop saves the report files in its own format, with a newer schema version and extra slicer annotations. So a build right after a Desktop save shows many small changes in git that are only formatting. Commit what Desktop wrote after step 4.
+A model change, such as a new measure, goes into the model in Desktop. After it I use File, Save as to the same pbip and check that the TMDL files changed. Then I run step 2 again, because the save also rewrites the page files in Desktop's own format. So git holds what build.js wrote. `powerbi/tools/measures.json` lists the report measures the pages use, and a change to one of them goes into the model and into that file.
 
-`powerbi/tools/measures.json` lists the report measures the pages use, such as the page titles, the color measures and the flag counts. I added them to the model in one transaction, so the model files are the source of truth now. A change to one of these measures goes into the model and into this file.
+The theme is `powerbi/theme.json`. `node powerbi/tools/backgrounds.js` redraws `powerbi/backgrounds/daylight.svg` and the storm key `storm-legend.svg` from the constants in gen.js, and prints the contrast of every text color on the surfaces it uses. Run build.js after it to copy them into the report.
+
+The two hex maps on Overview come from `uv run python powerbi/maps/build_hex.py` (D-153) and the county maps from `uv run python powerbi/maps/build_maps.py` (D-150). build.js copies all five into the report.
+
+Final screenshots of the pages, cropped to the canvas, go in `powerbi/screenshots/`.
 
 ## Local runner
 

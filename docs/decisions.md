@@ -2095,6 +2095,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - `scripts/powerbi_backgrounds.py` draws one 1920 by 1080 SVG per page into `powerbi/backgrounds/`, plus a 480 by 270 tooltip page. Each has a header band, a filter strip, card areas and a footnote strip on a 12 column grid with 32 pixel margins and 16 pixel gutters. The script prints every card's position, which `powerbi/dashboard_plan.md` uses.
 - **Why:** I checked the six colors with a palette validator for color blind safety. The closest pair under any color blindness differs by a ΔE of 10.1, the closest under normal vision by 20.1, and every color has at least 3 to 1 contrast on the card color. Eight colors failed, so storm types beyond six fold into grey. The first context grey had 2.96 to 1 contrast, so I lightened it to 3.96 to 1. A drawn grid keeps every page aligned without measuring by hand in Desktop.
 - **Rows affected:** none.
+- **Later:** The redesign replaced this theme and these backgrounds with a light theme (D-151). The background script moved to `powerbi/tools/backgrounds.js` (D-155).
 
 ## D-146: The Power BI project in git
 
@@ -2210,4 +2211,81 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - Puerto Rico regions are filtered off the maps. They are LUMA regions keyed by one municipio's code each, so they would paint a single municipio.
 - **Why:** Azure Maps placed no data in this Desktop session. The university tenant most likely blocks its geocoding, since five variants failed the same way. A Shape map needs no online service, matches on FIPS codes instead of names that repeat (Baltimore city and Baltimore County), and keeps the map files in git. The full US file drew the map tiny, because the Aleutians cross the 180th meridian and stretch the frame, so I cut it in three.
 - **Coverage:** 3,068 of the 3,078 counties in `dim_county` match the 2017 lines. The nine Connecticut planning regions of 2025 and Chugach, Alaska, split from Valdez-Cordova in 2019, do not draw. The ranks and the county table still include them.
+- **Rows affected:** none.
+
+## D-151: The report redesign
+
+- **What:** I rebuilt the report on a light theme with one question per page. Each page title answers its question with a number from the data.
+  - Nine pages in reading order. Overview, 2024 season (new), Hardest hit, Storms, Event detail, Utilities, Forecast, Equity and Data quality. Four tooltip pages for a county, a state, a storm type and the footnotes, plus a help tooltip for each page. `powerbi/dashboard_plan.md` has the layout of every page and `powerbi/design_brief.md` the colors and type.
+  - The Daylight theme replaces the dark theme of D-145. The page is #F6F4EF, cards are white, text is #1F2933 with #52606D for labels, and one accent, teal #0F766E, marks the item that matters on a chart.
+  - Storm types take the color of one of seven families, plus Other and Unmatched. I picked the seven colors with a search over the Okabe-Ito and Paul Tol color blind palettes. Each has at least 3 to 1 contrast on white. The families and the unmatched grey stay at least 15.1 apart in CIELAB under normal vision, deuteranopia, protanopia and tritanopia. A family always shows with its icon and name as well.
+  - Maps and heat tables share one scale from pale blue to deep brown. The edges are fixed per metric near the quintiles of all state-years and county-years, so a color means the same thing in every year. Hours per 1,000 customers adds a sixth bin at 100,000 and over, which holds 2 state-years and 76 rankable county-years.
+  - The model gained the tables Trend Years, Story Stops, Heat Legend, Forecast Band and Actual Band, the storm family columns on Storm Types and a Month start column on Dates. One relationship links Heat Legend to the Metric chips, so the map legend follows the picked metric. The Metrics table went from 58 to 115 measures, after the removal in D-152. No imported table, export or the `ExportFolder` parameter changed.
+- **Rules picked from the data:**
+  - **2024 season stops.** A state joins a stop when it holds at least 5% of the customer-hours that NOAA matched to a tropical storm record in the stop's days. Beryl has no NOAA record (D-081), so its stop ranks all events instead. A stop then counts every event that started in its states and days, matched or not, so inland Helene outages filed as floods still count.
+
+    | Stop | Events that started (UTC) | States | Their share |
+    |---|---|---|---|
+    | Beryl | 8 to 9 July 2024 | TX | 98.4% of all customer-hours in the window |
+    | Debby | 5 to 9 August | FL, GA | 71.7% and 24.4% of tropical-matched |
+    | Francine | 11 to 12 September | LA | 98.2% of tropical-matched |
+    | Helene | 26 to 28 September | SC, GA, NC, FL | 40.8%, 33.1%, 19.1% and 7.0% of tropical-matched |
+    | Milton | 9 to 11 October | FL | 100% of tropical-matched, rounded |
+    | Whole year | all of 2024 | all | |
+
+  - **Timeline labels.** Months at or above 125 million customer-hours get a label, and so does December 2022 for Elliott. A storm name appears only where the month's worst event is in that storm's path. Other months name their worst county. A county label gives way to a larger labelled month next to it, so August 2024 (Cuyahoga, OH) between Beryl and Helene has none. The worst single event of December 2022 is Moore, NC on 4 December. But events that started from 22 to 26 December hold 52,281,625.25 of the month's 94,044,395 customer-hours, so the label says Elliott. A line under the chart says that unmatched means NOAA filed no storm record.
+  - **Event detail.** The page opens on the largest 2025 event that is not unverified and has a forecast not marked suspect (D-136, D-141). That is Allegheny, PA from 29 April 2025, with 14,412,368 customer-hours over 195.75 hours. The help text names Los Angeles in January 2025 as the drill through example, because it shows every flag.
+- **Check 10:** The redesign put numbers on screen that no other check held. These are the fixed cohort changes on the Overview cards, the stop numbers, the labelled months and the default event. `powerbi/measure_checks/10_report_numbers.sql` computes them with DuckDB from the exports, never from the model, and writes the 65 rows of `10_report_numbers.csv`. `10_report_numbers.dax` returns the same rows from the model, and the two match.
+- **Why:** The first build (D-143 to D-145) showed the right numbers but left the reader to find the story. An operations director wants the answer in the title and the reason in the first chart. I also wanted a light page where only color with a meaning stands out. Picking stop states and labelled months by a rule keeps my own taste out of what the pages stress.
+- **Rows affected:** none.
+
+## D-152: Eight unused report measures removed
+
+- **What:** I deleted eight measures from the Metrics table in one model change.
+  - Cohort Bar Color, Footnote Line, Forecast P50 Hours, Forecast Actual Hours and Title Page served the first build of the pages (D-143 to D-145). The redesign dropped the cohort columns, the footnote strip, the forecast scatter and the subtitle card that used them.
+  - Fixed-Cohort YoY Change came with the model (D-144) and was never placed on a page. The Overview cards use the Change measures of the redesign instead.
+  - Legend In Metric and Legend Text Color came with the redesign for the map legend tables. The bar legends that replaced them read Legend Label and Legend Color only.
+- **Why:** No page, visual, bookmark or other measure uses them now. A measure nobody reads still shows in the field list and still has to stay right when the data changes.
+- **Checks:** Before the change, `INFO.CALCDEPENDENCY` listed no object that refers to any of the eight, and no file of the report names them. After it, the model holds 115 measures and none is in an error state. The nine measure checks and check 10 return the same 196 rows as before. `powerbi/tools/measures.json` and the plan docs no longer list them.
+- **Rows affected:** none.
+
+## D-153: Hex tile map of the states
+
+- **What:** The Overview map is two Shape maps of the same size stacked on each other. `powerbi/maps/build_hex.py` writes both map files from a fixed layout.
+  - `us-states-hex.json` holds one pointy-top hexagon for each state, DC, Puerto Rico and the Virgin Islands, 53 tiles in all. Each is keyed by its 2-digit state FIPS code from `data/reference/state_regions.csv`. The state letters are cut out as holes, and the inner parts of letters such as A and O stay as small islands.
+  - `us-states-hex-labels.json` holds the same hexagons without holes. It sits underneath and takes the letter color from the Hex Label Color measure, so the letters show through the holes. They are dark on bins 0 to 4 and white on bins 5 and 6.
+  - Both files share one bounding box, so both maps fit the same frame and line up. The grid sits on the equator, so the Mercator projection stretches it by less than 1%.
+  - The letters are DejaVu Sans Bold outlines from matplotlib. Each letter is set on its own with a gap, because kerned outlines can overlap and two overlapping holes flip back to the tile color.
+  - The Hex Color measure bins the metric picked in the Metric chips with the edges in Heat Legend (D-151). Hover opens the state tooltip.
+  - Rerun it with `uv run python powerbi/maps/build_hex.py`. Two runs give byte for byte the same files. `build.js` copies both into the report as ShapeMap resources.
+- **Why:** On a normal state map, large empty states look important and small dense ones disappear. Equal tiles give every state the same weight, and Puerto Rico and the Virgin Islands get a tile of their own. A Shape map cannot draw labels, so the letters are cut into the shapes. Azure Maps is blocked in my tenant (D-150).
+- **Rows affected:** none.
+
+## D-154: Legends and colors on every chart
+
+- **What:** Every color, size or line style with a meaning has a legend or a direct label, and color is never the only cue.
+  - The heat legends are small bar charts on Heat Legend, one bar per bin with its real range, colored by the Legend Color measure. The last bar is the no events swatch. Each sits at the left of its map on Overview, 2024 season and Hardest hit.
+  - The storm key is one image, `powerbi/backgrounds/storm-legend.svg`, with each family's swatch and name. It sits in the same box at the right of the chip strip on every page that colors by storm.
+  - Paired bars have a legend with plain names and labels on the bars. The footer has the flag key for ⚠ and the notes [1] to [4]. Single series charts have no legend.
+  - Every chart, map and tooltip sets its own colors through fill rules, color measures or a fill per storm family. None falls back to the theme palette.
+- **Why:**
+  - I first built the heat legends as tables. Desktop draws sort and filter pills over tables in edit view, and no setting hides them. Bar charts have no pills.
+  - Desktop fills a selected chip with the first theme color made 40% darker, and no chip setting changes that. So the first theme color is #19C5B7, which turns into the accent #0F766E on a selected chip. That color must then never fill a chart by accident, which is why every visual sets its own colors.
+- **Checks:**
+  - A scan of the visual files found no data visual without its own colors.
+  - On screenshots of all 13 pages a pixel count found no #19C5B7. The same count finds 16,870 pixels of #0F766E on Overview, so the method sees colors.
+  - A DAX test found no blank from any color measure across every metric and year, 54 states, 3,078 counties and the six stops.
+  - Every text and fill pair has at least 4.5 to 1 contrast except text on the fourth heat bin #D5621C, at 3.93 dark and 3.75 white. Every such cell also carries its number (`powerbi/review_notes.md`).
+- **Rows affected:** none.
+
+## D-155: Page generator, background script and display limits
+
+- **What:**
+  - `powerbi/tools/gen.js` holds every page, visual, filter, interaction and bookmark of the report. `powerbi/tools/build.js` writes them with the theme, images and maps into `powerbi/us_grid_outages.Report`. It stops on a page that repeats a visual name.
+  - `powerbi/tools/backgrounds.js` writes `powerbi/backgrounds/daylight.svg` and `storm-legend.svg` from the constants in gen.js. It prints the contrast of every text color on every surface it uses. It replaces `scripts/powerbi_backgrounds.py` from D-145, which I deleted once nothing referred to it. The nine dark backgrounds of the first build are no longer in the report.
+  - `build.js` copies the county maps of D-150 from `powerbi/maps/` as they are. Parsed, they equal the files Desktop wrote before, only without the extra whitespace.
+  - The flags on Event detail are measures with the format `"Yes";"Yes";"No"`, so a blank shows as No instead of an empty card.
+  - A card value stops at about four lines and a card subtitle at three. So the footnotes tooltip is a one-cell table, whose row grows with its text, on a 720 by 300 page. Each help tooltip page is as tall as its text.
+  - The largest event card on 2024 season uses 16 pt text with wrap, so "Terrebonne, LA" fits.
+- **Why:** Writing pages from one script keeps the grid, colors and chip states the same on every page, and a rebuild after a model change takes seconds. The duplicate name check exists because two visuals with one name share a folder, and the later one silently replaced the first. That is how the Data quality flags table once went missing.
 - **Rows affected:** none.

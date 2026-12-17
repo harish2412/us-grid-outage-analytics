@@ -1,6 +1,6 @@
 # Report redesign plan
 
-This plan replaces the dark Night Grid report with a light, colorful and interactive one. Every number stays exactly as checked. The plan is approved with the changes listed in G, which are already worked into the sections below.
+This plan replaces the dark Night Grid report with a light, colorful and interactive one. Every number stays exactly as checked. The decisions in G are already worked into the sections below.
 
 The report today has 8 visible pages and 2 tooltip pages. It is mostly grey, text heavy and every card has the same weight. Tables do the work of charts. The redesign keeps the data, the measures and the checks, and changes how the pages look and behave.
 
@@ -178,7 +178,7 @@ These monthly totals come from the live model by event start month. Each year's 
 
 A line under the timeline says "Unmatched means NOAA filed no storm record, not that there was no storm. Beryl is unmatched." Beryl's July 2024 is 84% unmatched because the Houston office filed no NOAA events that month.
 
-I recommend stacking the columns by storm family instead of painting each month in its one leading color. Unmatched events lead in more than half of the 48 months, so a single leading color would paint most of the timeline grey. Beryl's July 2024 (84% unmatched, since the Houston office filed no NOAA events) would look the same as a quiet month. Stacked columns still show the leading family as the biggest block, and they show the mix.
+I stack the columns by storm family instead of painting each month in its one leading color. Unmatched events lead in more than half of the 48 months, so a single leading color would paint most of the timeline grey. Beryl's July 2024 (84% unmatched, since the Houston office filed no NOAA events) would look the same as a quiet month. Stacked columns still show the leading family as the biggest block, and they show the mix.
 
 ### 8. The 2024 season story
 
@@ -375,7 +375,7 @@ The county tooltip already reads `Counties[State]` for the hovered county. In re
 
 ## D. Model changes
 
-All of these go in one MCP transaction. After it I ask you to use File, Save as, and I confirm the TMDL files changed before any reload. Then I rerun the nine measure checks.
+All of these go in one model transaction. After it I use File, Save as and confirm the TMDL files changed before any reload. Then I rerun the nine measure checks.
 
 | Change | What |
 |---|---|
@@ -393,7 +393,7 @@ No column of an imported table changes, the exports and the ExportFolder paramet
 
 | Group | Measures |
 |---|---|
-| Color and icons | Storm Color, Storm Icon, Accent Top Color, Accent Year Color, Heat Bin, Hex Color, Hex Label Color, County Heat Color, Legend Label, Legend Color, Legend Text Color, Legend In Metric, Flag Icon, Check Status Icon |
+| Color and icons | Storm Color, Storm Icon, Accent Top Color, Accent Year Color, Heat Bin, Hex Color, Hex Label Color, County Heat Color, Legend Label, Legend Color, Flag Icon, Check Status Icon |
 | Hex map | Map Metric Value |
 | Fixed cohort by region | Cohort Hours per 1k, Cohort Customer Hours, Cohort Events |
 | KPI cards | four Trend measures, four Change label measures, one Change Color measure |
@@ -421,19 +421,19 @@ That is about 45 measures. They follow the existing style (Metrics table, displa
 
 ## F. Review
 
-Each page goes through status, reload and a screenshot to `build/pbi_review/redesign/<page>/pass_<n>.png`. I score it 1 to 5 on clarity, visual design, interactivity, accuracy and accessibility. Clarity also means every color on the page is explained by a legend, a direct label or the help tooltip. I review as an operations manager and as a hiring manager, and against the pre-flight checklist and the anti-patterns. Anything under 4 gets fixed, at most three passes per page. What is left goes into `powerbi/review_notes.md` with the click that would show it.
+Each page goes through status, reload and a screenshot to `build/pbi_review/redesign/<page>/pass_<n>.png`. I score it 1 to 5 on clarity, visual design, interactivity, accuracy and accessibility. Clarity also means every color on the page is explained by a legend, a direct label or the help tooltip. I review as an operations manager and as a hiring manager, and against common report design mistakes such as clutter, unexplained colors and charts without a question. Anything under 4 gets fixed, at most three passes per page. What is left goes into `powerbi/review_notes.md` with the click that would show it.
 
 ## G. Decisions
 
-Approved with my recommended answer to all eight questions, with five changes from the owner.
+I settled eight questions before building. Five answers changed from my first draft, marked below.
 
 1. Storm families. Yes, 7 families plus Other and Unmatched.
 2. Overview and Hardest hit Year chips are single select with 2024 as the default. Storms keeps all years.
 3. The hex map defaults to hours per 1,000 customers.
-4. Heat bins follow the data, with a sixth, darkest bin at 100,000 and over for hours per 1,000 (owner change). Both map legends show it.
-5. The timeline is stacked by storm family with labels at 125 million customer-hours plus Elliott, and a line explains that unmatched means NOAA filed no storm record (owner change).
-6. The 2024 season page is added, with each stop's states picked from the data (owner change, see section B).
+4. Heat bins follow the data, with a sixth, darkest bin at 100,000 and over for hours per 1,000 (changed from the draft). Both map legends show it.
+5. The timeline is stacked by storm family with labels at 125 million customer-hours plus Elliott, and a line explains that unmatched means NOAA filed no storm record (changed from the draft).
+6. The 2024 season page is added, with each stop's states picked from the data (changed from the draft, see section B).
 7. The calibration grid replaces the scatter.
-8. `scripts/powerbi_backgrounds.py` is deleted in its own commit once nothing refers to it (owner change). Today the runbook, `powerbi/dashboard_plan.md`, `powerbi/design_brief.md` and decision D-145 name it, and tasks.py and the tests do not. The three living docs move to the new background script in Step 4. D-145 is a record of what I did then, so it stays and gets a pointer to the new decision. Then the script goes.
+8. `scripts/powerbi_backgrounds.py` is deleted in its own commit once nothing refers to it (changed from the draft). Today the runbook, `powerbi/dashboard_plan.md`, `powerbi/design_brief.md` and decision D-145 name it, and tasks.py and the tests do not. The three living docs move to the new background script in Step 4. D-145 is a record of what I did then, so it stays and gets a pointer to the new decision. Then the script goes.
 
-Event detail opens on the largest clean 2025 event with a forecast, with Los Angeles as the drill-through example (owner change).
+Event detail opens on the largest clean 2025 event with a forecast, with Los Angeles as the drill-through example (changed from the draft).
