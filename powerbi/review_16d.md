@@ -345,7 +345,7 @@ I fixed all must fix and should fix items and built H1, H2 and H10. I also count
 | F2 | Fixed another way. A category axis keeps each day about 18 pixels wide, so Whole year needed a scroll bar. Two measures set the range of the date axis instead, padding short stops to a week so the axis labels days (D-165) |
 | F4 | Fixed. Labels on the darker bar only |
 | F5 | Fixed with H10 and a taller peak check table (D-163) |
-| F6 | Not redone. The new pages were not timed |
+| F6 | Redone for How long and Seasons. No query on either page passes 420 ms cold. The Utilities share chart now takes 1,883 to 2,050 ms cold with the same measures, so it sits at the 2 s line. The peer median column stays the fix |
 | F7 | Built. Results go to `build/pbi_checks/`, and `uv run python tasks.py check-pbi` runs both scripts (D-164) |
 | G1, G2 | Fixed. The README has a Power BI section and a full structure line |
 | G3 | Fixed. `review_notes.md` is rewritten |

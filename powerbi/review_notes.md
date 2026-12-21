@@ -17,18 +17,20 @@ Before is the page as the independent review found it. After is the final pass.
 | How long (new) | n/a | 5, 4, 4, 5, 4 | 2 | `screenshots/05_how_long.png` |
 | Seasons (new) | n/a | 4, 4, 4, 5, 4 | 3 | `screenshots/06_seasons.png` |
 | Event detail | 3, 3, 2, 3, 3 | 5, 4, 4, 5, 4 | 3 | `screenshots/07_event_detail.png` |
-| Utilities | 3, 3, 4, 2, 3 | 4, 4, 4, 5, 4 | 2 | `screenshots/08_utilities.png` |
+| Utilities | 3, 3, 4, 2, 3 | 5, 4, 4, 5, 4 | 3 | `screenshots/08_utilities.png` |
 | Forecast | 3, 3, 4, 3, 3 | 5, 5, 4, 5, 4 | 2 | `screenshots/09_forecast.png` |
 | Equity | 3, 4, 4, 5, 4 | 5, 4, 4, 5, 4 | 2 | `screenshots/10_equity.png` |
 | Data quality | 4, 4, 4, 5, 4 | 5, 5, 4, 5, 4 | 2 | `screenshots/11_data_quality.png` |
 
-Overview needed a third pass only because the second capture came out blank before the visuals drew. The tooltip pages did not change in this review, so their scores from the first review stand. The help tooltips changed text only and I rendered each one again.
+Overview needed a third pass only because the second capture came out blank before the visuals drew. The tooltip pages keep their scores from the first review. The only change there is the metric name on the state tooltip, described below. The help tooltips changed text only and I rendered each one again.
 
 Interactivity stays at 4 because I could not click buttons or drill through from a screenshot. I tested each click another way, listed below. Accessibility stays at 4 because the alt texts describe the default view and do not follow the chips, and the chip frames take tab stops of their own. Every text and fill pair now reaches its contrast target, which `node powerbi/tools/backgrounds.js` prints.
 
-Utilities keeps a 4 for clarity. Its every-utility table still shows the EIA names as filed, such as "City Utilities of Springfield - (MO)", while the chart uses the shorter name and state.
+Utilities moved from 4 to 5 for clarity in a third pass. Its every-utility table now uses the chart's names with their state, such as "Great Lakes Energy Coop (MI)", in place of the EIA names as filed.
 
 Seasons keeps a 4 for clarity. The calendar is dense at 31 columns and reads best at full size.
+
+With median restoration hours picked, the Overview heat key and the state tooltip read "Median restoration hours (15-minute steps)", since those times move in steps of 15 minutes (D-158). I rendered both with that chip picked. The map still colors every state and the label fits on one line.
 
 ## Headline numbers and the check behind each
 
@@ -53,8 +55,7 @@ All ten checks run from one command, `uv run python tasks.py check-pbi` (D-164).
 - **Sort and filter pills on tables.** Desktop shows small sort and filter pills over tables and matrices in edit view. No report property hides them, so they show in the screenshots. They do not show in reading view or in the service.
 - **Selected chip color.** Desktop draws a selected chip in the first theme color made darker, so the teal `#19C5B7` in `theme.json` turns into the accent `#0F766E`. A theme change would change the selected chips too.
 - **Tooltip pages seen on their own.** A tooltip page rendered without a hover shows the first item in sort order, for example Abbeville County. That is expected and is why I proved the hovers with queries instead.
-- **Raw EIA names in the Utilities table.** The table lists every utility under the name it filed, while the chart uses the shorter name and state. Moving the table to the same column is a small change for a later round.
-- **Load time.** The independent review timed every query the pages send. None passed 2 s, and the slowest was the Utilities share chart at 1,455 ms cold. I did not time the How long and Seasons pages, and only Performance analyzer can show render time. To check, open View, Performance analyzer, Start recording, then Refresh visuals on each page.
+- **Load time.** After the fixes I timed every query the How long and Seasons pages send, each alone after a cleared cache. None passed 420 ms. The slowest were the T90 card at 416 ms and the table of the 15 longest outages at 410 ms, and on Seasons the month chart at 176 ms. The Utilities share chart is the one query near 2 s. It took 1,883 and 2,050 ms cold and 1,916 ms warm, and 2,638 ms while the whole page loaded at once. The independent review measured 1,455 ms with the same measures, so the gap comes from the machine and not the report. The chart works out a peer median for every utility row in each year, which the cache does not save. A peer median column would make it fast and waits for a later model change. Only Performance analyzer can show render time. To check, open View, Performance analyzer, Start recording, then Refresh visuals on each page.
 - **Schema check.** The report check could not reach the published schemas for `report.json` 3.5.0 and the bookmarks 2.3.0, so it gave two warnings. Desktop loads both files.
 - **Save as adds a tool name back.** Each Save as after a model change writes a second value into `PBI_ProTooling` in `model.tmdl`. I set it back to `["DevMode"]` by hand before each commit.
 - **Later views.** A side-by-side compare page, and the other ideas the review rated nice to have, wait for a later round.
