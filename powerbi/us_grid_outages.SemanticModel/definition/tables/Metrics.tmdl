@@ -732,7 +732,7 @@ table Metrics
 		displayFolder: Quality
 		lineageTag: ff1e6b69-f699-44cf-b544-738ad8b9d937
 
-	/// Events that bridge a nationwide collection gap (D-021).
+	/// Events that bridge a nationwide collection gap (D-025, D-038).
 	measure 'Events Spans Feed Gap' = CALCULATE([Events], KEEPFILTERS('Outage Events'[Spans feed gap] = TRUE()))
 		formatString: #,0
 		displayFolder: Quality
@@ -1489,7 +1489,7 @@ table Metrics
 		displayFolder: Quality
 		lineageTag: 2aa7dd71-25d8-47f7-b3ef-dfcea86c4905
 
-	/// Events Spans Feed Gap shown as Yes for the Event detail cards. Blank shows as No (D-021).
+	/// Events Spans Feed Gap shown as Yes for the Event detail cards. Blank shows as No (D-025, D-038).
 	measure 'Flag Spans Feed Gap' = [Events Spans Feed Gap]
 		formatString: """Yes"";""Yes"";""No"""
 		displayFolder: Quality

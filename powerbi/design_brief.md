@@ -1,6 +1,6 @@
 # Report design brief
 
-This brief describes the report as built in `us_grid_outages.Report`. It covers who the pages are for, the colors, the type, the grid and how a reader moves around. `dashboard_plan.md` has the position of every visual and `review_notes.md` the scores and what is left. The decisions behind it are D-151 to D-155, and D-156 to D-164 for the fixes from the independent review in `review_16d.md` and the two newest pages.
+This brief describes the report as built in `us_grid_outages.Report`. It covers who the pages are for, the colors, the type, the grid and how a reader moves around. `dashboard_plan.md` has the position of every visual and `review_notes.md` the scores and what is left. The decisions behind it are D-151 to D-155, and D-156 to D-165 for the fixes from the independent review in `review_16d.md` and the two newest pages.
 
 ## Readers
 

@@ -307,7 +307,7 @@ table 'Outage Events'
 		lineageTag: af119bfe-14e6-4cf1-bea3-b7d3c1179218
 		summarizeBy: none
 
-	/// Customers out at the peak in four bands, for What to expect and the similar outage card on Event detail (D-161).
+	/// Customers out at the peak in four bands, for How long and the similar outage card on Event detail (D-161).
 	column 'Outage size' = SWITCH('Outage Events'[Outage size order], 1, "Under 1,000", 2, "1,000 to 10,000", 3, "10,000 to 100,000", "100,000 or more")
 		dataType: string
 		lineageTag: 42b3051e-2133-4730-91a6-113abc4ea71a

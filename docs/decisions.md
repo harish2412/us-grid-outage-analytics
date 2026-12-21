@@ -2313,10 +2313,8 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **What:**
   - `Selected Region Text` notices a filter on any state column, so a click on the Texas hex reads "in Texas". `Title Hardest Hit` says "had" instead of "lost the most" when one county is picked. `Title Forecast` names a storm type picked on the dot chart.
   - The Storms headline skips unmatched outages, as the findings table does. The event table title names the pick, for example "Ten largest events, 2024".
-  - Display columns give readable names. `Storm Types[Storm type name]` reads "Unmatched, no NOAA record" for unmatched outages, and `Forecasts[Model name]` reads Baseline, LightGBM, Random forest, Ridge and XGBoost AFT. The model chips and tables use them.
-  - Equity says "most vulnerable" and "least vulnerable" and "Quartile 1 to 4" instead of Q1 and Q4. Question numbers and decision IDs moved out of subtitles into footers. The flag column on Data quality reads "Empty slots (2025 data)".
-  - The Overview subtitle says the card bars and change lines keep the same 3,001 counties. The Forecast card value and the Data quality subtitle no longer cut off.
-- **Why:** The review found three headlines that kept their national wording after a click had narrowed the number, and a headline that read wider than its scope (B1, B2). Q4 meant a quartile on one page and a question on another (C1).
+  - The Overview subtitle says the card bars and change lines keep the same 3,001 counties.
+- **Why:** The review found three headlines that kept their national wording after a click had narrowed the number, and a headline that read wider than its scope (B1, B2).
 - **Rows affected:** none. The review records the DAX results before and after, for example "2024 was the worst year in Texas, 20,795.5 hours per 1,000 customers, 8.48 times 2022" after a hex click.
 
 ## D-159: Colors that pass contrast and keep their meaning
@@ -2329,15 +2327,16 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Why:** Dark text on the old bin 4 reached only 3.93 to 1 (review D1). Of the lighter and darker shades I tested, `#E3722C` keeps the larger step to its neighbours under simulated color blindness. On the grid the darkest cells sit on the diagonal, where the forecast was right, so the outage palette read as bad news there (B4). Three family colors sit at the 3 to 1 floor as text (D3). The Ridge p90 of 5,021.25 hours set the bar scale and left the other models as slivers (B5).
 - **Rows affected:** none. `node powerbi/tools/backgrounds.js` prints every pair and reports none under its target.
 
-## D-160: The 2024 season map and daily chart follow the stop
+## D-160: Plain names on screen
 
 - **What:**
-  - The county map zooms on its own data. `Story Heat Color` is blank outside the picked stop's states, so the map shows Texas for Beryl and the Southeast for Helene.
-  - Two measures, `Story Axis Start` and `Story Axis End`, set the range of the daily chart's date axis. A stop shorter than a week gets two empty days on each side. Whole year keeps 1 January to 31 December. The subtitle and the help say the empty days fall outside the stop.
-  - The Largest event card now comes before Explained by a NOAA storm in the tab order, as on screen.
-- **Why:** A date axis labels hours when it spans two days, so Beryl read "Jul 08, 12" (review F2). The review proposed a category axis with a small minimum width. I built and tested it. Power BI keeps each category about 18 pixels wide whatever the setting, so Whole year showed only January and a scroll bar. A week or more on a date axis gives day labels, and Debby, Beryl and Whole year all read by day or month on screen. The `Dates[Day label]` column I added for the category axis went with it.
+  - Two display columns give readable names. `Storm Types[Storm type name]` writes the unmatched type as "Unmatched", like the storm family, and `Forecasts[Model name]` reads Baseline, LightGBM, Random forest, Ridge and XGBoost AFT. Chips, axes and tables use them instead of the codes.
+  - Equity says "most vulnerable" and "least vulnerable" and "Quartile 1 to 4" instead of Q1 and Q4.
+  - Question numbers and decision IDs moved out of subtitles into footers.
+  - The flag column on Data quality reads "Empty slots (2025 data)", since the 6 events it counts in 2024 run into empty 2025 slots.
+  - The Forecast card value and the Data quality subtitle no longer cut off.
+- **Why:** Q4 meant a quartile on one page and question 4 on another (review C1). Codes like `xgboost_aft` and a lower case "unmatched" read as leftovers to anyone who did not build the model (C3, C5). A decision ID tells a reader nothing in a subtitle, but it is useful in a footer (C2).
 - **Rows affected:** none.
-
 ## D-161: How long, a page of past restoration times
 
 - **What:**
@@ -2374,7 +2373,16 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - `powerbi/tools/run_checks.ps1` finds the one Analysis Services engine that Power BI Desktop runs, reads its port and loads the query client that ships with Desktop. It runs every `.dax` file in `powerbi/measure_checks/` and writes each result to `build/pbi_checks/`.
   - `powerbi/tools/compare_checks.py` compares each result with the expected CSV of the same name, numbers within 1e-9 and text exactly. It prints one line per check and exits with 1 on any difference.
   - `uv run python tasks.py check-pbi` runs both. On any system but Windows it stops before anything runs and says why. CI does not run it. Two tests cover the comparer and that stop.
-  - Check 10 grew from 65 to 187 rows with the numbers of D-156 and D-160 to D-163, all computed with DuckDB on the exports.
+  - Check 10 grew from 65 to 187 rows with the numbers of D-156 and D-161 to D-163, all computed with DuckDB on the exports.
   - `powerbi/tools/measures.json` now holds the 59 report measures that the redesigns added or changed, copied from the model. `Event Month Color` there still had the old amber and grey of the dark theme.
 - **Why:** Running ten queries by hand and comparing by eye took long enough that it was skipped. The checks need the model that only Desktop holds, so they cannot run in CI.
 - **Rows affected:** none. All ten checks match in 318 rows. A copy of the expected files with one value changed fails with the row named.
+
+## D-165: The 2024 season map and daily chart follow the stop
+
+- **What:**
+  - The county map zooms on its own data. `Story Heat Color` is blank outside the picked stop's states, so the map shows Texas for Beryl and the Southeast for Helene.
+  - Two measures, `Story Axis Start` and `Story Axis End`, set the range of the daily chart's date axis. A stop shorter than a week gets two empty days on each side. Whole year keeps 1 January to 31 December. The subtitle and the help say the empty days fall outside the stop.
+  - The Largest event card now comes before Explained by a NOAA storm in the tab order, as on screen.
+- **Why:** A date axis labels hours when it spans two days, so Beryl read "Jul 08, 12" (review F2). The review proposed a category axis with a small minimum width. I built and tested it. Power BI keeps each category about 18 pixels wide whatever the setting, so Whole year showed only January and a scroll bar. A week or more on a date axis gives day labels, and Debby, Beryl and Whole year all read by day or month on screen. The `Dates[Day label]` column I added for the category axis went with it.
+- **Rows affected:** none.

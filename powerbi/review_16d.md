@@ -324,7 +324,7 @@ Two new pages make 11 navigation buttons. I would narrow the buttons to fit and 
 
 ## After the fixes
 
-I fixed all must fix and should fix items and built H1, H2 and H10. I also counted the map zoom (F1) and the day axis (F2) as should fix. The How long cards need 30 past outages before they show a range, and the check runner got a `tasks.py` target. Decisions D-156 to D-164 record the changes, and `powerbi/review_notes.md` has the scores before and after.
+I fixed all must fix and should fix items and built H1, H2 and H10. I also counted the map zoom (F1) and the day axis (F2) as should fix. The How long cards need 30 past outages before they show a range, and the check runner got a `tasks.py` target. Decisions D-156 to D-165 record the changes, and `powerbi/review_notes.md` has the scores before and after.
 
 | ID | Outcome |
 |---|---|
@@ -338,11 +338,11 @@ I fixed all must fix and should fix items and built H1, H2 and H10. I also count
 | B4 | Fixed. The grid has its own teal ramp |
 | B5 | Fixed. The forecast table has no bars |
 | B6 | Three of four done. The Overview subtitle names the fixed cohort, the event table title names the year, and the Storms headline skips unmatched outages. The "15-minute steps" key title is not done. The key title comes from a measure, so it waits for the next model change |
-| C1 to C5, C8 | Fixed. Plain names for quartiles, models and storm types, decision IDs in footers, no cut text, and "Empty slots (2025 data)" (D-158, D-160) |
+| C1 to C5, C8 | Fixed. Plain names for quartiles, models and storm types, decision IDs in footers, no cut text, and "Empty slots (2025 data)" (D-160) |
 | C6, C7 | Not done (nice to have). The pills cannot be turned off, and the timeline labels are unchanged |
 | D3 | Fixed. The storm name is dark, next to the colored icon |
-| F1 | Fixed. The map zooms on the stop's states |
-| F2 | Fixed another way. A category axis keeps each day about 18 pixels wide, so Whole year needed a scroll bar. Two measures set the range of the date axis instead, padding short stops to a week so the axis labels days (D-160) |
+| F1 | Fixed. The map zooms on the stop's states (D-165) |
+| F2 | Fixed another way. A category axis keeps each day about 18 pixels wide, so Whole year needed a scroll bar. Two measures set the range of the date axis instead, padding short stops to a week so the axis labels days (D-165) |
 | F4 | Fixed. Labels on the darker bar only |
 | F5 | Fixed with H10 and a taller peak check table (D-163) |
 | F6 | Not redone. The new pages were not timed |

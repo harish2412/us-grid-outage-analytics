@@ -118,9 +118,17 @@
     "name": "Events Spans Feed Gap",
     "tableName": "Metrics",
     "displayFolder": "Quality",
-    "description": "Events that bridge a nationwide collection gap (D-021).",
+    "description": "Events that bridge a nationwide collection gap (D-025, D-038).",
     "expression": "CALCULATE([Events], KEEPFILTERS('Outage Events'[Spans feed gap] = TRUE()))",
     "formatString": "#,0"
+  },
+  {
+    "name": "Flag Spans Feed Gap",
+    "tableName": "Metrics",
+    "displayFolder": "Quality",
+    "description": "Events Spans Feed Gap shown as Yes for the Event detail cards. Blank shows as No (D-025, D-038).",
+    "expression": "[Events Spans Feed Gap]",
+    "formatString": "\"Yes\";\"Yes\";\"No\""
   },
   {
     "name": "Events Frozen Feed",
