@@ -1052,10 +1052,10 @@ const EVENT_DEFAULT = '42003-202504292015';
 
   const tableName = hex(k + ':table');
   v.push(table(tableName, [32, 712, 1636, 304], [
-    Col('Utilities', 'Utility name', 'Utility'), Col('Utility Reliability', 'State abbr', 'State'), Col('Utility Reliability', 'Reporting standard', 'Standard'), Col('Utility Reliability', 'Size band', 'Size band'),
+    Col('Utility Reliability', 'Utility and state', 'Utility'), Col('Utility Reliability', 'Reporting standard', 'Standard'), Col('Utility Reliability', 'Size band', 'Size band'),
     Sum('Utility Reliability', 'Customers', 'Customers'), Sum('Utility Reliability', 'SAIDI with MED', 'SAIDI with MED'), MET('Utility SAIDI vs Peer Median', 'Times peer median'),
     Sum('Utility Reliability', 'SAIDI without MED', 'SAIDI without MED'), MET('Utility SAIDI vs Peer Median without MED', 'Times peer median without MED'),
-  ], { title: 'Every utility against its peers', subtitle: 'Ratio cells use the key on the right. Peers share the year, standard and size band, with at least five peers. Bars compare customers', alt: 'Utilities with their SAIDI against the median of their peers, with and without major event days, worst first.' },
+  ], { title: 'Every utility against its peers', subtitle: 'Ratio cells use the key on the right. Peers share the year, standard and size band, with at least five peers. Bars compare customers', alt: 'Utilities, named with their state as on the chart above, with their SAIDI against the median of their peers, with and without major event days, worst first.' },
   { sort: sortBy(Mx('Metrics', 'Utility SAIDI vs Peer Median')), filters: [measureFilter(k + ':ratio', 'Utility SAIDI vs Peer Median', 2, '0D')],
     bars: [dataBar('Sum(Utility Reliability.Customers)')],
     cells: [cellBack(qref('Utility SAIDI vs Peer Median'), 'Utility Ratio Color'), cellBack(qref('Utility SAIDI vs Peer Median without MED'), 'Utility Ratio Color without MED')] }));

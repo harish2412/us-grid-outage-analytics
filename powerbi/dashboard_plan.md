@@ -112,7 +112,7 @@ Title measure Title Utilities. One year, 2025 by default. Size band chips at 114
 | SAIDI explainer | 32, 152, 1856, 32 | text |
 | Twelve furthest above peers | 32, 196, 1232, 500 | Utility and state, Utility SAIDI vs Peer Median with and without MED. Filters keep 100,000 or more customers and a ratio over 2, then the top 12 by ratio. Labels only on the bar with MED |
 | Share above twice the peer median | 1280, 196, 608, 500 | Year, Share Above Twice Peer Median with and without MED |
-| Every utility | 32, 712, 1636, 304 | Utility name, State abbr, Reporting standard, Size band, customers, SAIDI with and without MED and their ratios on the heat scale |
+| Every utility | 32, 712, 1636, 304 | Utility and state, Reporting standard, Size band, customers, SAIDI with and without MED and their ratios on the heat scale |
 | Ratio legend | 1684, 712, 204, 304 | Times peer SAIDI |
 
 The share chart ignores the year chip, so it always shows every year.

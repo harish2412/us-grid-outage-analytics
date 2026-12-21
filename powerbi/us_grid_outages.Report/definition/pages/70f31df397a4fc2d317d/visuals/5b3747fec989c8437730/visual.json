@@ -20,30 +20,15 @@
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Utilities"
-                    }
-                  },
-                  "Property": "Utility name"
-                }
-              },
-              "queryRef": "Utilities.Utility name",
-              "nativeQueryRef": "Utility name",
-              "displayName": "Utility"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
                       "Entity": "Utility Reliability"
                     }
                   },
-                  "Property": "State abbr"
+                  "Property": "Utility and state"
                 }
               },
-              "queryRef": "Utility Reliability.State abbr",
-              "nativeQueryRef": "State abbr",
-              "displayName": "State"
+              "queryRef": "Utility Reliability.Utility and state",
+              "nativeQueryRef": "Utility and state",
+              "displayName": "Utility"
             },
             {
               "field": {
@@ -811,7 +796,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Utilities with their SAIDI against the median of their peers, with and without major event days, worst first.'"
+                  "Value": "'Utilities, named with their state as on the chart above, with their SAIDI against the median of their peers, with and without major event days, worst first.'"
                 }
               }
             }

@@ -2295,6 +2295,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **What:**
   - A column `Utility Reliability[Utility and state]` joins the utility name and the state, for example "Appalachian Power Co (VA)". It drops the " - (TN)" style suffix that EIA adds to some names, since the state follows anyway.
   - The Utilities chart of the 12 large utilities furthest above their peer median, and its Top N filter, rank on that column instead of the utility name.
+  - The every-utility table lists the same column, so it shows the same names as the chart. Its separate State column is gone.
   - Labels sit only on the darker bar with major event days, on a white background. The value without major event days is in the tooltip and the table.
   - The headline starts "Of utilities with 100,000+ customers", since the table below includes small utilities with far higher ratios.
 - **Why:** The independent review (`powerbi/review_16d.md`, A1) found that the Top N filter worked the ratio out per utility name. For a utility that reports in several states the ratio is blank at that level, so the chart dropped Appalachian Power Co in Virginia (6.09) and West Virginia (5.65), Avista Corp in Idaho (5.31) and Indiana Michigan Power Co in Michigan (5.09). Name and state is unique in every year, with as many rows as utility number and state.
