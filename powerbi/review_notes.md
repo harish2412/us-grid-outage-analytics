@@ -14,13 +14,13 @@ Before is the page as the independent review found it. After is the final pass.
 | 2024 season | 3, 3, 4, 5, 3 | 5, 5, 4, 5, 4 | 3 | `screenshots/02_2024_season.png` |
 | Hardest hit | 4, 4, 4, 3, 3 | 5, 5, 4, 5, 4 | 2 | `screenshots/03_hardest_hit.png` |
 | Storms | 3, 4, 4, 3, 2 | 5, 4, 4, 5, 4 | 2 | `screenshots/04_storms.png` |
-| How long (new) | n/a | 5, 4, 4, 5, 4 | 2 | `screenshots/10_how_long.png` |
-| Seasons (new) | n/a | 4, 4, 4, 5, 4 | 3 | `screenshots/11_seasons.png` |
-| Event detail | 3, 3, 2, 3, 3 | 5, 4, 4, 5, 4 | 3 | `screenshots/05_event_detail.png` |
-| Utilities | 3, 3, 4, 2, 3 | 4, 4, 4, 5, 4 | 2 | `screenshots/06_utilities.png` |
-| Forecast | 3, 3, 4, 3, 3 | 5, 5, 4, 5, 4 | 2 | `screenshots/07_forecast.png` |
-| Equity | 3, 4, 4, 5, 4 | 5, 4, 4, 5, 4 | 2 | `screenshots/08_equity.png` |
-| Data quality | 4, 4, 4, 5, 4 | 5, 5, 4, 5, 4 | 2 | `screenshots/09_data_quality.png` |
+| How long (new) | n/a | 5, 4, 4, 5, 4 | 2 | `screenshots/05_how_long.png` |
+| Seasons (new) | n/a | 4, 4, 4, 5, 4 | 3 | `screenshots/06_seasons.png` |
+| Event detail | 3, 3, 2, 3, 3 | 5, 4, 4, 5, 4 | 3 | `screenshots/07_event_detail.png` |
+| Utilities | 3, 3, 4, 2, 3 | 4, 4, 4, 5, 4 | 2 | `screenshots/08_utilities.png` |
+| Forecast | 3, 3, 4, 3, 3 | 5, 5, 4, 5, 4 | 2 | `screenshots/09_forecast.png` |
+| Equity | 3, 4, 4, 5, 4 | 5, 4, 4, 5, 4 | 2 | `screenshots/10_equity.png` |
+| Data quality | 4, 4, 4, 5, 4 | 5, 5, 4, 5, 4 | 2 | `screenshots/11_data_quality.png` |
 
 Overview needed a third pass only because the second capture came out blank before the visuals drew. The tooltip pages did not change in this review, so their scores from the first review stand. The help tooltips changed text only and I rendered each one again.
 
@@ -56,7 +56,6 @@ All ten checks run from one command, `uv run python tasks.py check-pbi` (D-164).
 - **Raw EIA names in the Utilities table.** The table lists every utility under the name it filed, while the chart uses the shorter name and state. Moving the table to the same column is a small change for a later round.
 - **Load time.** The independent review timed every query the pages send. None passed 2 s, and the slowest was the Utilities share chart at 1,455 ms cold. I did not time the How long and Seasons pages, and only Performance analyzer can show render time. To check, open View, Performance analyzer, Start recording, then Refresh visuals on each page.
 - **Schema check.** The report check could not reach the published schemas for `report.json` 3.5.0 and the bookmarks 2.3.0, so it gave two warnings. Desktop loads both files.
-- **Screenshot names.** The two new pages are `10_how_long.png` and `11_seasons.png`, although they sit fifth and sixth in the navigation. I kept the old file names so links to them still work.
 - **Save as adds a tool name back.** Each Save as after a model change writes a second value into `PBI_ProTooling` in `model.tmdl`. I set it back to `["DevMode"]` by hand before each commit.
 - **Later views.** A side-by-side compare page, and the other ideas the review rated nice to have, wait for a later round.
 

@@ -177,23 +177,23 @@ The report `powerbi/us_grid_outages.pbip` has 11 pages. Each title states the fi
 
 ![Overview page](powerbi/screenshots/01_overview.png)
 
-![Event detail page](powerbi/screenshots/05_event_detail.png)
+![Event detail page](powerbi/screenshots/07_event_detail.png)
 
 ![2024 season page](powerbi/screenshots/02_2024_season.png)
 
 | Page | What it shows |
 |---|---|
 | [Overview](powerbi/screenshots/01_overview.png) | The four years on the fixed cohort, a hex map of the states, the monthly timeline and the ten largest events |
-| [Event detail](powerbi/screenshots/05_event_detail.png) | One event with its data quality flags, its county's 48 months, the forecast made two hours in and how it compares with similar outages |
+| [Event detail](powerbi/screenshots/07_event_detail.png) | One event with its data quality flags, its county's 48 months, the forecast made two hours in and how it compares with similar outages |
 | [2024 season](powerbi/screenshots/02_2024_season.png) | Five storms of 2024 and the whole year, with a map zoomed to each storm's states and its daily losses |
-| [How long](powerbi/screenshots/10_how_long.png) | How long past outages lasted for a storm family, size and region, with a range only when 30 or more outages sit behind it |
+| [How long](powerbi/screenshots/05_how_long.png) | How long past outages lasted for a storm family, size and region, with a range only when 30 or more outages sit behind it |
 | [Storms](powerbi/screenshots/04_storms.png) | Restoration hours by storm type and what drives large outages in each region |
-| [Seasons](powerbi/screenshots/11_seasons.png) | Each region's customer-hours by month and a calendar of the worst days in one year |
+| [Seasons](powerbi/screenshots/06_seasons.png) | Each region's customer-hours by month and a calendar of the worst days in one year |
 | [Hardest hit](powerbi/screenshots/03_hardest_hit.png) | County and state ranks of outage hours per 1,000 customers |
-| [Forecast](powerbi/screenshots/07_forecast.png) | How the restoration forecast scored on 2025, by storm type and by model |
-| [Utilities](powerbi/screenshots/06_utilities.png) | Utilities against their same-size peers on SAIDI, with and without major event days |
-| [Equity](powerbi/screenshots/08_equity.png) | Outage length by county social vulnerability |
-| [Data quality](powerbi/screenshots/09_data_quality.png) | The latest quality gate run, the fixed cohort and the data quality flags by year |
+| [Forecast](powerbi/screenshots/09_forecast.png) | How the restoration forecast scored on 2025, by storm type and by model |
+| [Utilities](powerbi/screenshots/08_utilities.png) | Utilities against their same-size peers on SAIDI, with and without major event days |
+| [Equity](powerbi/screenshots/10_equity.png) | Outage length by county social vulnerability |
+| [Data quality](powerbi/screenshots/11_data_quality.png) | The latest quality gate run, the fixed cohort and the data quality flags by year |
 
 To open it you need Power BI Desktop on Windows.
 
