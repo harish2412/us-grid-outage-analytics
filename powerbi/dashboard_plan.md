@@ -20,7 +20,7 @@ Title measure Title Overview. Year chips pick one year, 2024 by default, shared 
 |---|---|---|
 | Four KPI cards | 32, 152, 452, 124 and every 468 to the right | Cohort Hours per 1k, Customer Hours Lost, Events, Matched to Storm %, each with a Change Label card and a four-year trend column chart on Trend Years |
 | Metric chips | 540, 300, 552, 56 | Metric field parameter, hours per 1,000 by default |
-| Heat legend | 48, 372, 280, 276 | Map Metric Name, then a bar chart of Heat Legend labels colored by Legend Color |
+| Heat legend | 48, 372, 280, 276 | Map Metric Label, then a bar chart of Heat Legend labels colored by Legend Color |
 | Hex map, letter layer | 336, 364, 756, 288 | State FIPS, Hex Label Color, map `us-states-hex-labels.json` |
 | Hex map, tiles | 336, 364, 756, 288 | State FIPS, Map Metric Value, Hex Color, map `us-states-hex.json`, state tooltip |
 | Metric by grouping | 1124, 288, 764, 372 | Title Metric by Grouping, grouping chips (State, Census region, Storm type), bar chart with Accent Top Color |
@@ -164,7 +164,7 @@ Title measures Title Quality and Subtitle Quality. Subtitle Quality runs as one 
 | Page | Size | Visuals |
 |---|---|---|
 | County tooltip | 480 by 270 | county and state names, Outage Hours per 1k Customers, Events, hours per 1,000 by year with the picked year in teal |
-| State tooltip | 480 by 270 | state name, Map Metric Value and Map Metric Name, hours per 1,000 by year |
+| State tooltip | 480 by 270 | state name, Map Metric Value and Map Metric Label, hours per 1,000 by year |
 | Storm tooltip | 480 by 300 | storm type and family, Events, Median Restoration Hours, customer-hours by month in the family color |
 | Footnotes tooltip | 720 by 300 | one-cell table with Footnote Text, so long notes wrap |
 | Help tooltips | 640 wide, as tall as the text, one for each of the 11 visible pages | how to read the page, what each color means, and that Desktop needs Ctrl and click on buttons |

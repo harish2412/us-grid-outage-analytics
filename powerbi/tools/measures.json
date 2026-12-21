@@ -446,5 +446,12 @@
     "description": "Last day of the daily chart axis on 2024 season. Stops shorter than a week end two days late, so the date axis labels days instead of hours.",
     "expression": "VAR PickedOrder = SELECTEDVALUE('Story Stops'[Stop order], 6)\nVAR StopRows = FILTER(ALL('Story Stops'), 'Story Stops'[Stop order] = PickedOrder)\nVAR WindowStart = MINX(StopRows, 'Story Stops'[Start date])\nVAR WindowEnd = MAXX(StopRows, 'Story Stops'[End date])\nRETURN IF(WindowEnd - WindowStart < 7, WindowEnd + 2, WindowEnd)",
     "formatString": "yyyy-mm-dd"
+  },
+  {
+    "name": "Map Metric Label",
+    "tableName": "Metrics",
+    "displayFolder": "Map",
+    "description": "Map Metric Name as shown on the heat key and the state tooltip. Median restoration hours adds \"(15-minute steps)\" because restoration times move in 15-minute steps (D-158).",
+    "expression": "VAR MetricName = [Map Metric Name]\nRETURN\n    IF(MetricName = \"Median restoration hours\", MetricName & \" (15-minute steps)\", MetricName)"
   }
 ]

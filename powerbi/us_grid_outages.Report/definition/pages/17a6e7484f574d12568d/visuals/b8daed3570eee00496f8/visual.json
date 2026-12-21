@@ -23,11 +23,11 @@
                       "Entity": "Metrics"
                     }
                   },
-                  "Property": "Map Metric Name"
+                  "Property": "Map Metric Label"
                 }
               },
-              "queryRef": "Metrics.Map Metric Name",
-              "nativeQueryRef": "Map Metric Name"
+              "queryRef": "Metrics.Map Metric Label",
+              "nativeQueryRef": "Map Metric Label"
             }
           ]
         }

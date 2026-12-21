@@ -496,7 +496,7 @@ function heatLegend(key, pos, o) {
   const titleHeight = o.metric ? 22 : 36;
   v.push(o.metric
     ? textbox(hex(key + ':ltitle'), [pos[0], pos[1], pos[2], titleHeight], [{ text: o.title, size: 10, color: TEXT, font: 'Segoe UI Semibold' }])
-    : textCard(hex(key + ':ltitle'), [pos[0], pos[1], pos[2], titleHeight], 'Map Metric Name', { size: 9, font: 'Segoe UI Semibold', color: TEXT, alt: 'The metric the colors show.' }));
+    : textCard(hex(key + ':ltitle'), [pos[0], pos[1], pos[2], titleHeight], 'Map Metric Label', { size: 9, font: 'Segoe UI Semibold', color: TEXT, alt: 'The metric the colors show.' }));
   const swatches = chart(hex(key + ':legend'), [pos[0], pos[1] + titleHeight + 2, pos[2], o.chartHeight || pos[3] - titleHeight - 2], 'barChart',
     { queryState: {
       Category: { projections: [Col('Heat Legend', 'Label', 'Range')] },
@@ -1276,7 +1276,7 @@ const tipTrend = (name, pos, measure, title, alt) => chart(name, pos, 'columnCha
   pageVisuals.ttState = [
     tipCard(hex(k + ':state'), [16, 12, 448, 28], Ax('States', 'State', 3), 'State', 13, TEXT),
     tipCard(hex(k + ':metric'), [16, 48, 448, 34], Mx('Metrics', 'Map Metric Value'), 'Value', 18, TEXT),
-    textCard(hex(k + ':metricname'), [16, 84, 448, 20], 'Map Metric Name', { size: 9, color: MUTED, alt: 'The metric the value shows, the one picked in the metric chips.' }),
+    textCard(hex(k + ':metricname'), [16, 84, 448, 20], 'Map Metric Label', { size: 9, color: MUTED, alt: 'The metric the value shows, the one picked in the metric chips.' }),
     tipTrend(hex(k + ':years'), [16, 112, 448, 146], 'Trend Hours per 1k', 'Hours per 1,000 customers by year', 'The state\'s outage hours per 1,000 customers in each study year. The picked year is teal.'),
   ];
 }

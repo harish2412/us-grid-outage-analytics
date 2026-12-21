@@ -1918,6 +1918,14 @@ table Metrics
 		displayFolder: Story
 		lineageTag: 5e3e4437-5271-426e-bedf-53265816f88f
 
+	/// Map Metric Name as shown on the heat key and the state tooltip. Median restoration hours adds "(15-minute steps)" because restoration times move in 15-minute steps (D-158).
+	measure 'Map Metric Label' =
+			VAR MetricName = [Map Metric Name]
+			RETURN
+			    IF(MetricName = "Median restoration hours", MetricName & " (15-minute steps)", MetricName)
+		displayFolder: Map
+		lineageTag: 9d6f6ee9-afec-4f44-94b5-b0a3ec261578
+
 	/// Empty column the measure table needs.
 	column Placeholder
 		isHidden

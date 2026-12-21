@@ -337,7 +337,7 @@ I fixed all must fix and should fix items and built H1, H2 and H10. I also count
 | B3 | Fixed with the D2 subtitle |
 | B4 | Fixed. The grid has its own teal ramp |
 | B5 | Fixed. The forecast table has no bars |
-| B6 | Three of four done. The Overview subtitle names the fixed cohort, the event table title names the year, and the Storms headline skips unmatched outages. The "15-minute steps" key title is not done. The key title comes from a measure, so it waits for the next model change |
+| B6 | Fixed. The Overview subtitle names the fixed cohort, the event table title names the year, and the Storms headline skips unmatched outages. With median restoration hours picked, the heat key and the state tooltip read "Median restoration hours (15-minute steps)" (D-158) |
 | C1 to C5, C8 | Fixed. Plain names for quartiles, models and storm types, decision IDs in footers, no cut text, and "Empty slots (2025 data)" (D-160) |
 | C6, C7 | Not done (nice to have). The pills cannot be turned off, and the timeline labels are unchanged |
 | D3 | Fixed. The storm name is dark, next to the colored icon |

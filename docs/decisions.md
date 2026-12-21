@@ -2315,8 +2315,9 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - `Selected Region Text` notices a filter on any state column, so a click on the Texas hex reads "in Texas". `Title Hardest Hit` says "had" instead of "lost the most" when one county is picked. `Title Forecast` names a storm type picked on the dot chart.
   - The Storms headline skips unmatched outages, as the findings table does. The event table title names the pick, for example "Ten largest events, 2024".
   - The Overview subtitle says the card bars and change lines keep the same 3,001 counties.
-- **Why:** The review found three headlines that kept their national wording after a click had narrowed the number, and a headline that read wider than its scope (B1, B2).
-- **Rows affected:** none. The review records the DAX results before and after, for example "2024 was the worst year in Texas, 20,795.5 hours per 1,000 customers, 8.48 times 2022" after a hex click.
+  - With median restoration hours picked, the Overview heat key and the state tooltip read "Median restoration hours (15-minute steps)". A new measure, `Map Metric Label`, adds the words. `Map Metric Name` stays as it was, because five measures match its text against the metric chips and the `Heat Legend` rows.
+- **Why:** The review found three headlines that kept their national wording after a click had narrowed the number, and a headline that read wider than its scope (B1, B2). It also asked for smaller honesty fixes, among them a key that says restoration times move in 15-minute steps (B6).
+- **Rows affected:** none. The review records the DAX results before and after, for example "2024 was the worst year in Texas, 20,795.5 hours per 1,000 customers, 8.48 times 2022" after a hex click. A query over the four metric chips shows that only the median label changes, and Texas in 2024 keeps its 1.5 hours and its heat bin.
 
 ## D-159: Colors that pass contrast and keep their meaning
 
@@ -2375,7 +2376,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - `powerbi/tools/compare_checks.py` compares each result with the expected CSV of the same name, numbers within 1e-9 and text exactly. It prints one line per check and exits with 1 on any difference.
   - `uv run python tasks.py check-pbi` runs both. On any system but Windows it stops before anything runs and says why. CI does not run it. Two tests cover the comparer and that stop.
   - Check 10 grew from 65 to 187 rows with the numbers of D-156 and D-161 to D-163, all computed with DuckDB on the exports.
-  - `powerbi/tools/measures.json` now holds the 59 report measures that the redesigns added or changed, copied from the model. `Event Month Color` there still had the old amber and grey of the dark theme.
+  - `powerbi/tools/measures.json` now holds the 61 report measures that the redesigns and their follow-ups added or changed, copied from the model. `Event Month Color` there still had the old amber and grey of the dark theme.
 - **Why:** Running ten queries by hand and comparing by eye took long enough that it was skipped. The checks need the model that only Desktop holds, so they cannot run in CI.
 - **Rows affected:** none. All ten checks match in 318 rows. A copy of the expected files with one value changed fails with the row named.
 
