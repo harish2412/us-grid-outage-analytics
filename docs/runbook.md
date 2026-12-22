@@ -1,6 +1,18 @@
 # Runbook
 
-How I deploy and run the pipeline job on Databricks, and what I do when a run fails.
+How I deploy and run the pipeline job on Databricks, what I do when a run fails, and how I rerun every check after a change.
+
+After a rule or data change I run these in order. `tasks.py all` covers the first five.
+
+1. `tasks.py pipeline` or `job-run`, then `dbt-build`.
+2. `tasks.py forecast` when the events changed.
+3. `tasks.py catalog` for the comments and tags.
+4. `tasks.py export` for Power BI.
+5. `tasks.py check-findings`.
+6. `scripts/time_travel.py history`, and `diff` for the tables the change touched, within 7 days.
+7. `scripts/check_dashboard.py`, after I update any expected value the change moved.
+8. The day after, `scripts/lineage.py`, once the system tables have caught up.
+9. `scripts/genie_benchmark.py` when the marts or the space changed, as a new dated run.
 
 ## What the job does
 
@@ -38,7 +50,7 @@ This runs three steps.
 
 1. `scripts/build_job_sql.py` renders the SQL files from config into `build/databricks/`. Git ignores that folder. The script refuses a statement on any object outside `workspace.outages`. It also writes the job settings into `.databricks/bundle/dev/variable-overrides.json`.
 2. `databricks bundle validate --strict` checks the bundle.
-3. `databricks bundle deploy` uploads the rendered files and creates or updates the job.
+3. `databricks bundle deploy` uploads the rendered files and creates or updates both jobs, the Genie space and the dashboard.
 
 The dev target runs in development mode, so the job shows up as `[dev harizzprojects] us-grid-outage-pipeline`. Deploy again after any change to the SQL, the config or `databricks.yml`. The job always runs the files of the last deploy.
 

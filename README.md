@@ -54,6 +54,7 @@ Every layer is plain SQL in `sql/databricks/`. The same files run in DuckDB for 
 | Area | Tools |
 |---|---|
 | Platform | Databricks SQL warehouse, Unity Catalog volume, Databricks Asset Bundles |
+| Databricks features | Delta time travel, Unity Catalog comments, tags and lineage, a Genie space, an AI/BI dashboard |
 | Transformation | SQL, dbt with dbt-databricks and dbt-duckdb |
 | Local engine and tests | DuckDB, pytest |
 | Forecast | LightGBM, XGBoost, scikit-learn |
@@ -73,8 +74,9 @@ tests/              pytest suite and the real data fixture
 data/reference/     lookup tables committed with the repo
 data/gold_exports/  summary exports for Power BI
 powerbi/            report pages, page generator, semantic model, theme, maps, screenshots and measure checks
-docs/               decisions log, findings, case study, model card and runbook
-databricks.yml      the Databricks job
+docs/               decisions log, findings, case study, model card, runbook and Databricks checks
+databricks/         the Genie space and dashboard definitions
+databricks.yml      the Databricks jobs, Genie space and dashboard
 tasks.py            the task runner
 ```
 
@@ -104,7 +106,7 @@ uv run python tasks.py <target> [<target> ...]
 | `test` | Runs the ruff lint and format checks, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all four years and check it. |
 | `quality` | Runs the quality gates on the DuckDB test database |
 | `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB. With `--incremental` it loads only the newest year into bronze and silver. |
-| `job-deploy` | Renders the SQL from config and deploys the Databricks job in `databricks.yml` |
+| `job-deploy` | Renders the SQL from config and deploys the Databricks jobs, the Genie space and the dashboard in `databricks.yml` |
 | `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB. With `--incremental` it runs the incremental job and proves the earlier years did not change. |
 | `export` | Writes the Power BI exports to `data/gold_exports/` with a manifest of rows and hashes |
 | `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
@@ -205,6 +207,26 @@ To open it you need Power BI Desktop on Windows.
 
 I write the pages with a small Node.js script, `powerbi/tools/gen.js`, instead of by hand, and `powerbi/dashboard_plan.md` is its readable copy. `powerbi/measure_checks/` holds ten DAX queries with the values they must return. With the report open, `uv run python tasks.py check-pbi` runs them all against the model and fails on any difference. `powerbi/review_notes.md` has my review scores and what is left, and `docs/runbook.md` the full steps.
 
+## Databricks Features
+
+Beyond the pipeline, I used four Databricks features where each answers a question about my own data. `docs/databricks_plan.md` has the plan and what Free Edition allows, and `docs/runbook.md` the steps to rerun each one.
+
+### Delta Time Travel
+
+`scripts/time_travel.py` reads older versions of my tables to show what each rule changed, row by row and without a rebuild. Before the old versions expired I captured the 2025 load and the plateau rule in `docs/databricks/time_travel/`, and every count matches its decision (D-166). A restore demo deletes 2025 from a scratch copy of the events table, restores it and gets back the same 635,418 rows and hash. The history also showed that an incremental load writes 56,210,704 silver rows to replace 28,552,949, because its window starts 12 hours before New Year and those rows share a file with the rest of 2024 (D-167).
+
+### Unity Catalog
+
+The descriptions in the dbt yml files are now comments on all 352 columns of the 11 gold tables, the marts and the seed, and their `meta` entries are tags. 48 derived columns carry a `rule` tag with the decision behind them. `tasks.py catalog` writes them and proves with row counts and hashes that no data changed (D-168). `scripts/lineage.py` compares the lineage Unity Catalog recorded with the repo, and all 87 edges between tables match (D-169).
+
+### Genie
+
+A Genie space on 12 marts answers questions in plain English with the definitions from my findings (D-170). I asked it 12 questions with published answers, once and without tuning. It got 10 right, 1 partly right and 1 wrong. It gave the Los Angeles peak without its unverified flag, and it named the worst utility only by its number. `docs/genie/benchmark.md` has every answer, the SQL Genie wrote and a gap I found in my own scoring rule (D-171).
+
+### AI/BI Dashboard
+
+A two-page dashboard shows the latest quality gates, the yearly totals of the marts and every job run with its tasks, read live from the warehouse and the system tables. `scripts/check_dashboard.py` runs its queries and all 34 values match my decisions and findings (D-172).
+
 ## Known Limitations
 
 - EAGLE-I misses outages shorter than 15 minutes and is less reliable for small and rural utilities.
@@ -217,6 +239,7 @@ I write the pages with a small Node.js script, `powerbi/tools/gen.js`, instead o
 - NOAA storm records explain 69.3%, 66.7%, 66.2% and 52.7% of customer-hours in 2022 to 2025. The rest has no record, sometimes because NOAA filed none and sometimes because the cause was not weather.
 - Puerto Rico reports by its six LUMA regions, not by municipio, so it counts in state totals but not in county ranks.
 - The restoration forecast is tested on one year and covers only events longer than two hours. Its coverage holds over all events but not inside every storm type. It is a portfolio model and must not be used to tell anyone when their power will return.
+- The Genie space answered 10 of 12 benchmark questions correctly, and its answers can change from day to day. A number from Genie needs the SQL beside it.
 - The social vulnerability results describe an association across counties. They do not show a cause, and a county average can hide neighborhoods that wait longer.
 
 ## License

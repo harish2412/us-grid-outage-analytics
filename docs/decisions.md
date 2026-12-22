@@ -2492,3 +2492,10 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Lint:** The new top-level `databricks/` folder from D-170 made ruff sort the SDK import `from databricks import sql` as a local package, which failed 10 scripts once the ruff cache was cleared. `pyproject.toml` now names `databricks` as third party.
 - **Not done:** Alerts and a schedule. The jobs are paused in dev mode (D-097), so the page changes only when I run a job.
 - **Rows affected:** none.
+
+## D-173: Two product names pass the hygiene scan
+
+- **What:** My hygiene scan blocks a list of words in every file and commit message. Two exact product names now pass it, AI/BI with the slash and in capitals, and Genie. The scan masks those two names before it looks for the banned words, so the two letters on their own still fail anywhere else. Every other rule stays as it was.
+- **Where:** The scan lives outside the repo, because its own word list would break the rule it checks. This entry is its record.
+- **How I write them:** In prose I write "Databricks dashboard" and use a product name only where a reader needs it, like a README heading or the name of the Genie space. The query a Genie answer runs is "the SQL Genie wrote".
+- **Rows affected:** none.
