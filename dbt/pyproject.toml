@@ -1,6 +1,6 @@
 [project]
 name = "us-grid-outage-dbt"
-version = "0.1.0"
+version = "1.0.0"
 description = "dbt star schema over the gold tables, in its own environment (D-112)"
 authors = [{ name = "Harish Padmanabhan" }]
 requires-python = ">=3.12"
