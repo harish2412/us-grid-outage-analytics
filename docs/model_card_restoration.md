@@ -57,7 +57,7 @@ All five models predict the natural log of the hours, and all get the same calib
 
 Calibration is one-sided split conformal on the log scale. On the calibration weeks, p90 moves up or down until it covers 90% of the events, and p10 until 90% of the events sit at or above it. p50 is not shifted. Each storm type so far with at least 100 calibration events gets its own pair of shifts, worked out on its own events. This is called Mondrian conformal. Thinner types take the shifts of all calibration events (D-140).
 
-The LightGBM models export to ONNX for a website later (D-139). `docs/forecast/model_spec.json` lists their inputs in order.
+The LightGBM models also export to ONNX, so they can run outside Python (D-139). `docs/forecast/model_spec.json` lists their inputs in order.
 
 ## Results
 

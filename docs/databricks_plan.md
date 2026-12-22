@@ -50,7 +50,7 @@ The workspace used 22.0 SQL DBUs on 2026-12-15, a day with several full pipeline
   - `diff` compares two versions of one table row by row, on the columns both versions have, and writes the changed rows to a CSV.
   - `restore-demo` shows recovery from a bad load on a scratch copy. It clones `gold_outage_events` into a scratch schema and deletes the 2025 rows as a fake bad write. Then it restores the copy and checks its row count and hash against the real table, and drops the schema. It refuses any write outside the scratch schema.
 - `sql/databricks/history/compare_versions.sql` holds the diff query with `${before_version}` and `${after_version}` placeholders, so sqlfluff lints it like the pipeline SQL.
-- `docs/databricks/time_travel.md` explains what each comparison shows.
+- `docs/databricks/time_travel/README.md` explains what each comparison shows.
 
 **Already captured:** The versions from before the 2025 load and before the plateau rule were about to pass the 7-day limit. Version 23 expired at 01:03 on 2026-12-22 and version 38 expires at 08:22. So I read them during the preflight and kept the results. They are read-only results and I commit them with part A.
 

@@ -202,7 +202,7 @@ Large outages peak at 10,000 or more customers out. Hours run from the first rea
 - Hurricanes and ice storms take the longest. The median large hurricane outage lasted 178.00 hours and the median ice storm 118.75. Ice storms outlast blizzards at 82.50 hours and other winter storms at 59.75, because ice brings down lines and trees across a wide area.
 - Thunderstorm wind causes the most large outages, 1,397 of them, with a median of 35.50 hours. Tornadoes cut more deeply in one place but resolve in a similar time, 38.63 hours.
 - Most of an event is tail. The median large outage got 90% of its peak customers back in 4.50 hours but lasted 11.50 hours in all. Even hurricanes reach T90 in a median 111.75 hours against 178.00 to fall under the threshold. Ice storms reach T90 in less than half their full hours, 57.13 against 118.75.
-- 3,882 of the 6,667 large outages have no storm record. Their median is 3.75 hours and the average peak customer was out for 1.52 hours. Many are short equipment or feed events in big counties, not storms.
+- 3,882 of the 6,667 large outages have no storm record. Their median is 3.75 hours and the average peak customer was out for 1.52 hours. No storm record only means no NOAA record matches. Some are weather that NOAA did not file, like Beryl, and some are not weather, and the data cannot tell which.
 
 ## Q5. Utility reliability against peers
 

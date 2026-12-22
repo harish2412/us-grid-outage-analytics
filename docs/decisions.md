@@ -1594,6 +1594,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
 - **Why:** EAGLE-I coverage changes over time (D-001). A total over every reporting county mixes more counties with more outages. The cohort keeps the same counties and customers every year, so a change in its total is a change in outages. 2024's jump holds in the cohort too, so it is not coverage growth.
 - **Check:** `cohort_sizes` and `cohort_not_comparable` in the gold gate. The footnote `fixed_cohort_counties` records 3,001 for each year.
 - **Rows affected:** 8 rows in the new table. 3,001 county rows per year are in the cohort.
+- **Later changes:** D-148 skips the shared-slot plateaus of January 2025, which lowers the 2025 customer-hours of both county sets by 6,916,972. `docs/findings.md` has the current values.
 
 ## D-109: New quality checks and restore times before the start
 
@@ -1773,6 +1774,7 @@ Counts below come from `scripts/sensitivity_dropout_window.py`. It rebuilds silv
   - `tasks.py dbt-docs` wrote the static docs site in 10.3 seconds. `docs/images/dbt_lineage.png` is a screenshot of its lineage graph, from headless Chrome on `static_index.html#!/overview?g_v=1`.
   - Spot checks against earlier records hold. Frozen feeds are 74 / 82 / 95 / 82 events, the cohort is 3,001 counties, and 2024-07-08, Beryl's landfall, is a Monday in `dim_date`.
 - **Rows affected:** none in `workspace.outages`.
+- **Later changes:** D-148 lowers the 2025 customer-hours by 6,916,972. The events, county rows and utility rows stay the same.
 
 ## Analysis and findings (Phase 15)
 
