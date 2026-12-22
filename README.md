@@ -2,161 +2,22 @@
 
 [![CI](https://github.com/harish2412/us-grid-outage-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/harish2412/us-grid-outage-analytics/actions/workflows/ci.yml)
 
-## Overview
+This project measures how many hours of power customers lost in every US county from 2022 to 2025, and how much of that storms explain.
 
-This project measures how many hours of power US customers lost to outages from 2022 to 2025, and how much of that storms explain. It reads county outage readings from the DOE EAGLE-I feed, matches outage events to NOAA storm records, and compares utilities with their EIA-861 reliability reports.
+I built it on my own as a portfolio project for data engineering, analytics engineering and data analyst roles.
 
-The pipeline runs on Databricks in bronze, silver and gold layers. dbt builds a star schema on top of gold. A LightGBM model forecasts how long an outage will last once it is two hours old.
+It reads the DOE EAGLE-I feed of customers out per county every 15 minutes, turns it into outage events and matches each event to NOAA storm records. The pipeline runs on Databricks as bronze, silver and gold SQL, and dbt builds a star schema on top. A Power BI report, a restoration forecast and a Genie space read the marts. Every cleaning rule is a numbered decision in [docs/decisions.md](docs/decisions.md), and `tasks.py check-findings` reruns every published number against the data.
 
-## Questions Answered
+## What Makes It Different
 
-Each question has a table and short insights in `docs/findings.md`, backed by a query in `sql/analysis/`.
-
-1. Which outage events were the largest?
-2. How many outage hours per 1,000 customers did each state and county lose?
-3. How do Northeast winter storms, Gulf Coast hurricanes, Texas cold snaps and the January 2025 Southern California outages compare?
-4. How long do large outages last for each storm type?
-5. Which utilities fall behind their same-size peers on reliability?
-6. Do socially vulnerable counties wait longer for power after comparable storms?
-
-## Data Sources
-
-| Source | What it adds | Publisher |
-|---|---|---|
-| [EAGLE-I](https://figshare.com/articles/dataset/24237376/4) | Customers out per county every 15 minutes | Oak Ridge National Laboratory, CC BY 4.0 |
-| [Storm Events Database](https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/) | Storm type, place and time | NOAA NCEI |
-| [Zone and county files](https://www.weather.gov/gis/ZoneCounty) | Maps NOAA forecast zones to counties | National Weather Service |
-| [EIA-861](https://www.eia.gov/electricity/data/eia861/) | Utility customers and reliability scores | U.S. Energy Information Administration |
-| [OE-417](https://doe417.pnnl.gov/) | Reported grid incidents and their causes | U.S. Department of Energy |
-| [County changes](https://www.census.gov/programs-surveys/geography/technical-documentation/county-changes.html) | Crosswalk for the Connecticut planning regions | U.S. Census Bureau |
-| [Social Vulnerability Index](https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html) | County vulnerability scores | CDC and ATSDR |
-
-`tasks.py download` fetches every source into `data/raw/`. Smaller lookup tables, like the census and FEMA regions, are committed in `data/reference/`.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    R[Downloads] --> C[Parquet copies]
-    C --> V[Databricks volume]
-    V --> B[Bronze]
-    B --> S[Silver]
-    S --> G[Gold]
-    G --> M[dbt marts]
-    M --> F[Restoration forecast]
-    M --> E[Power BI exports]
-```
-
-Every layer is plain SQL in `sql/databricks/`. The same files run in DuckDB for the tests, so each rule is checked on a laptop before it runs on Databricks. A quality gate runs after each layer and stops the run if any check fails.
-
-## Tech Stack
-
-| Area | Tools |
-|---|---|
-| Platform | Databricks SQL warehouse, Unity Catalog volume, Databricks Asset Bundles |
-| Databricks features | Delta time travel, Unity Catalog comments, tags and lineage, a Genie space, an AI/BI dashboard |
-| Transformation | SQL, dbt with dbt-databricks and dbt-duckdb |
-| Local engine and tests | DuckDB, pytest |
-| Forecast | LightGBM, XGBoost, scikit-learn |
-| Python | pandas, pyarrow, matplotlib, uv |
-| Checks and CI | ruff, sqlfluff, GitHub Actions |
-| BI | Power BI report and semantic model, pages written by a Node.js script, DAX measure checks |
-
-## Repository Structure
-
-```
-config/             pipeline settings, thresholds and expected row counts
-sql/databricks/     bronze, silver, gold and quality check SQL
-sql/analysis/       the queries behind every finding
-dbt/                star schema models, tests and seeds
-scripts/            downloads, runners, forecast, exports and charts
-tests/              pytest suite and the real data fixture
-data/reference/     lookup tables committed with the repo
-data/gold_exports/  summary exports for Power BI
-powerbi/            report pages, page generator, semantic model, theme, maps, screenshots and measure checks
-docs/               decisions log, findings, case study, model card, runbook and Databricks checks
-databricks/         the Genie space and dashboard definitions
-databricks.yml      the Databricks jobs, Genie space and dashboard
-tasks.py            the task runner
-```
-
-## Setup
-
-I use uv for the Python environment. Python 3.12 and every package version are pinned in `uv.lock`.
-
-```
-uv run python tasks.py setup
-```
-
-This checks that both environments match their lock files and that `.env` exists. dbt has its own environment in `dbt/` with its own `uv.lock`, because dbt-databricks needs an older Databricks SDK than the pipeline scripts use. The pipeline target reads the Databricks connection from `.env`. To create it, copy `.env.example` to `.env` and fill in the three values. Git ignores the file.
-
-## Running the Pipeline
-
-Every task runs through one runner, `tasks.py`. It is plain Python, so the same command works on Windows and Linux.
-
-```
-uv run python tasks.py <target> [<target> ...]
-```
-
-| Target | What it does |
-|---|---|
-| `setup` | Checks the locked environment and that `.env` exists |
-| `download` | Downloads EAGLE-I, NOAA Storm Events, the NWS zone files, EIA-861 and OE-417 into `data/raw/`. Files already there are skipped. |
-| `profile` | Refreshes the tables in `docs/data_profile.md` and `docs/data_profile_sources.md` |
-| `test` | Runs the ruff lint and format checks, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all four years and check it. |
-| `quality` | Runs the quality gates on the DuckDB test database |
-| `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB. With `--incremental` it loads only the newest year into bronze and silver. |
-| `job-deploy` | Renders the SQL from config and deploys the Databricks jobs, the Genie space and the dashboard in `databricks.yml` |
-| `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB. With `--incremental` it runs the incremental job and proves the earlier years did not change. |
-| `export` | Writes the Power BI exports to `data/gold_exports/` with a manifest of rows and hashes |
-| `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
-| `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html`. It also writes `docs/data_dictionary.md` from the same docs. |
-| `forecast` | Trains the restoration forecast on 2022 to 2024, scores 2025 once and writes the predictions mart and `docs/forecast/` |
-| `catalog` | Writes the dbt descriptions and meta tags of the gold tables and marts to Unity Catalog as comments and tags, proves with row counts and hashes that no data changed, then checks the catalog against the yml files |
-| `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md`, the forecast docs or the findings below has changed |
-| `check-pbi` | Runs the ten Power BI measure checks against the model open in Power BI Desktop and compares each with its expected CSV. It needs Windows and an open Desktop, so it is not part of `all` and CI does not run it. |
-| `all` | Runs setup, download, test, pipeline, dbt-build, forecast, catalog, export and check-findings in that order |
-| `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
-
-Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
-
-`clean` keeps the downloads, the Parquet copies and the DuckDB test database unless I pass `--raw`, because they take minutes to rebuild. It asks git about each path first and keeps anything git does not ignore. It never touches `logs/` or `.venv/`.
-
-On Databricks the pipeline also runs as a job, defined as a Databricks Asset Bundle in `databricks.yml`. It has one SQL task per layer step and a quality gate task after each layer. Its daily schedule starts paused. `docs/runbook.md` explains how to deploy it, run it, repair a failed run and handle a failed quality gate.
-
-A second job loads a new year without touching the years before it. Bronze and silver write only the new year with `REPLACE WHERE`, and silver starts 12 hours before New Year so an outage that crosses it stays one event. Gold is rebuilt in full. Before and after the load the runner compares a row count and a hash of every earlier year, and it stops if any of them changed. `docs/decisions.md` records the design in D-107.
-
-The analysis queries and the Power BI exports read a star schema that dbt builds from the gold tables into `workspace.outages_marts`. It has eight facts (outage events, their storm, county years, state years, year totals, utility reliability, OE-417 incidents and the forecast features) and five dimensions (county, state, date, storm type and utility). The county dimension also carries the county's CDC/ATSDR Social Vulnerability Index (D-121). After every build, `scripts/reconcile_marts.py` checks that each mart has the same rows and totals per year as its gold table, to the last decimal.
-
-![dbt lineage graph](docs/images/dbt_lineage.png)
-
-## Data Quality
-
-The pipeline builds one layer at a time. Bronze comes first, then silver, then gold. After each layer, `sql/databricks/90_quality_checks.sql` checks what was just built, and the run stops if any check fails. The checks cover these rules.
-
-- Row counts stay within 1% of the expected counts in `config/pipeline.yml`.
-- Key columns are never empty.
-- Keys are unique in every silver and gold table.
-- Values stay in valid ranges. For example, customer counts are never negative, readings sit on the 15-minute grid and events end after they start.
-- Every county, state and source row in a fact table exists in its lookup table.
-- Every reading that qualifies for an event sits in exactly one outage event, and each event's customer-hours equal the sum of its readings.
-
-Every result goes to `gold_quality_results` with the time of the run, so the table keeps a history of every run. The same table holds the counts behind the footnotes in my findings, like the NOAA events filed in marine zones. `uv run python tasks.py quality` runs the same checks on the local DuckDB copy. The cleaning decisions behind each rule are in `docs/decisions.md`.
-
-EAGLE-I covers more counties in later years, so a total over every reporting county can grow just because coverage grew. When I compare years, I use the fixed cohort in `gold_year_totals`. It holds the 3,001 counties that report in every year from 2022 to 2025, with the same customers each year (D-108).
-
-## Testing
-
-The tests run the real SQL files in DuckDB, which stands in for Databricks.
-
-- `tests/test_synthetic.py` runs the synthetic cases in `scripts/test_*_duckdb.py`. Every made-up reading there has a known answer.
-- `tests/test_fixture_pipeline.py` builds every layer from a small cut of the real data in `tests/fixtures/`, with the quality gates in between. It checks each cleaning rule, event, storm match and ranking exactly. `tests/fixtures/README.md` lists the cases and credits the sources.
-- `tests/test_incremental.py` loads three synthetic counties both ways, all years at once and then one new year on top. The tables must come out the same, and an outage across New Year must stay one event.
-- `tests/test_dbt.py` builds the dbt marts with dbt-duckdb on the same fixture, runs every dbt test and reconciles the marts with gold. The models need no change to run on DuckDB.
-- `tests/test_analysis.py` runs every analysis query on the fixture marts. It also tests the findings check and finds a gap planted in made-up data with the Q6 bootstrap.
-- `tests/test_full_data.py` rebuilds the test database from all the downloads and checks every table against `config/pipeline.yml`. It is marked slow and runs only with `tasks.py test --real`.
-
-GitHub Actions runs the ruff checks, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.
+- **Feed dropouts with a gate.** The feed sometimes drops a large outage to near zero for hours and then returns to it. A drop from 10,000 or more customers that stays under 10% of that level may now last 8 hours, which keeps Hurricane Milton in Hillsborough County as one event instead of 9. One 8 hour window for every drop would have merged 5,492 events in 2022 alone, many of them real restorations ([D-078][d078]).
+- **An EIA referee for county customer counts.** EAGLE-I's 2024 customer counts ran 2.08 times the EIA-861 count in Massachusetts and 1.93 times in South Carolina, which makes outages per 1,000 customers look too small. In the 9 states more than 10% above EIA, 469 counties move to the smaller MCC count and 56 keep theirs because a clean outage reading proves it ([D-058][d058]).
+- **A plateau rule with a placebo test.** On 8 January 2025 four Southern California counties jumped to many times their usual readings in exactly the same seven slots and fell back together. The rule skips a flat run that 3 or more counties of one state share slot for slot. It catches none of the 51,266 storm onsets, although up to 46 of them have the same shape in a single county ([D-148][d148]).
+- **A fixed cohort so years compare fairly.** EAGLE-I covers a different set of counties each year, so a national total can grow with coverage alone. The 3,001 counties that report in all four years keep the same customers, and in them 2024 lost 2.00 times 2022's hours per 1,000 customers, against 1.99 across every county ([D-108][d108]).
+- **Databricks checked against DuckDB on every table.** The same SQL files run on Databricks and in DuckDB, and after each Databricks run a compare step checks the rows, flags and sums of every table. It caught one real engine difference that row counts would have missed ([D-066][d066]). After each dbt build every mart is reconciled with its gold table to the last decimal ([D-117][d117]).
+- **A forecast scored once on a year it never saw.** Two hours into an outage, LightGBM predicts the hours left and the hours until 90% of the peak customers are back. It trained on 2022 and 2023, used alternate weeks of 2024 to tune and calibrate, and scored 2025 once. Conformal shifts per storm type lifted p90 coverage of the hours left for Winter Storm from 86.7% to 93.9% and for High Wind from 87.7% to 95.1% ([model card](docs/model_card_restoration.md), D-133 to D-140).
+- **Two independent paths to every Power BI number.** Ten DAX queries run against the model in Power BI Desktop. Each result must equal values that came another way, from the published findings tables or from DuckDB on the exports, 318 rows in all ([D-164][d164]). The checks found a rounding fault in a Databricks decimal average, and its fix changed two published table cells ([D-149][d149]).
+- **A Genie benchmark with a held-out run.** I score a Genie space by number against published answers, with the rule fixed before the first run. It got 10 of 12 on the first run and 10 of 12 on 12 new questions that I froze in git before any reached Genie. Every miss is in the [failure log](docs/genie/benchmark.md), including two seen outside the benchmark (D-170 to D-177).
 
 ## Key Findings
 
@@ -176,7 +37,7 @@ I answer six questions in `docs/findings.md`, with a table and a few insights ea
 
 ## Power BI Report
 
-The report `powerbi/us_grid_outages.pbip` has 11 pages. Each title states the finding with its number, and every number on screen is checked against DuckDB or the findings (see below). It uses only the visuals that ship with Power BI.
+The report in `powerbi/us_grid_outages.pbip` has 11 pages. Each title states its finding with the number, and every number on screen is checked against DuckDB or the findings. It uses only the visuals that ship with Power BI.
 
 ![Overview page](powerbi/screenshots/01_overview.png)
 
@@ -205,25 +66,25 @@ To open it you need Power BI Desktop on Windows.
 3. Under Transform data, Edit parameters, set `ExportFolder` to the full path of `data/gold_exports` in your clone.
 4. Refresh.
 
-I write the pages with a small Node.js script, `powerbi/tools/gen.js`, instead of by hand, and `powerbi/dashboard_plan.md` is its readable copy. `powerbi/measure_checks/` holds ten DAX queries with the values they must return. With the report open, `uv run python tasks.py check-pbi` runs them all against the model and fails on any difference. `powerbi/review_notes.md` has my review scores and what is left, and `docs/runbook.md` the full steps.
+A small Node.js script, `powerbi/tools/gen.js`, writes the pages, and `powerbi/dashboard_plan.md` is its readable copy. With the report open, `uv run python tasks.py check-pbi` runs the ten measure checks in `powerbi/measure_checks/`. `powerbi/review_notes.md` has my review scores and what is left.
 
 ## Databricks Features
 
-Beyond the pipeline, I used four Databricks features where each answers a question about my own data. `docs/databricks_plan.md` has the plan and what Free Edition allows, and `docs/runbook.md` the steps to rerun each one.
+Beyond the pipeline I used four Databricks features, each to answer a question about my own data. `docs/databricks_plan.md` has the plan and what Free Edition allows, and `docs/runbook.md` the steps to rerun each one.
 
 ### Delta Time Travel
 
-`scripts/time_travel.py` reads older versions of my tables to show what each rule changed, row by row and without a rebuild. Before the old versions expired I captured the 2025 load and the plateau rule in `docs/databricks/time_travel/`, and every count matches its decision (D-166). A restore demo deletes 2025 from a scratch copy of the events table, restores it and gets back the same 635,418 rows and hash. The history also showed that an incremental load writes 56,210,704 silver rows to replace 28,552,949, because its window starts 12 hours before New Year and those rows share a file with the rest of 2024 (D-167).
+`scripts/time_travel.py` reads older table versions to show what each rule changed, row by row and without a rebuild. The comparisons that can no longer be read are kept in `docs/databricks/time_travel/`, and every count matches its decision (D-166). A restore demo on a scratch copy deletes 2025 from the events table and gets back the same 635,418 rows and hash. The history also showed that an incremental load writes 56,210,704 silver rows to replace 28,552,949 ([D-167][d167]).
 
 ### Unity Catalog
 
-The descriptions in the dbt yml files are now comments on all 352 columns of the 11 gold tables, the marts and the seed, and their `meta` entries are tags. 48 derived columns carry a `rule` tag with the decision behind them. `tasks.py catalog` writes them and proves with row counts and hashes that no data changed (D-168). `scripts/lineage.py` compares the lineage Unity Catalog recorded with the repo, and all 87 edges between tables match (D-169).
+The descriptions in the dbt yml files are comments on all 352 columns of the gold tables, the marts and the seed, and 48 derived columns carry a `rule` tag that names their decision (D-168). `scripts/lineage.py` compares the lineage Unity Catalog recorded with the repo, and all 87 edges between tables match (D-169).
 
 ![Unity Catalog lineage of gold_outage_events](docs/images/uc_lineage.png)
 
 ### Genie
 
-A Genie space on 12 marts answers questions in plain English with the definitions from my findings (D-170). I asked it 12 questions with published answers, once and without tuning. It got 10 right, 1 partly right and 1 wrong. It gave the Los Angeles peak without its unverified flag, and it named the worst utility only by its number. `docs/genie/benchmark.md` has every answer, the SQL Genie wrote and a gap I found in my own scoring rule (D-171). Outside the benchmark it answered a question about restoration time with T90 instead of event duration, so I fixed its instruction and recorded the miss (D-174). A later answer guessed that unmatched outages were equipment failures, so the instruction now says unmatched does not tell the cause (D-175). A second run on the fixed space, with places and utilities counted only by name, got 11 of 12 (D-176). The fixes came from the first run's misses, so that score is not held out. On 12 new held-out questions that no fix had seen it got 10 right, 1 partly right and 1 wrong (D-177). It again left out an unverified flag, and it filtered on a size band label that does not exist and then said the data was missing.
+A Genie space on 12 marts answers plain English questions with the definitions from my findings (D-170). It got 10 of 12 on its first benchmark run and 11 of 12 after fixes drawn from those misses, so the second score is not held out. On 12 held-out questions it got 10 right (D-171, D-176, D-177). The [benchmark file](docs/genie/benchmark.md) has every answer, the SQL Genie wrote, a gap I found in my own scoring rule and two failures seen outside the benchmark (D-174, D-175).
 
 ![Genie answer to the restoration question](docs/images/genie_answer.png)
 
@@ -236,6 +97,113 @@ A two-page dashboard shows the latest quality gates, the yearly totals of the ma
 ![Dashboard page Data health](docs/images/dashboard_data_health.png)
 
 ![Dashboard page Pipeline runs](docs/images/dashboard_pipeline_runs.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    R[Downloads] --> C[Parquet copies]
+    C --> V[Databricks volume]
+    V --> B[Bronze]
+    B --> S[Silver]
+    S --> G[Gold]
+    G --> M[dbt marts]
+    M --> F[Restoration forecast]
+    M --> E[Power BI exports]
+    M --> N[Genie space]
+    R -. same SQL .-> D[DuckDB tests]
+```
+
+Every layer is plain SQL in `sql/databricks/`. The same files run in DuckDB for the tests, so I check each rule on my laptop before it runs on Databricks. A quality gate runs after each layer and stops the run if any check fails.
+
+On Databricks the pipeline runs as two jobs from the Asset Bundle in `databricks.yml`. The full job rebuilds every year. The incremental job loads only the newest year into bronze and silver, keeps an outage that crosses New Year as one event and proves with hashes that earlier years did not change (D-097, D-107).
+
+dbt builds a star schema from gold into `workspace.outages_marts`, with eight facts and five dimensions (D-114). The analysis queries, the forecast, the Power BI exports and the Genie space all read it.
+
+![dbt lineage graph](docs/images/dbt_lineage.png)
+
+## Data Sources
+
+| Source | What it adds | Publisher |
+|---|---|---|
+| [EAGLE-I](https://figshare.com/articles/dataset/24237376/4) | Customers out per county every 15 minutes | Oak Ridge National Laboratory, CC BY 4.0 |
+| [Storm Events Database](https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/) | Storm type, place and time | NOAA NCEI |
+| [Zone and county files](https://www.weather.gov/gis/ZoneCounty) | Maps NOAA forecast zones to counties | National Weather Service |
+| [EIA-861](https://www.eia.gov/electricity/data/eia861/) | Utility customers and reliability scores | U.S. Energy Information Administration |
+| [OE-417](https://doe417.pnnl.gov/) | Reported grid incidents and their causes | U.S. Department of Energy |
+| [County changes](https://www.census.gov/programs-surveys/geography/technical-documentation/county-changes.html) | Crosswalk for the Connecticut planning regions | U.S. Census Bureau |
+| [Social Vulnerability Index](https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html) | County vulnerability scores | CDC and ATSDR |
+
+`tasks.py download` fetches every source into `data/raw/`. Smaller lookup tables, like the census and FEMA regions, are committed in `data/reference/`.
+
+## Tech Stack
+
+| Area | Tools |
+|---|---|
+| Platform | Databricks SQL warehouse, Unity Catalog volume, Databricks Asset Bundles |
+| Databricks features | Delta time travel, Unity Catalog comments, tags and lineage, a Genie space, an AI/BI dashboard |
+| Transformation | SQL, dbt with dbt-databricks and dbt-duckdb |
+| Local engine and tests | DuckDB, pytest |
+| Forecast | LightGBM, XGBoost, scikit-learn, ONNX |
+| Python | pandas, pyarrow, matplotlib, uv |
+| Checks and CI | ruff, sqlfluff, GitHub Actions |
+| BI | Power BI report and semantic model, pages written by a Node.js script, DAX measure checks |
+
+## Repository Structure
+
+```
+config/             pipeline settings, thresholds and expected row counts
+sql/databricks/     bronze, silver, gold and quality check SQL
+sql/analysis/       the queries behind every finding
+dbt/                star schema models, tests and seeds
+scripts/            downloads, runners, forecast, exports and charts
+tests/              pytest suite and the real data fixture
+data/reference/     lookup tables committed with the repo
+data/gold_exports/  summary exports for Power BI
+powerbi/            report pages, page generator, semantic model, theme, maps, screenshots and measure checks
+docs/               decisions log, findings, case study, model card, runbook and Databricks checks
+databricks/         the Genie space and dashboard definitions
+databricks.yml      the Databricks jobs, Genie space and dashboard
+tasks.py            the task runner
+```
+
+## Setup and Running
+
+I use uv for the Python environment. Python 3.12 and every package version are pinned in `uv.lock`. dbt has its own environment in `dbt/` with its own lock file, because dbt-databricks needs an older Databricks SDK than the pipeline scripts use.
+
+```
+uv run python tasks.py setup
+```
+
+This checks that both environments match their lock files and that `.env` exists. To create it, copy `.env.example` to `.env` and fill in the three Databricks connection values. Git ignores the file.
+
+Every task runs through `tasks.py`, which works the same on Windows and Linux. These are the targets I use most.
+
+```
+uv run python tasks.py download          # every source into data/raw/, skipping files already there
+uv run python tasks.py test              # ruff, sqlfluff and the fast tests, as in CI
+uv run python tasks.py test --real       # also rebuilds the DuckDB test database from all four years
+uv run python tasks.py pipeline          # the SQL on Databricks with the gates, then a compare with DuckDB
+uv run python tasks.py dbt-build         # builds and tests the marts, then reconciles them with gold
+uv run python tasks.py check-findings    # fails if a published table or number changed
+uv run python tasks.py all               # setup, download, test, pipeline, dbt-build, forecast, catalog, export, check-findings
+```
+
+The table of every target, and the steps to deploy the jobs, repair a failed run, load a new year and handle a failed gate, are in [docs/runbook.md](docs/runbook.md).
+
+## Data Quality and Testing
+
+After each layer, `sql/databricks/90_quality_checks.sql` checks what was just built, and the run stops if any check fails. The latest run passed 42 bronze, 34 silver and 118 gold checks (D-148). They cover these rules.
+
+- Row counts stay within 1% of the expected counts in `config/pipeline.yml`.
+- Key columns are never empty, and keys are unique in every silver and gold table.
+- Values stay in valid ranges. For example, customer counts are never negative, readings sit on the 15-minute grid and events end after they start.
+- Every county, state and source row in a fact table exists in its lookup table.
+- Every reading that qualifies for an event sits in exactly one outage event, and each event's customer-hours equal the sum of its readings.
+
+Every result goes to `gold_quality_results` with the time of its run, so the table keeps a history. `uv run python tasks.py quality` runs the same checks on the local DuckDB copy.
+
+The tests run the real SQL files in DuckDB, which stands in for Databricks. They cover synthetic readings with known answers, a small cut of the real data in `tests/fixtures/`, a new year loaded on top of the old ones, a dbt build with dbt-duckdb, every analysis query and a check that no forecast feature reads the future. The slow tests rebuild the test database from all the downloads and run only with `tasks.py test --real`. GitHub Actions runs ruff, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks. The runbook describes each test file.
 
 ## Known Limitations
 
@@ -252,6 +220,26 @@ A two-page dashboard shows the latest quality gates, the yearly totals of the ma
 - The Genie space got 10 of 12 benchmark questions right on its first run and 11 of 12 after fixes drawn from its misses, so the second score is not held out. On 12 held-out questions it got 10 right. Its answers can change from day to day. A number from Genie needs the SQL beside it.
 - The social vulnerability results describe an association across counties. They do not show a cause, and a county average can hide neighborhoods that wait longer.
 
+## Next Steps
+
+- Run the dbt models on Snowflake. They already run unchanged on DuckDB in CI (D-118).
+- Load the incremental window with a delete and an insert in one transaction, so a load no longer copies a year of silver rows (D-167).
+- Add a production target, since the dev target keeps the daily schedule paused (D-097).
+- Define hours per 1,000 customers once as a metric view that Genie and the dashboard share (`docs/databricks_plan.md`).
+- Get the Genie space to report the unverified flag, which it missed in all three answers that needed it, then write a new held-out set (`docs/genie/benchmark.md`).
+- Add a peer median column so the Utilities page loads faster (`powerbi/review_notes.md`).
+- Revisit the plateau rule's known misses, the January 9 jump in Southern California and two clusters in northern Indiana (D-148).
+
 ## License
 
 The code is under the MIT License in [LICENSE](LICENSE). The datasets are not part of that license. Each one keeps its own terms from the publisher named in the Data Sources table.
+
+[d058]: docs/decisions.md#d-058-eia-referees-the-2024-customer-counts-in-states-where-they-run-high-decided
+[d066]: docs/decisions.md#d-066-databricks-matches-duckdb-for-the-new-sources-and-the-referee
+[d078]: docs/decisions.md#d-078-large-drops-that-stay-flat-may-stay-low-for-up-to-8-hours-decided
+[d108]: docs/decisions.md#d-108-year-totals-over-a-fixed-cohort-of-counties
+[d117]: docs/decisions.md#d-117-the-marts-are-reconciled-with-gold-after-every-build
+[d148]: docs/decisions.md#d-148-runs-that-several-counties-share-in-the-same-slots-are-skipped-like-spikes-decided
+[d149]: docs/decisions.md#d-149-coverage-shares-average-integer-flags
+[d164]: docs/decisions.md#d-164-the-measure-checks-from-one-command
+[d167]: docs/decisions.md#d-167-an-incremental-load-copies-all-of-the-year-before
