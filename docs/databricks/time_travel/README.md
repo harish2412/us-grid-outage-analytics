@@ -39,3 +39,7 @@ WHERE NOT (TO_JSON(STRUCT(b.*)) <=> TO_JSON(STRUCT(a.*)))
 `<=>` is equality that treats two empty values as equal, so a row that exists on only one side also shows up. The other diffs use the same pattern on their own tables and versions.
 
 Column names that end in `_before` and `_after` hold the older and newer value. In the event files `ch` stands for customer-hours.
+
+## Reading versions again
+
+`scripts/time_travel.py` does these reads from the repo (D-166). `diff` runs `sql/databricks/history/compare_versions.sql` on any two versions read within 7 days, and writes one line per changed column. `history` writes `docs/databricks/table_history.csv`, which keeps the rows written, copied and deleted by every load. The runbook has the commands.

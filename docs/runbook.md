@@ -264,6 +264,32 @@ The two hex maps on Overview come from `uv run python powerbi/maps/build_hex.py`
 
 Final screenshots of the pages, cropped to the canvas, go in `powerbi/screenshots/`. Before I take them I check that 2024 season opens on Beryl and Event detail on Allegheny, PA, the defaults in gen.js.
 
+## Time travel
+
+Databricks keeps each old version of a table for 7 days and its history entry for 30 (D-166). `scripts/time_travel.py` reads both. It only reads real tables.
+
+```
+uv run python scripts/time_travel.py history
+```
+
+It rewrites `docs/databricks/table_history.csv` with every data change in the history of silver, the main gold tables and the events mart. Run it after a pipeline or job run and commit the CSV if it changed, because entries older than 30 days disappear from Databricks.
+
+After a rule change, compare the table before and after it within 7 days, while the old version can still be read. The version numbers come from the history CSV.
+
+```
+uv run python scripts/time_travel.py diff --table gold_outage_events --key event_id --before 38 --after 41 --where "year = 2025"
+```
+
+It writes `docs/databricks/time_travel/diff_gold_outage_events_v38_v41.csv`, with one line per changed column and one line per added or removed row. `--out` writes it somewhere else. A table outside `workspace.outages` needs its schema, such as `outages_marts.fct_outage_events`. Commit the file with the decision that explains it.
+
+To show how a bad load is undone, without touching a real table
+
+```
+uv run python scripts/time_travel.py restore-demo
+```
+
+It deep clones `gold_outage_events` into `workspace.outages_scratch`, deletes 2025 from the copy, restores the copy and checks its rows and hash against the real table. It drops the scratch schema at the end, even after an error, and stops before any write outside it. If table maintenance commits on the copy in between, the step tries again, up to two times. The last run took 22 seconds on a running warehouse.
+
 ## Local runner
 
 `uv run python tasks.py pipeline` still runs the same SQL from my laptop, with the upload and compare steps. It is the fallback when the job cannot run.

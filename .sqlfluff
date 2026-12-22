@@ -55,6 +55,12 @@ storm_event_types = SELECT 'Hurricane (Typhoon)' AS event_type, 1 AS severity_ra
 bronze_row_counts = SELECT 'bronze_eaglei_2022' AS table_name, COUNT(*) AS value, 1 AS min_value, 2 AS max_value FROM bronze_eaglei_2022
 silver_row_counts = SELECT 'silver_outages' AS table_name, COUNT(*) AS value, 1 AS min_value, 2 AS max_value FROM silver_outages
 gold_row_counts = SELECT 'gold_collection_runs' AS table_name, COUNT(*) AS value, 1 AS min_value, 2 AS max_value FROM gold_collection_runs
+history_table = workspace.outages.gold_year_totals
+row_key = CONCAT_WS('|', year, county_set)
+shared_columns = year, county_set, customer_hours_lost
+before_version = 12
+after_version = 14
+row_filter = TRUE
 
 [sqlfluff:rules:capitalisation.keywords]
 capitalisation_policy = upper

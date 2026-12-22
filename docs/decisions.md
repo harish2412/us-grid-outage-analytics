@@ -2194,6 +2194,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - The NOAA matched share of 2025 customer-hours falls from 53.2% to 52.7%. The OE-417 check keeps every label, and its California sums for 2025-01-07, 01-08 and 01-10 fall.
   - In the forecast, the Los Angeles and San Bernardino targets for hours to T90 grew, from 25.25 to 56.0 and from 49.25 to 69.5 hours. Their LightGBM p90 of 32.30 and 65.35 stayed, so both flipped from covered to missed. 219 later 2025 events in scope got new predictions, every one in the four counties after the changed event (20 in Los Angeles, 26 in Orange, 100 in San Bernardino and 73 in Tulare), through the county's past T90 hours. Tulare's new event enters the T90 scope, so the T90 tables hold 59,119 events, one more. The models and shifts did not change, and a second scoring matched the first.
 - **Runs:** The DuckDB full and incremental rebuilds give the same hash for 2024 and 2025 (D-107). The quality gates pass 42 bronze, 34 silver and 118 gold checks. On Databricks the SQL run took 374 seconds and matched DuckDB on every compare check. `tasks.py job-deploy` redeployed both jobs, and incremental job run 445704196779716 succeeded in 250 seconds with all 27 proof rows yes. `tasks.py dbt-build` passed all 149, every reconcile line matches, and `tasks.py check-findings` passes.
+- **Later finding:** Time travel showed one more changed row, in `gold_event_restoration`. Tulare's earlier event 06107-202501071645 kept its T90 of 7.25 hours, but its search end moved from 2025-01-10 01:00 to 02:15. The T90 search stops at the county's next event start (D-131), and that event now starts at 02:15 instead of 01:00. No number in the findings changes (D-166).
 
 
 ## D-149: Coverage shares average integer flags
@@ -2387,4 +2388,49 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - Two measures, `Story Axis Start` and `Story Axis End`, set the range of the daily chart's date axis. A stop shorter than a week gets two empty days on each side. Whole year keeps 1 January to 31 December. The subtitle and the help say the empty days fall outside the stop.
   - The Largest event card now comes before Explained by a NOAA storm in the tab order, as on screen.
 - **Why:** A date axis labels hours when it spans two days, so Beryl read "Jul 08, 12" (review F2). The review proposed a category axis with a small minimum width. I built and tested it. Power BI keeps each category about 18 pixels wide whatever the setting, so Whole year showed only January and a scroll bar. A week or more on a date axis gives day labels, and Debby, Beryl and Whole year all read by day or month on screen. The `Dates[Day label]` column I added for the category axis went with it.
+- **Rows affected:** none.
+
+---
+
+## Databricks features (Phase 17)
+
+`docs/databricks_plan.md` has the plan and what Free Edition allows. Times are UTC.
+
+## D-166: Time travel shows what each rule changed
+
+- **What:** `scripts/time_travel.py` reads the Delta history of my tables on Databricks.
+  - `history` writes the data changes in the history of silver, the main gold tables and the events mart to `docs/databricks/table_history.csv`. It keeps the version, time, operation, `REPLACE WHERE` predicate, rows written, copied and deleted and files written and removed. Comment and tag entries change no rows, so it leaves them out.
+  - `diff` compares two versions of one table row by row with `sql/databricks/history/compare_versions.sql`, on the columns both versions have. It writes one line per changed column, and one line per added or removed row.
+  - `restore-demo` deep clones `gold_outage_events` into `workspace.outages_scratch` and deletes the 2025 rows as a bad write. It then restores the copy and checks it against the real table by row count and hash sum, as in the D-107 proof, and drops the scratch schema. It refuses any write outside the scratch schema, and a fast test covers that guard.
+- **Limits:** Databricks refuses time travel to a version committed more than 168 hours ago, even when its files still exist. History entries last 30 days. Predictive optimization runs VACUUM and OPTIMIZE on its own. It ran VACUUM on `gold_outage_events` at 2026-12-21 23:59 and compacted 14 files into 1 at 2026-12-22 00:33. Both changed no data, but each adds a table version.
+- **Captures:** The versions from before the 2025 load and before the plateau rule were about to pass the limit, so I read them on 2026-12-22 and kept the results in `docs/databricks/time_travel/`. They can never be read again, so those files are the record.
+
+| comparison | versions | result | decision |
+|---|---|---|---|
+| 2025 load, gold events of 2022 to 2024 | 23 to 25 | 67 events of 2024 changed, all ending in 2025 after it, with 3,599,897.5 more customer-hours. None added or removed, none in 2022 or 2023. One more spans a dropout | D-107 |
+| Plateau rule, gold events | 38 to 41 | Los Angeles, San Bernardino and Orange changed, and Tulare's event got a new ID. 2025 lost 6,916,972 customer-hours | D-148 |
+| Plateau rule, T90 | 2 to 4 | The four T90 changes of D-148, plus Tulare 06107-202501071645 with a new search end and the same T90 | D-148 |
+| Plateau rule, year totals | 12 to 14 | Only 2025 changed, by 6,916,972 customer-hours in both county sets | D-148 |
+| Unverified rule, events mart | 34 to 36 | 2 unverified events, then 1, then 6 | D-141 |
+
+  Every number matches its decision. The fifth T90 row is new, and D-148 now notes it.
+- **Restore:** The demo kept 635,418 rows and the hash sum -3493891805485930846278 from the real table to the copy. The bad write left 471,622 rows, and the restore brought back the same count and hash. The real table kept both, and the scratch schema was gone at the end. Automatic compaction committed on the copy right after the bad write, so the restore failed once with `DELTA_CONCURRENT_WRITE`. The demo now tries a statement again after that error, up to two times. The second try worked.
+- **Why:** The incremental proof (D-107) and the rule tests show that a change did what I meant. Time travel shows the same change from the platform side, row by row and without a rebuild. A restore on a copy shows how to undo a bad load without touching a real table.
+- **Not done:** I did not raise the retention of the real tables. It would change their properties and keep more storage, and the committed captures cover the need. An older state can always be rebuilt from git with the DuckDB tests.
+- **Rows affected:** none.
+
+## D-167: An incremental load copies all of the year before
+
+- **What:** The history of `silver_outages` shows what each incremental load wrote. `REPLACE WHERE` drops every file that holds a row inside its predicate and writes that file's other rows again. Delta calls them copied rows.
+
+| version | load | rows deleted | rows copied | rows written |
+|---|---|---|---|---|
+| 40 | first incremental load, `run_databricks.py` | 43,579 | 79,555,271 | 108,108,220 |
+| 44 | incremental job right after it | 28,552,949 | 0 | 28,552,949 |
+| 52 | incremental job after a full job | 28,552,949 | 27,657,755 | 56,210,704 |
+| 67 | incremental job for D-148 | 28,552,949 | 27,657,755 | 56,210,704 |
+
+- **Why it happens:** The rewrite window starts 12 hours before New Year (D-107), so it holds 43,579 rows of 2024. Silver is already clustered by year and state (D-050). That keeps 2022 and 2023 out of loads 52 and 67. But silver is small for Delta, two files after each compaction, so 2024 and 2025 share one file of 34 MB. To delete the window a load drops that file and copies the rest of 2024 into a new one. A finer cluster key would not change this, because the table is too small to split into more files. The first load copied every earlier row, because the full rebuild before it had written silver as 2 files that mixed every year. Load 44 copied nothing, because load 40 had just written the window and 2025 into a file of their own.
+- **Cost:** A load writes 56,210,704 rows to replace 28,552,949, about twice the work it needs. The copy stays at one year of rows however many years the table holds. The incremental silver task took 116.9 seconds in D-110. The data is right either way, as the D-107 hashes prove.
+- **Possible fix, later:** Delete the window with `DELETE`, which marks rows in a deletion vector instead of copying the file, then insert the new rows. DuckDB already runs this step as a delete and an insert (`scripts/test_silver_duckdb.py`). On Databricks the two statements would need one transaction to keep the single commit that D-107 chose `REPLACE WHERE` for. That needs a test on the warehouse first, and the saving is about a minute per load, so it waits.
 - **Rows affected:** none.
