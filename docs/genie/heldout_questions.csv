@@ -1,0 +1,91 @@
+id,level,question,published_answer,value,entity,condition,expected_sql
+1,easy,How many Georgia counties had at least one large outage in 2024?,39 counties,39,,,"SELECT COUNT(DISTINCT fips_code) AS counties
+FROM workspace.outages_marts.fct_outage_events
+WHERE year = 2024 AND state_abbr = 'GA' AND peak_customers_out >= 10000"
+2,easy,"How many outage hours per 1,000 customers did Puerto Rico lose in 2024?","81,264.3",81264.3,,,"SELECT customer_hours_per_1000
+FROM workspace.outages_marts.fct_state_year
+WHERE year = 2024 AND state_abbr = 'PR'"
+3,medium,Which county had the most outage events in 2023?,"Austin, TX, 609 events",609,Austin,,"SELECT
+    c.county,
+    c.state_abbr,
+    f.events
+FROM workspace.outages_marts.fct_county_year AS f
+INNER JOIN workspace.outages_marts.dim_county AS c
+    ON f.fips_code = c.fips_code
+WHERE f.year = 2023 AND f.ranking_eligible
+ORDER BY f.events DESC
+LIMIT 3"
+4,medium,"Before adjusting for county size, which Florida county lost the most customer-hours in 2022?","Lee, FL, 68,303,540 customer-hours",68303540,Lee,,"SELECT
+    c.county,
+    c.state_abbr,
+    f.customer_hours_lost
+FROM workspace.outages_marts.fct_county_year AS f
+INNER JOIN workspace.outages_marts.dim_county AS c
+    ON f.fips_code = c.fips_code
+WHERE f.year = 2022 AND f.state_abbr = 'FL' AND f.ranking_eligible
+ORDER BY f.customer_hours_lost DESC
+LIMIT 3"
+5,medium,How many different storm types were behind at least one large outage in 2024?,"20 storm types, unmatched left out",20,,,"SELECT COUNT(DISTINCT s.storm_event_type) AS storm_types
+FROM workspace.outages_marts.fct_event_storm AS s
+INNER JOIN workspace.outages_marts.fct_outage_events AS e
+    ON s.event_id = e.event_id
+WHERE e.year = 2024 AND e.peak_customers_out >= 10000 AND s.is_matched"
+6,medium,How many large outages in 2024 hit counties in the most socially vulnerable quartile?,462,462,,,"SELECT COUNT(*) AS large_outages
+FROM workspace.outages_marts.fct_outage_events AS e
+INNER JOIN workspace.outages_marts.dim_county AS c
+    ON e.fips_code = c.fips_code
+WHERE e.year = 2024 AND e.peak_customers_out >= 10000 AND c.svi_quartile = 4"
+7,medium,How many customer-hours did the counties that report in every year lose in 2025?,"629,069,906",629069906,,,"SELECT customer_hours_lost
+FROM workspace.outages_marts.fct_year_totals
+WHERE year = 2025 AND county_set = 'fixed_cohort'"
+8,medium,"How many customer-hours did the Kern County outage that started on January 8, 2025 lose?","152,356, flagged unverified",152356,,unverified,"SELECT
+    e.event_id,
+    e.customer_hours_lost,
+    e.is_unverified,
+    e.unverified_reason
+FROM workspace.outages_marts.fct_outage_events AS e
+INNER JOIN workspace.outages_marts.dim_county AS c
+    ON e.fips_code = c.fips_code
+WHERE c.county = 'Kern' AND c.state_abbr = 'CA' AND e.event_start_date = '2025-01-08'"
+9,medium,"Among utilities with at least one million customers reporting under the IEEE standard, which had the lowest SAIFI without major event days in 2023?","Commonwealth Edison Co, IL, 0.48",0.48,Commonwealth Edison,,"SELECT
+    u.utility_name,
+    r.state_abbr,
+    r.saifi_without_med
+FROM workspace.outages_marts.fct_utility_reliability AS r
+INNER JOIN workspace.outages_marts.dim_utility AS u
+    ON r.utility_number = u.utility_number
+WHERE
+    r.year = 2023
+    AND r.reporting_standard = 'IEEE'
+    AND r.size_band = '1M and over'
+    AND r.saifi_without_med IS NOT NULL
+ORDER BY r.saifi_without_med
+LIMIT 3"
+10,hard,What was the median duration of large outages in the West census region in 2023?,4.38 hours over 308 usable events,4.38,,,"SELECT
+    COUNT(*) AS usable_events,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY e.duration_hours) AS median_hours
+FROM workspace.outages_marts.fct_outage_events AS e
+INNER JOIN workspace.outages_marts.dim_county AS c
+    ON e.fips_code = c.fips_code
+WHERE
+    e.year = 2023
+    AND e.peak_customers_out >= 10000
+    AND c.census_region = 'West'
+    AND NOT e.possible_frozen_feed
+    AND e.empty_hours = 0"
+11,hard,Which county had the longest outage that started in 2025?,"Mackinac, MI, 591.5 hours",591.5,Mackinac,,"SELECT
+    c.county,
+    c.state_abbr,
+    e.event_id,
+    e.duration_hours
+FROM workspace.outages_marts.fct_outage_events AS e
+INNER JOIN workspace.outages_marts.dim_county AS c
+    ON e.fips_code = c.fips_code
+WHERE e.year = 2025 AND NOT e.possible_frozen_feed AND e.empty_hours = 0
+ORDER BY e.duration_hours DESC
+LIMIT 3"
+12,hard,"What was the median SAIDI with major event days for IEEE utilities with 100,000 to 1 million customers in 2024?",222.03 minutes over 128 utility rows,222.03,,,"SELECT
+    COUNT(saidi_with_med) AS utility_rows,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY saidi_with_med) AS median_saidi
+FROM workspace.outages_marts.fct_utility_reliability
+WHERE year = 2024 AND reporting_standard = 'IEEE' AND size_band = '100k to 1M'"
