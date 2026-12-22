@@ -3,12 +3,13 @@
 Each question in docs/genie/benchmark_questions.csv goes to the deployed space in a new
 conversation. The script keeps the SQL Genie wrote, the first rows of its result and its text, and
 scores the answer by the rule in docs/genie/benchmark.md. It compares numbers, not wording.
-  correct    one result row holds the published value at its published precision, and the entity
-             the question asks for when it names one, in that row or in Genie's text
+  correct    one result row holds the published value at its published precision, and the place or
+             utility the question asks for, by name, in that row or in Genie's text
   partly     as correct, but the answer leaves out a condition the value depends on
   wrong      no result row holds the value, or not with the right entity
   no answer  Genie asks back, fails, times out or runs no query
-Genie can answer differently on another day, so every run writes a new file named after its date.
+Genie can answer differently on another day, so every run writes a new file named after its date,
+with _2, _3 and so on for a later run on the same date.
 
 Usage:
     uv run python scripts/genie_benchmark.py
@@ -146,6 +147,10 @@ def main() -> int:
     workspace = WorkspaceClient(profile=job["cli_profile"])
     run_date = datetime.now(UTC).strftime("%Y-%m-%d")
     out = GENIE_DIR / f"benchmark_results_{run_date}.csv"
+    run = 2
+    while out.exists():
+        out = GENIE_DIR / f"benchmark_results_{run_date}_{run}.csv"
+        run += 1
     log = RunLog("genie_benchmark")
     results = []
     try:

@@ -2522,3 +2522,13 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Fix:** I rewrote the one unmatched line of the instruction instead of adding a second one. It still says unmatched is not a storm type. It now adds that unmatched does not mean a cause other than weather, names Beryl as the largest unmatched event, and tells Genie never to describe unmatched events as equipment failures or non-weather outages or to guess their cause. The space is deployed with it, and the deployed text has the line on its own.
 - **Not done:** I did not ask Genie again, so the line is untested. I added no line for the counts, because the medians are right and only the wording of the counts misleads. The benchmark score stays 10 of 12.
 - **Rows affected:** none.
+
+## D-176: The Genie benchmark counts places and utilities by name
+
+- **What:** From run 2 on, a place or utility in a Genie answer counts only by its name, like Harris or Great Lakes Energy, or by a state's postal abbreviation like PR. A FIPS code or a utility number does not count. Questions 1, 6 and 7 of `docs/genie/benchmark_questions.csv` no longer accept a FIPS code. Question 12 already took only the name.
+- **Why:** In run 1 question 1 passed on the FIPS code 48201 while question 12 failed for giving the utility number 38084. Both answers left a reader to look up a code, so they should get the same verdict. The space is for people who do not write SQL, so the name is what counts. Questions 6 and 7 change too, so the same gap cannot move to them. Genie named both counties in run 1, so their outcomes would not change.
+- **Run 1:** Its recorded score stays 10 of 12. Under this rule it would have been 9.
+- **Guard:** `tests/test_genie_benchmark.py` fails if an entity in the question file is a code of five or more digits, and on the old file it fails for questions 1, 6 and 7. A new score case checks that a row with only the FIPS code is wrong.
+- **Files:** A second run on the same date writes `benchmark_results_<date>_2.csv`, so it never overwrites the first.
+- **Rows affected:** none.
+

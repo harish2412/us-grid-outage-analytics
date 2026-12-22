@@ -11,9 +11,11 @@ I fixed the rule before the first run. The script compares numbers, never wordin
 - **Wrong:** a different value or a different event, place or utility.
 - **No answer:** Genie asks back, fails or times out.
 
-The script reads "the right event, place or utility" as one of the names or codes in the `entity` column of the question file. It has to be in the same row as the value, or in Genie's text when the result has one row. The score is the number correct out of 12. Partly answers are listed but not counted.
+The script reads "the right event, place or utility" as one of the names in the `entity` column of the question file. It has to be in the same row as the value, or in Genie's text when the result has one row. The score is the number correct out of 12. Partly answers are listed but not counted.
 
-## Run of 2026-12-22
+**Names only, from run 2.** Run 1 also accepted a FIPS code for questions 1, 6 and 7. That let question 1 pass without a county name, while question 12 failed for giving a utility number. From run 2 a place or utility counts only by its name, like Harris or Great Lakes Energy, or by a state's postal abbreviation like PR. A FIPS code or a utility number does not count, because a reader cannot use it without a lookup (D-176). A test fails if the question file holds one again.
+
+## Run 1, 2026-12-22
 
 I ran each question once, each in a new conversation, from 01:16 to 01:20 UTC. I did not change the space before or after. The SQL Genie wrote, its first 10 result rows and its text for each question are in `benchmark_results_2026-12-22.csv`.
 
@@ -34,6 +36,8 @@ I ran each question once, each in a new conversation, from 01:16 to 01:20 UTC. I
 
 **Score 10 of 12 correct.** One answer was partly right, one was wrong and none went unanswered. The run took 246 seconds.
 
+**This run used a broken space.** Genie joins the lines of an instruction and of an example query with nothing between them, and my lines had no line break. So in this run the instruction read as one block with no space after each sentence, and none of the three example queries could run as Genie saw them (D-174). I keep the score of 10 of 12 as it was recorded. Under the name rule of run 2 it would have been 9, because question 1 named no county.
+
 ## The answers that missed
 
 **Question 9, partly.** Genie found the right event and the right peak, 739,727. It did not read `is_unverified`, which is true for this event, and its text does not say the peak is in doubt. Someone reading the answer would take 739,727 as a firm number. My findings give it only with the flag (D-141, D-148).
@@ -42,7 +46,7 @@ I ran each question once, each in a new conversation, from 01:16 to 01:20 UTC. I
 
 ## What I found when I checked the correct answers
 
-- **Question 1 passed on its FIPS code.** Genie's row has 48201 and TX but never says Harris. My question file accepts the FIPS code as the place for question 1, but only the name for question 12. So two answers that each gave a code without a name got different verdicts. With a name required for both, the score would be 9. With a code accepted for both, it would be 11. I keep the score the fixed rule gave and settle the rule before the next run.
+- **Question 1 passed on its FIPS code.** Genie's row has 48201 and TX but never says Harris. My question file accepts the FIPS code as the place for question 1, but only the name for question 12. So two answers that each gave a code without a name got different verdicts. With a name required for both, the score would be 9. With a code accepted for both, it would be 11. I keep the score the fixed rule gave. Before run 2 I settled the rule on names only (D-176).
 - **Questions 5 and 6 start with the wrong sentence.** Genie's text opens by describing the top 10 California counties in 2023, which is the example SQL in the space. Its SQL and numbers answer the question I asked.
 - **Question 11 used an approximate median.** Genie wrote `percentile_approx`, which returned 178.0, the same as the exact median in my findings. It took 83 seconds against 12 to 19 for the others.
 - **Question 4** returned 1.995, which rounds to the published 2.00.

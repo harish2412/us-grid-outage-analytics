@@ -1,11 +1,11 @@
 id,level,question,published_answer,value,entity,condition,source
-1,easy,Which outage event lost the most customer-hours?,"Harris, TX, 137,447,054",137447054,Harris|48201,,docs/findings.md table q1.top
+1,easy,Which outage event lost the most customer-hours?,"Harris, TX, 137,447,054",137447054,Harris,,docs/findings.md table q1.top
 2,easy,How many counties are in the fixed cohort?,"3,001",3001,,,docs/findings.md table q2.year
 3,medium,"Comparing the same counties every year, which year lost the most outage hours per 1,000 customers?","2024, 9,770.1",9770.1,2024,,docs/findings.md table q2.year
 4,medium,"How many times 2022's hours per 1,000 customers did the fixed cohort lose in 2024?",2.00,2.00,,,docs/findings.md table q2.year
 5,medium,"Which state lost the most outage hours per 1,000 customers in 2022?","Puerto Rico, 195,891.0",195891.0,Puerto Rico|PR,,docs/findings.md table q2.state
-6,medium,"Which county lost the most outage hours per 1,000 customers in 2024?","Yancey, NC, 497,603.9",497603.9,Yancey|37199,,docs/findings.md table q2.county
-7,medium,"Which county lost the most outage hours per 1,000 customers in 2025?","Montmorency, MI, 338,916.8",338916.8,Montmorency|26119,,docs/findings.md table q2.county
+6,medium,"Which county lost the most outage hours per 1,000 customers in 2024?","Yancey, NC, 497,603.9",497603.9,Yancey,,docs/findings.md table q2.county
+7,medium,"Which county lost the most outage hours per 1,000 customers in 2025?","Montmorency, MI, 338,916.8",338916.8,Montmorency,,docs/findings.md table q2.county
 8,medium,How many large outages had no storm record?,"3,882",3882,,,docs/findings.md table q4
 9,medium,What was the peak customers out in the Los Angeles County event of January 2025?,"739,727, flagged unverified",739727,,unverified,docs/findings.md table q1.top
 10,medium,How many large outages did thunderstorm wind cause?,"1,397",1397,,,docs/findings.md table q4
