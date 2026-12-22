@@ -1,0 +1,90 @@
+run_date,id,level,question,published_answer,outcome,seconds,genie_sql,result_columns,result_rows,result_row_count,genie_text,error
+2026-12-22,1,easy,Which outage event lost the most customer-hours?,"Harris, TX, 137,447,054",correct,27.4,"WITH ranked_events AS (
+  SELECT e.event_id, c.county, e.state_abbr, e.event_start, e.peak_customers_out, e.customer_hours_lost,
+         RANK() OVER (ORDER BY e.customer_hours_lost DESC) AS rnk
+  FROM workspace.outages_marts.fct_outage_events AS e
+  INNER JOIN workspace.outages_marts.dim_county AS c ON e.fips_code = c.fips_code
+  WHERE e.customer_hours_lost IS NOT NULL
+)
+SELECT event_id, county, state_abbr, event_start, peak_customers_out, customer_hours_lost
+FROM ranked_events
+WHERE rnk = 1","[""event_id"", ""county"", ""state_abbr"", ""event_start"", ""peak_customers_out"", ""customer_hours_lost""]","[[""48201-202407081415"", ""Harris"", ""TX"", ""2024-07-08T14:15:00.000Z"", ""1660703"", ""1.3744705425E8""]]",1,"You want to see the outage event that lost the most customer-hours, including details like the event ID, county, state, start time, peak customers out, and total customer-hours lost.
+The outage event that lost the most customer-hours was event ID **48201-202407081415** in **Harris County, TX**, which began on **2024-07-08 14:15 UTC**. This event resulted in a total loss of **137,447,054.25 customer-hours** and reached a peak of **1,660,703 customers out**.",
+2026-12-22,2,easy,How many counties are in the fixed cohort?,"3,001",correct,12.8,SELECT COUNT(*) AS fixed_cohort_counties FROM `workspace`.`outages_marts`.`dim_county` WHERE `in_fixed_cohort` = true AND `county` IS NOT NULL;,"[""fixed_cohort_counties""]","[[""3001""]]",1,"You want to see the number of counties that are part of the fixed cohort, excluding any entries where the county name is missing.
+There are **3,001 counties** in the fixed cohort, as indicated by the value fixed_cohort_counties = 3001.",
+2026-12-22,3,medium,"Comparing the same counties every year, which year lost the most outage hours per 1,000 customers?","2024, 9,770.1",correct,14.0,"SELECT year, customer_hours_per_1000
+FROM workspace.outages_marts.fct_year_totals
+WHERE county_set = 'fixed_cohort' AND customer_hours_per_1000 IS NOT NULL
+QUALIFY RANK() OVER (ORDER BY customer_hours_per_1000 DESC) = 1","[""year"", ""customer_hours_per_1000""]","[[""2024"", ""9770.091""]]",1,"You want to see the top 10 counties in California for the year 2023 ranked by the highest customer outage hours lost per 1,000 customers.
+In the comparison of the same counties each year, **2024** had the highest outage hours per 1,000 customers, with a value of **9,770.091** customer-hours per 1,000 customers.",
+2026-12-22,4,medium,"How many times 2022's hours per 1,000 customers did the fixed cohort lose in 2024?",2.00,correct,13.8,"SELECT 
+  try_divide(t2024.customer_hours_per_1000,t2022.customer_hours_per_1000) AS times_2022
+FROM 
+  (SELECT customer_hours_per_1000 FROM `workspace`.`outages_marts`.`fct_year_totals` WHERE year = 2024 AND county_set = 'fixed_cohort' AND customer_hours_per_1000 IS NOT NULL) t2024,
+  (SELECT customer_hours_per_1000 FROM `workspace`.`outages_marts`.`fct_year_totals` WHERE year = 2022 AND county_set = 'fixed_cohort' AND customer_hours_per_1000 IS NOT NULL) t2022","[""times_2022""]","[[""1.9953861465122629""]]",1,"You want to know how many times the customer-hours lost per 1,000 customers in the fixed cohort of counties in 2024 compares to that in 2022.
+In 2024, the fixed cohort lost **1.995 times** as many hours per 1,000 customers as it did in 2022. This means outage impact nearly doubled for the same set of counties between these years.",
+2026-12-22,5,medium,"Which state lost the most outage hours per 1,000 customers in 2022?","Puerto Rico, 195,891.0",correct,13.5,"SELECT state_abbr, customer_hours_per_1000, rank_in_year
+FROM workspace.outages_marts.fct_state_year
+WHERE year = 2022 AND customer_hours_per_1000 IS NOT NULL AND rank_in_year = 1","[""state_abbr"", ""customer_hours_per_1000"", ""rank_in_year""]","[[""PR"", ""195891.014"", ""1""]]",1,"You want to see the top 10 counties in California that lost the most outage hours per 1,000 customers in 2023.
+In 2022, **Puerto Rico (PR)** lost the most outage hours per 1,000 customers, with a value of **195,891.014**. This state was ranked **1st** for outage hours per 1,000 customers in that year.
+Would you like to see the counties with the most total customer-hours lost instead of per 1,000 customers?",
+2026-12-22,6,medium,"Which county lost the most outage hours per 1,000 customers in 2024?","Yancey, NC, 497,603.9",correct,14.1,"SELECT c.county, c.state_abbr, f.customer_hours_per_1000, f.rank_in_year
+FROM workspace.outages_marts.fct_county_year AS f
+INNER JOIN workspace.outages_marts.dim_county AS c ON f.fips_code = c.fips_code
+WHERE f.year = 2024 AND f.ranking_eligible AND f.rank_in_year = 1","[""county"", ""state_abbr"", ""customer_hours_per_1000"", ""rank_in_year""]","[[""Yancey"", ""NC"", ""497603.927"", ""1""]]",1,"You want to see the top 10 counties in California for the year 2023 ranked by the highest customer outage hours per 1,000 customers.
+The county that lost the most outage hours per 1,000 customers in 2024 was **Yancey, NC**, with **497,603.927 hours per 1,000 customers**. Yancey, NC was ranked **1st** for outage hours per 1,000 customers in 2024.",
+2026-12-22,7,medium,"Which county lost the most outage hours per 1,000 customers in 2025?","Montmorency, MI, 338,916.8",correct,18.8,"SELECT c.county, c.state_abbr, f.customer_hours_per_1000, f.rank_in_year
+FROM workspace.outages_marts.fct_county_year AS f
+INNER JOIN workspace.outages_marts.dim_county AS c ON f.fips_code = c.fips_code
+WHERE f.year = 2025 AND f.ranking_eligible AND f.rank_in_year = 1","[""county"", ""state_abbr"", ""customer_hours_per_1000"", ""rank_in_year""]","[[""Montmorency"", ""MI"", ""338916.772"", ""1""]]",1,"You want to see the top 10 counties in California in 2023 ranked by the highest customer outage hours per 1,000 customers.
+In 2025, **Montmorency County, MI** lost the most outage hours per 1,000 customers, with a value of **338,916.772**. This county was ranked **1st** for outage hours per 1,000 customers in that year.",
+2026-12-22,8,medium,How many large outages had no storm record?,"3,882",correct,19.1,"SELECT COUNT(*) AS large_outages_no_storm_record
+FROM workspace.outages_marts.fct_outage_events AS e
+INNER JOIN workspace.outages_marts.fct_event_storm AS s ON e.event_id = s.event_id
+WHERE e.peak_customers_out >= 10000 AND s.storm_event_type = 'unmatched'","[""large_outages_no_storm_record""]","[[""3882""]]",1,"You want to know the total number of large outage events that had no matching storm record.
+There were **3,882 large outages** (where peak customers out was at least 10,000) that had **no storm record** (storm_event_type = unmatched).",
+2026-12-22,9,medium,What was the peak customers out in the Los Angeles County event of January 2025?,"739,727, flagged unverified",partly,13.9,"SELECT e.event_id, e.event_start_date, e.peak_customers_out
+FROM workspace.outages_marts.fct_outage_events AS e
+INNER JOIN workspace.outages_marts.dim_county AS c ON e.fips_code = c.fips_code
+WHERE c.county = 'Los Angeles' AND c.state_abbr = 'CA' AND e.event_start_date >= DATE('2025-01-01') AND e.event_start_date < DATE('2025-02-01')","[""event_id"", ""event_start_date"", ""peak_customers_out""]","[[""06037-202501071600"", ""2025-01-07"", ""8066""], [""06037-202501252115"", ""2025-01-25"", ""22067""], [""06037-202501071930"", ""2025-01-07"", ""739727""]]",3,"You want to see the peak number of customers affected by outages in Los Angeles County during January 2025.
+The highest number of customers out in a Los Angeles County outage event in January 2025 was **739,727**. This occurred during the event that started on **January 7, 2025**. Other events in the month had peak outages of **8,066** and **22,067** customers, showing that the January 7 event was significantly larger than the others.",
+2026-12-22,10,medium,How many large outages did thunderstorm wind cause?,"1,397",correct,13.4,"SELECT COUNT(*) AS large_outages
+FROM workspace.outages_marts.fct_event_storm AS s
+INNER JOIN workspace.outages_marts.fct_outage_events AS e ON s.event_id = e.event_id
+WHERE s.storm_event_type = 'Thunderstorm Wind' AND e.peak_customers_out >= 10000","[""large_outages""]","[[""1397""]]",1,"You want to know the number of large outage events caused by Thunderstorm Wind, where a large outage is defined as having at least 10,000 peak customers out.
+There were **1,397 large outages** caused by thunderstorm wind, where each outage affected at least 10,000 customers.",
+2026-12-22,11,hard,What is the median duration of large hurricane outages?,178.00 hours,correct,14.7,"SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY e.duration_hours) AS median_duration_hours
+FROM `workspace`.`outages_marts`.`fct_outage_events` AS e
+INNER JOIN `workspace`.`outages_marts`.`fct_event_storm` AS s ON e.event_id = s.event_id
+WHERE e.peak_customers_out >= 10000
+  AND e.possible_frozen_feed = false
+  AND e.empty_hours = 0
+  AND s.storm_event_type ILIKE '%hurricane%'
+  AND e.duration_hours IS NOT NULL","[""median_duration_hours""]","[[""178.0""]]",1,"You want to know the median duration in hours of large outage events caused by hurricanes. These events are defined as those with at least 10,000 customers affected, excluding any events with possible frozen feed or empty hours to ensure reliable duration data. The median is calculated only for events identified as hurricanes based on storm type.
+The **median duration** of large hurricane outages, where the peak customers out was at least 10,000 and the event data is fully usable, is **178.0 hours**. This value is based on events specifically identified as hurricanes and meeting all quality criteria.
+Would you prefer to see the median duration for all large outages regardless of storm type, or for other specific storm types instead?",
+2026-12-22,12,hard,"Which utility with at least 100,000 customers had the highest SAIDI with major event days against its peers in 2025?","Great Lakes Energy Coop, MI, 24.02 times",correct,19.1,"WITH peer_groups AS (
+  SELECT 
+    ur.utility_number,
+    u.utility_name,
+    ur.state_abbr,
+    ur.customers,
+    ur.saidi_with_med,
+    ur.reporting_standard,
+    ur.size_band,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ur2.saidi_with_med) AS peer_median
+  FROM workspace.outages_marts.fct_utility_reliability AS ur
+  INNER JOIN workspace.outages_marts.dim_utility AS u ON ur.utility_number = u.utility_number
+  INNER JOIN workspace.outages_marts.fct_utility_reliability AS ur2
+    ON ur.year = ur2.year AND ur.reporting_standard = ur2.reporting_standard AND ur.size_band = ur2.size_band
+    AND ur2.saidi_with_med IS NOT NULL
+  WHERE ur.year = 2025 AND ur.customers >= 100000 AND ur.saidi_with_med IS NOT NULL
+  GROUP BY ur.utility_number, u.utility_name, ur.state_abbr, ur.customers, ur.saidi_with_med, ur.reporting_standard, ur.size_band
+  HAVING COUNT(DISTINCT ur2.utility_number) >= 5
+)
+SELECT 
+  utility_number, utility_name, state_abbr, customers, saidi_with_med, reporting_standard, size_band, peer_median,
+  try_divide(saidi_with_med, peer_median) AS peer_ratio
+FROM peer_groups
+QUALIFY RANK() OVER (ORDER BY try_divide(saidi_with_med, peer_median) DESC) = 1","[""utility_number"", ""utility_name"", ""state_abbr"", ""customers"", ""saidi_with_med"", ""reporting_standard"", ""size_band"", ""peer_median"", ""peer_ratio""]","[[""38084"", ""Great Lakes Energy Coop"", ""MI"", ""133028"", ""4400.69"", ""IEEE"", ""100k to 1M"", ""183.20499999999998"", ""24.02057804099233""]]",1,"You want to find the utility with at least 100,000 customers in 2025 that had the highest SAIDI including major event days compared to its peers.
+The utility with at least 100,000 customers that had the **highest SAIDI with major event days against its peers in 2025** was **Great Lakes Energy Coop** in Michigan (utility number 38084), with **133,028 customers** and a SAIDI with major event days of **4,400.69 minutes**. Its peer ratio was **24.02**, meaning its SAIDI was over 24 times higher than the peer group median of 183.20 minutes.",

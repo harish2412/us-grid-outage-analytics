@@ -223,7 +223,7 @@ The descriptions in the dbt yml files are now comments on all 352 columns of the
 
 ### Genie
 
-A Genie space on 12 marts answers questions in plain English with the definitions from my findings (D-170). I asked it 12 questions with published answers, once and without tuning. It got 10 right, 1 partly right and 1 wrong. It gave the Los Angeles peak without its unverified flag, and it named the worst utility only by its number. `docs/genie/benchmark.md` has every answer, the SQL Genie wrote and a gap I found in my own scoring rule (D-171). Outside the benchmark it answered a question about restoration time with T90 instead of event duration, so I fixed its instruction and recorded the miss (D-174). A later answer guessed that unmatched outages were equipment failures, so the instruction now says unmatched does not tell the cause (D-175).
+A Genie space on 12 marts answers questions in plain English with the definitions from my findings (D-170). I asked it 12 questions with published answers, once and without tuning. It got 10 right, 1 partly right and 1 wrong. It gave the Los Angeles peak without its unverified flag, and it named the worst utility only by its number. `docs/genie/benchmark.md` has every answer, the SQL Genie wrote and a gap I found in my own scoring rule (D-171). Outside the benchmark it answered a question about restoration time with T90 instead of event duration, so I fixed its instruction and recorded the miss (D-174). A later answer guessed that unmatched outages were equipment failures, so the instruction now says unmatched does not tell the cause (D-175). A second run on the fixed space, with places and utilities counted only by name, got 11 of 12 (D-176). The fixes came from the first run's misses, so that score is not held out.
 
 ![Genie answer to the restoration question](docs/images/genie_answer.png)
 
@@ -249,7 +249,7 @@ A two-page dashboard shows the latest quality gates, the yearly totals of the ma
 - NOAA storm records explain 69.3%, 66.7%, 66.2% and 52.7% of customer-hours in 2022 to 2025. The rest has no record, sometimes because NOAA filed none and sometimes because the cause was not weather.
 - Puerto Rico reports by its six LUMA regions, not by municipio, so it counts in state totals but not in county ranks.
 - The restoration forecast is tested on one year and covers only events longer than two hours. Its coverage holds over all events but not inside every storm type. It is a portfolio model and must not be used to tell anyone when their power will return.
-- The Genie space answered 10 of 12 benchmark questions correctly, and its answers can change from day to day. A number from Genie needs the SQL beside it.
+- The Genie space got 10 of 12 benchmark questions right on its first run and 11 of 12 after fixes drawn from its misses, so the second score is not held out. Its answers can change from day to day. A number from Genie needs the SQL beside it.
 - The social vulnerability results describe an association across counties. They do not show a cause, and a county average can hide neighborhoods that wait longer.
 
 ## License

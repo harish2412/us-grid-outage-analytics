@@ -2480,6 +2480,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **A gap in my rule:** Question 1 passed on the FIPS code 48201, because the question file accepts the code there. Question 12 accepts only the name. Two answers with a code and no name got different verdicts. A name for both gives 9 of 12, a code for both gives 11. I kept the score the fixed rule gave and did not change the question file after the run.
 - **Not done:** I did not tune the space on these questions. A note on the unverified flag or a hint to join `dim_utility` would likely fix both misses, but then the benchmark would no longer test anything new.
 - **Later:** The run used a space whose instruction lines and example queries ran together. D-174 fixes that and records a wrong answer seen outside the benchmark. The score of this run stays 10 of 12.
+- **Run 2:** On 2026-12-22 from 20:29 UTC I ran the benchmark once more on the fixed space with the name rule of D-176. It got 11 of 12, with question 9 still partly right, because it leaves out the unverified flag. It is not a held-out score, because the misses of run 1 and the two failures outside the benchmark led to every fix before it. `docs/genie/benchmark.md` shows both runs side by side.
 - **Rows affected:** none.
 
 ## D-172: A Databricks dashboard for pipeline health
@@ -2520,7 +2521,8 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - It wrote "Thunderstorm Wind (1,378 events)" and "3,845 events with no NOAA storm record". Those are the usable counts of 1,397 and 3,882 large outages, given as if they were all of them.
   - It said unmatched events "may be localized equipment failures rather than weather-driven outages". Unmatched only means no NOAA record matches. The largest event of all, Beryl in Harris County, is unmatched because the Houston forecast office filed no NOAA events for July 2024 (D-081). My findings say the cause is sometimes weather NOAA did not file and sometimes not weather, and the data cannot tell which.
 - **Fix:** I rewrote the one unmatched line of the instruction instead of adding a second one. It still says unmatched is not a storm type. It now adds that unmatched does not mean a cause other than weather, names Beryl as the largest unmatched event, and tells Genie never to describe unmatched events as equipment failures or non-weather outages or to guess their cause. The space is deployed with it, and the deployed text has the line on its own.
-- **Not done:** I did not ask Genie again, so the line is untested. I added no line for the counts, because the medians are right and only the wording of the counts misleads. The benchmark score stays 10 of 12.
+- **Not done:** I added no line for the counts, because the medians are right and only the wording of the counts misleads. The benchmark score of run 1 stays 10 of 12.
+- **Tested:** At 20:32 UTC I asked once which storm type has the shortest median restoration time for large outages. Genie left unmatched out and answered Hail at 8.5 hours over 23 events, as in Q4, and did not call unmatched outages equipment failures or non-weather. The line is tested and passed once. The answer never mentions unmatched. It also came through the API, and none of my API answers has had a Key Findings summary like the workspace answer that failed. So the check is narrower than the failure.
 - **Rows affected:** none.
 
 ## D-176: The Genie benchmark counts places and utilities by name

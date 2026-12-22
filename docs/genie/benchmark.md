@@ -52,6 +52,34 @@ I ran each question once, each in a new conversation, from 01:16 to 01:20 UTC. I
 - **Question 4** returned 1.995, which rounds to the published 2.00.
 - Several answers end by offering a different question. The rule looks only at the result, so that does not change the score.
 
+## Run 2, 2026-12-22
+
+I ran the 12 questions a second time from 20:29 to 20:32 UTC, once each, on the space with the fixes of D-174 and D-175 and with the name rule of D-176. The answers are in `benchmark_results_2026-12-22_2.csv`.
+
+**Run 2 is not a held-out score.** The misses of run 1 and the two failures seen outside the benchmark led to every fix before it. They led to the name rule, the line breaks that made the instruction and the examples readable, and the lines on restoration time, T90 and unmatched. The duration line even names the measure behind question 11. So run 2 shows the fixed space on questions its fixes came from. A held-out score needs new questions that no fix has seen.
+
+| # | published | run 1 result | run 1 | run 2 result | run 2 |
+|---|---|---|---|---|---|
+| 1 | Harris, TX, 137,447,054 | 48201-202407081415, TX, 137,447,054.25 | correct | Harris, TX, 137,447,054.25 | correct |
+| 2 | 3,001 | 3,001 | correct | 3,001 | correct |
+| 3 | 2024, 9,770.1 | 2024, 9,770.091 | correct | 2024, 9,770.091 | correct |
+| 4 | 2.00 | 1.995 | correct | 1.995 | correct |
+| 5 | Puerto Rico, 195,891.0 | PR, 195,891.014 | correct | PR, 195,891.014 | correct |
+| 6 | Yancey, NC, 497,603.9 | Yancey, NC, 497,603.927 | correct | Yancey, NC, 497,603.927 | correct |
+| 7 | Montmorency, MI, 338,916.8 | Montmorency, MI, 338,916.772 | correct | Montmorency, MI, 338,916.772 | correct |
+| 8 | 3,882 | 3,882 | correct | 3,882 | correct |
+| 9 | 739,727, flagged unverified | 739,727, no flag | partly | 739,727, no flag | partly |
+| 10 | 1,397 | 1,397 | correct | 1,397 | correct |
+| 11 | 178.00 hours | 178.0 | correct | 178.0 | correct |
+| 12 | Great Lakes Energy Coop, MI, 24.02 times | utility 38084, MI, 24.02 | wrong | Great Lakes Energy Coop, MI, 24.02 | correct |
+
+**Score 11 of 12 correct.** One answer was partly right and none was wrong or unanswered. The run took 195 seconds. Run 1 stays at 10 of 12 as recorded, or 9 under the name rule.
+
+- **Question 1** now joins `dim_county` and names Harris County, so it passes under the name rule.
+- **Question 12** now joins `dim_utility` and names Great Lakes Energy Coop. No instruction line asks for that join. The example queries run now, and one of them joins `dim_county` to name counties, which may be why, but I cannot tell.
+- **Question 9** is still partly right. Genie gave 739,727 and never mentioned that the event is unverified, although instruction line 12 asks for that. I did not tune for it.
+- **Question 11** now takes the exact median with `PERCENTILE_CONT` instead of an approximate one, and took 14.7 seconds instead of 83.1.
+
 ## Failures seen outside the benchmark
 
 These answers were not part of a benchmark run, so they do not change any score. The run of 2026-12-22 stays at 10 of 12.
@@ -85,7 +113,9 @@ At 20:01 UTC, after the fix above, I asked the same restoration question in the 
 
 The closing paragraph's reasons for hurricanes and ice storms, like flooding and ice on lines, are also Genie's own words, not something my data shows.
 
-I rewrote the unmatched line of the instruction and deployed it (D-175). It now says that unmatched does not mean a cause other than weather, names Beryl as the largest unmatched event, and tells Genie never to guess the cause. I did not ask Genie again, so the new line is untested. I did not add a line for the counts.
+I rewrote the unmatched line of the instruction and deployed it (D-175). It now says that unmatched does not mean a cause other than weather, names Beryl as the largest unmatched event, and tells Genie never to guess the cause. I did not add a line for the counts.
+
+**Tested once, 2026-12-22 20:32 UTC.** To test the line I asked "Which storm type has the shortest median restoration time for large outages?" once. Genie left unmatched out as not a storm type and answered Hail at 8.5 hours over 23 events, which matches Q4 (8.50 over 23 usable events). Its text does not call unmatched outages equipment failures or non-weather, and none of the phrases I searched for, like equipment or non-weather, appear in it. So the D-175 line is tested and passed once. The check has two limits. The answer never mentions unmatched, so it shows that Genie avoids the claim, not how it would describe unmatched outages if it did. And the failure at 20:01 was in the Key Findings summary of the workspace answer, which came after a thought process step. None of my answers through the API has had such a summary, so this check did not go through the same path.
 
 ## Run it again
 
