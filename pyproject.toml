@@ -46,6 +46,10 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM"]
 # Most long lines are SQL text and expected data rows, which read better unwrapped.
 ignore = ["E501"]
 
+[tool.ruff.lint.isort]
+# The databricks/ folder holds bundle files, not Python, so the SDK import stays third party.
+known-third-party = ["databricks"]
+
 [tool.ruff.lint.per-file-ignores]
 # tasks.py puts scripts/ on sys.path before it imports from there.
 "tasks.py" = ["E402"]
