@@ -333,6 +333,29 @@ uv run python scripts/genie_benchmark.py
 
 It asks the 12 questions in `docs/genie/benchmark_questions.csv`, each in a new conversation, and writes `docs/genie/benchmark_results_<date>.csv` (D-171). It reads the space ID from `databricks bundle summary`, so the space has to be deployed first. A run takes about 4 minutes of warehouse time. After a change to `docs/findings.md`, the fast tests fail if a published answer in the question file is no longer in its findings table. Write the new score into `docs/genie/benchmark.md` and keep the older results files.
 
+## Pipeline health dashboard
+
+The dashboard in `databricks/dashboards/pipeline_health.lvdash.json` shows the latest quality gates, the yearly totals of the marts and every job run (D-172). `job-deploy` creates, updates and publishes it with the jobs.
+
+To check its numbers against my published ones
+
+```
+uv run python scripts/check_dashboard.py
+```
+
+It runs each dataset query of the file and compares the values in `docs/databricks/dashboard_checks.csv`, then writes `docs/databricks/dashboard_check_results.csv`. It fails on a value that differs or a dataset with no rows. After a rule or data change, update the expected value and its source in the checks file first. A new job run needs no change, but its length is checked only once a decision publishes it. The system tables can lag a run by a few hours.
+
+To open it
+
+1. In the workspace sidebar, open Dashboards.
+2. Open `[dev harizzprojects] US grid outage pipeline health`. It has two pages, Data health and Pipeline runs.
+
+I change it in the JSON file and deploy again. If I change it in the dashboard editor instead, this writes the edit back to the file before I commit.
+
+```
+databricks bundle generate dashboard --resource pipeline_health --force -t dev --profile DEFAULT
+```
+
 ## Local runner
 
 `uv run python tasks.py pipeline` still runs the same SQL from my laptop, with the upload and compare steps. It is the fallback when the job cannot run.

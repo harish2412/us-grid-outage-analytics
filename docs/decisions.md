@@ -2479,3 +2479,16 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **A gap in my rule:** Question 1 passed on the FIPS code 48201, because the question file accepts the code there. Question 12 accepts only the name. Two answers with a code and no name got different verdicts. A name for both gives 9 of 12, a code for both gives 11. I kept the score the fixed rule gave and did not change the question file after the run.
 - **Not done:** I did not tune the space on these questions. A note on the unverified flag or a hint to join `dim_utility` would likely fix both misses, but then the benchmark would no longer test anything new.
 - **Rows affected:** none.
+
+## D-172: A Databricks dashboard for pipeline health
+
+- **What:** `databricks/dashboards/pipeline_health.lvdash.json` defines a dashboard with two pages. It reads live from the warehouse, so it shows the state after the last run without an export.
+  - **Data health:** the latest quality gate of each layer, events and customer-hours per year, the events I footnote (possible frozen feeds, empty slots, unverified) and hours per 1,000 customers on the fixed cohort.
+  - **Pipeline runs:** every run of the full and incremental jobs from `system.lakeflow`, and the tasks of the latest run of each.
+- **Deploy:** A `dashboards` resource in `databricks.yml` points at the file, with the warehouse from the same lookup as the jobs. `tasks.py job-deploy` creates and publishes it. Viewers query with their own rights, because I am the only user. The queries name their tables in full, because they read `outages`, `outages_marts` and `system.lakeflow`. The system tables also hold account, workspace and warehouse IDs, and no query selects them.
+- **Check:** `scripts/check_dashboard.py` runs the four dataset queries from the file and compares 34 values with `docs/databricks/dashboard_checks.csv`. Each line there names the decision or findings table the value comes from. Run lengths match within 1 second, because my decisions give them in whole seconds. On 2026-12-22 all 34 matched, in `docs/databricks/dashboard_check_results.csv`. Two of the eight job runs have no published length, so they have no check. `tests/test_check_dashboard.py` checks that every widget reads a field its query selects, every grid row is full and every source exists.
+- **Colors:** The Okabe-Ito palette, which stays readable with the common kinds of color blindness.
+- **Why:** Power BI shows the findings. This page answers a different question, whether the last run was healthy, and how long each run and task took. Before, that took a query per gate and a click through each job run.
+- **Lint:** The new top-level `databricks/` folder from D-170 made ruff sort the SDK import `from databricks import sql` as a local package, which failed 10 scripts once the ruff cache was cleared. `pyproject.toml` now names `databricks` as third party.
+- **Not done:** Alerts and a schedule. The jobs are paused in dev mode (D-097), so the page changes only when I run a job.
+- **Rows affected:** none.

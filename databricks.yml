@@ -1,5 +1,5 @@
-# Databricks Asset Bundle for the pipeline jobs (D-097) and the Genie space (D-170). docs/runbook.md
-# explains how to use it.
+# Databricks Asset Bundle for the pipeline jobs (D-097), the Genie space (D-170) and the dashboard
+# (D-172). docs/runbook.md explains how to use it.
 #
 # The tasks run SQL files rendered from sql/databricks/ by scripts/build_job_sql.py, so run that
 # first. It also writes the variable values below from config/pipeline.yml into
@@ -184,6 +184,14 @@ resources:
       title: US grid outages
       description: Ask about US power outages, the storms behind them and utility reliability, 2022 to 2025.
       file_path: ./databricks/genie/outage_marts.geniespace.json
+      warehouse_id: ${var.warehouse_id}
+
+  # A dashboard of the quality gates, the yearly totals and the job runs (D-172).
+  # scripts/check_dashboard.py runs its queries against my published numbers.
+  dashboards:
+    pipeline_health:
+      display_name: US grid outage pipeline health
+      file_path: ./databricks/dashboards/pipeline_health.lvdash.json
       warehouse_id: ${var.warehouse_id}
 
 targets:

@@ -1,0 +1,676 @@
+{
+  "datasets": [
+    {
+      "name": "ds_gates",
+      "displayName": "Latest quality gates",
+      "queryLines": [
+        "WITH latest AS (\n",
+        "    SELECT layer, MAX(run_started_at) AS run_started_at\n",
+        "    FROM workspace.outages.gold_quality_results\n",
+        "    GROUP BY layer\n",
+        ")\n",
+        "SELECT\n",
+        "    q.layer,\n",
+        "    DATE_FORMAT(q.run_started_at, 'yyyy-MM-dd HH:mm:ss') AS last_run_utc,\n",
+        "    COUNT(*) AS checks,\n",
+        "    COUNT(q.passed) AS checks_with_limits,\n",
+        "    SUM(CASE WHEN q.passed THEN 1 ELSE 0 END) AS passed,\n",
+        "    SUM(CASE WHEN NOT q.passed THEN 1 ELSE 0 END) AS failed\n",
+        "FROM workspace.outages.gold_quality_results AS q\n",
+        "INNER JOIN latest AS l\n",
+        "    ON q.layer = l.layer AND q.run_started_at = l.run_started_at\n",
+        "GROUP BY q.layer, q.run_started_at\n",
+        "ORDER BY CASE q.layer WHEN 'bronze' THEN 1 WHEN 'silver' THEN 2 ELSE 3 END\n"
+      ]
+    },
+    {
+      "name": "ds_years",
+      "displayName": "Outage events per year",
+      "queryLines": [
+        "WITH events AS (\n",
+        "    SELECT\n",
+        "        year,\n",
+        "        COUNT(*) AS events,\n",
+        "        SUM(customer_hours_lost) AS customer_hours_lost,\n",
+        "        SUM(CASE WHEN possible_frozen_feed THEN 1 ELSE 0 END) AS frozen_feed_events,\n",
+        "        SUM(CASE WHEN empty_hours > 0 THEN 1 ELSE 0 END) AS empty_slot_events,\n",
+        "        SUM(CASE WHEN is_unverified THEN 1 ELSE 0 END) AS unverified_events\n",
+        "    FROM workspace.outages_marts.fct_outage_events\n",
+        "    GROUP BY year\n",
+        "),\n",
+        "cohort AS (\n",
+        "    SELECT year, customer_hours_per_1000 AS cohort_hours_per_1000\n",
+        "    FROM workspace.outages_marts.fct_year_totals\n",
+        "    WHERE county_set = 'fixed_cohort'\n",
+        ")\n",
+        "SELECT\n",
+        "    CAST(e.year AS STRING) AS year,\n",
+        "    e.events,\n",
+        "    e.customer_hours_lost,\n",
+        "    e.frozen_feed_events,\n",
+        "    e.empty_slot_events,\n",
+        "    e.unverified_events,\n",
+        "    c.cohort_hours_per_1000\n",
+        "FROM events AS e\n",
+        "LEFT JOIN cohort AS c\n",
+        "    ON e.year = c.year\n",
+        "ORDER BY year\n"
+      ]
+    },
+    {
+      "name": "ds_runs",
+      "displayName": "Job runs",
+      "queryLines": [
+        "WITH jobs AS (\n",
+        "    SELECT job_id, CASE WHEN name LIKE '%incremental' THEN 'incremental' ELSE 'full' END AS job\n",
+        "    FROM system.lakeflow.jobs\n",
+        "    WHERE name LIKE '%us-grid-outage-pipeline%'\n",
+        "    QUALIFY ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY change_time DESC) = 1\n",
+        ")\n",
+        "SELECT\n",
+        "    j.job,\n",
+        "    CAST(r.run_id AS STRING) AS run_id,\n",
+        "    DATE_FORMAT(MIN(r.period_start_time), 'yyyy-MM-dd HH:mm:ss') AS started_utc,\n",
+        "    ROUND((UNIX_MILLIS(MAX(r.period_end_time)) - UNIX_MILLIS(MIN(r.period_start_time))) / 1000.0, 1) AS seconds,\n",
+        "    MAX_BY(r.result_state, r.period_end_time) AS result\n",
+        "FROM system.lakeflow.job_run_timeline AS r\n",
+        "INNER JOIN jobs AS j\n",
+        "    ON r.job_id = j.job_id\n",
+        "GROUP BY j.job, r.run_id\n",
+        "ORDER BY started_utc DESC\n"
+      ]
+    },
+    {
+      "name": "ds_tasks",
+      "displayName": "Tasks of the latest runs",
+      "queryLines": [
+        "WITH jobs AS (\n",
+        "    SELECT job_id, CASE WHEN name LIKE '%incremental' THEN 'incremental' ELSE 'full' END AS job\n",
+        "    FROM system.lakeflow.jobs\n",
+        "    WHERE name LIKE '%us-grid-outage-pipeline%'\n",
+        "    QUALIFY ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY change_time DESC) = 1\n",
+        "),\n",
+        "latest AS (\n",
+        "    SELECT j.job, MAX_BY(r.run_id, r.period_start_time) AS run_id\n",
+        "    FROM system.lakeflow.job_run_timeline AS r\n",
+        "    INNER JOIN jobs AS j\n",
+        "        ON r.job_id = j.job_id\n",
+        "    GROUP BY j.job\n",
+        ")\n",
+        "SELECT\n",
+        "    l.job,\n",
+        "    CAST(l.run_id AS STRING) AS run_id,\n",
+        "    t.task_key,\n",
+        "    DATE_FORMAT(MIN(t.period_start_time), 'yyyy-MM-dd HH:mm:ss') AS started_utc,\n",
+        "    ROUND((UNIX_MILLIS(MAX(t.period_end_time)) - UNIX_MILLIS(MIN(t.period_start_time))) / 1000.0, 1) AS seconds,\n",
+        "    MAX_BY(t.result_state, t.period_end_time) AS result\n",
+        "FROM system.lakeflow.job_task_run_timeline AS t\n",
+        "INNER JOIN latest AS l\n",
+        "    ON t.job_run_id = l.run_id\n",
+        "GROUP BY l.job, l.run_id, t.task_key\n",
+        "ORDER BY l.job, started_utc\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "data_health",
+      "displayName": "Data health",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "health_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Data health\n",
+                "\n",
+                "The latest quality gate of each layer and the yearly totals of the marts, read live from the warehouse. Times are UTC. Compare years on the fixed cohort, since coverage changes from year to year (D-108)."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "gates",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_gates",
+                  "fields": [
+                    {
+                      "name": "layer",
+                      "expression": "`layer`"
+                    },
+                    {
+                      "name": "last_run_utc",
+                      "expression": "`last_run_utc`"
+                    },
+                    {
+                      "name": "checks",
+                      "expression": "`checks`"
+                    },
+                    {
+                      "name": "checks_with_limits",
+                      "expression": "`checks_with_limits`"
+                    },
+                    {
+                      "name": "passed",
+                      "expression": "`passed`"
+                    },
+                    {
+                      "name": "failed",
+                      "expression": "`failed`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "layer",
+                    "displayName": "Layer"
+                  },
+                  {
+                    "fieldName": "last_run_utc",
+                    "displayName": "Run started (UTC)"
+                  },
+                  {
+                    "fieldName": "checks",
+                    "displayName": "Checks"
+                  },
+                  {
+                    "fieldName": "checks_with_limits",
+                    "displayName": "Checks with limits"
+                  },
+                  {
+                    "fieldName": "passed",
+                    "displayName": "Passed"
+                  },
+                  {
+                    "fieldName": "failed",
+                    "displayName": "Failed"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Latest quality gate per layer"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "events_per_year",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_years",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "events",
+                      "expression": "`events`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Year"
+                },
+                "y": {
+                  "fieldName": "events",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Events"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Outage events per year"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "hours_per_year",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_years",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "customer_hours_lost",
+                      "expression": "`customer_hours_lost`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Year"
+                },
+                "y": {
+                  "fieldName": "customer_hours_lost",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Customer-hours",
+                  "format": {
+                    "type": "number",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Customer-hours lost per year, every county"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "suspect_events",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_years",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "frozen_feed_events",
+                      "expression": "`frozen_feed_events`"
+                    },
+                    {
+                      "name": "empty_slot_events",
+                      "expression": "`empty_slot_events`"
+                    },
+                    {
+                      "name": "unverified_events",
+                      "expression": "`unverified_events`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "year",
+                    "displayName": "Year"
+                  },
+                  {
+                    "fieldName": "frozen_feed_events",
+                    "displayName": "Possible frozen feed"
+                  },
+                  {
+                    "fieldName": "empty_slot_events",
+                    "displayName": "Empty slots inside"
+                  },
+                  {
+                    "fieldName": "unverified_events",
+                    "displayName": "Unverified"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Events to footnote"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "cohort_per_1000",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_years",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "cohort_hours_per_1000",
+                      "expression": "`cohort_hours_per_1000`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Year"
+                },
+                "y": {
+                  "fieldName": "cohort_hours_per_1000",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Hours per 1,000 customers"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Hours per 1,000 customers, fixed cohort"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 11,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "pipeline_runs",
+      "displayName": "Pipeline runs",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "runs_header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Pipeline runs\n",
+                "\n",
+                "Every run of the full and the incremental job from the system tables, and the tasks of the latest run of each. A system table can lag a run by a few hours."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "job_runs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_runs",
+                  "fields": [
+                    {
+                      "name": "job",
+                      "expression": "`job`"
+                    },
+                    {
+                      "name": "run_id",
+                      "expression": "`run_id`"
+                    },
+                    {
+                      "name": "started_utc",
+                      "expression": "`started_utc`"
+                    },
+                    {
+                      "name": "seconds",
+                      "expression": "`seconds`"
+                    },
+                    {
+                      "name": "result",
+                      "expression": "`result`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "job",
+                    "displayName": "Job"
+                  },
+                  {
+                    "fieldName": "run_id",
+                    "displayName": "Run"
+                  },
+                  {
+                    "fieldName": "started_utc",
+                    "displayName": "Started (UTC)"
+                  },
+                  {
+                    "fieldName": "seconds",
+                    "displayName": "Seconds"
+                  },
+                  {
+                    "fieldName": "result",
+                    "displayName": "Result"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Job runs"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "latest_tasks",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_tasks",
+                  "fields": [
+                    {
+                      "name": "job",
+                      "expression": "`job`"
+                    },
+                    {
+                      "name": "run_id",
+                      "expression": "`run_id`"
+                    },
+                    {
+                      "name": "task_key",
+                      "expression": "`task_key`"
+                    },
+                    {
+                      "name": "started_utc",
+                      "expression": "`started_utc`"
+                    },
+                    {
+                      "name": "seconds",
+                      "expression": "`seconds`"
+                    },
+                    {
+                      "name": "result",
+                      "expression": "`result`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "job",
+                    "displayName": "Job"
+                  },
+                  {
+                    "fieldName": "run_id",
+                    "displayName": "Run"
+                  },
+                  {
+                    "fieldName": "task_key",
+                    "displayName": "Task"
+                  },
+                  {
+                    "fieldName": "started_utc",
+                    "displayName": "Started (UTC)"
+                  },
+                  {
+                    "fieldName": "seconds",
+                    "displayName": "Seconds"
+                  },
+                  {
+                    "fieldName": "result",
+                    "displayName": "Result"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Tasks of the latest full and incremental run"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F7F8FA",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "widgetBorderColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#0072B2",
+        "#E69F00",
+        "#009E73",
+        "#CC79A7",
+        "#D55E00",
+        "#56B4E9"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}

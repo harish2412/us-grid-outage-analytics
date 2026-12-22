@@ -1,0 +1,35 @@
+dataset,key_column,key,column,expected,tolerance,source
+ds_gates,layer,bronze,checks,42,,D-139 and D-148
+ds_gates,layer,bronze,failed,0,,D-139 and D-148
+ds_gates,layer,silver,checks,34,,D-139 and D-148
+ds_gates,layer,silver,failed,0,,D-139 and D-148
+ds_gates,layer,gold,checks,118,,D-131 and D-148
+ds_gates,layer,gold,checks_with_limits,62,,D-131
+ds_gates,layer,gold,failed,0,,D-139 and D-148
+ds_years,year,2022,events,158546,,D-119
+ds_years,year,2023,events,153106,,D-119
+ds_years,year,2024,events,159970,,D-119
+ds_years,year,2025,events,163796,,D-119
+ds_years,year,2022,customer_hours_lost,1087322286.75,,D-119
+ds_years,year,2023,customer_hours_lost,894239754.50,,D-119
+ds_years,year,2024,customer_hours_lost,1707359585.00,,D-119
+ds_years,year,2025,customer_hours_lost,703137854.50,,D-148 and D-166
+ds_years,year,2022,frozen_feed_events,74,,docs/findings.md note frozen
+ds_years,year,2023,frozen_feed_events,82,,docs/findings.md note frozen
+ds_years,year,2024,frozen_feed_events,95,,docs/findings.md note frozen
+ds_years,year,2025,frozen_feed_events,82,,docs/findings.md note frozen
+ds_years,year,2022,empty_slot_events,0,,D-109
+ds_years,year,2023,empty_slot_events,0,,D-109
+ds_years,year,2024,empty_slot_events,6,,D-109
+ds_years,year,2025,empty_slot_events,1085,,D-109
+ds_years,year,2025,unverified_events,6,,D-141
+ds_years,year,2022,cohort_hours_per_1000,4896.3,,docs/findings.md table q2.year
+ds_years,year,2023,cohort_hours_per_1000,5210.7,,docs/findings.md table q2.year
+ds_years,year,2024,cohort_hours_per_1000,9770.1,,docs/findings.md table q2.year
+ds_years,year,2025,cohort_hours_per_1000,3880.6,,docs/findings.md table q2.year
+ds_runs,run_id,672795030911924,seconds,233,1,D-100
+ds_runs,run_id,994482643607514,seconds,263,1,D-110
+ds_runs,run_id,5050328650244,seconds,443,1,D-110
+ds_runs,run_id,776234826731180,seconds,320,1,D-111
+ds_runs,run_id,1099804439210479,seconds,384,1,D-139
+ds_runs,run_id,445704196779716,seconds,250,1,D-148
