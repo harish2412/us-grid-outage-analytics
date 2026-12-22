@@ -148,7 +148,7 @@ The first run copies `dbt/profiles.yml.example` to `dbt/profiles.yml`. The conne
 uv run python tasks.py dbt-docs
 ```
 
-This writes `dbt/target/static_index.html`. It opens straight from disk and shows every model and column with its description, the tests and the lineage graph. To show only the graph, open it with `#!/overview?g_v=1` at the end of the address. It then writes `docs/data_dictionary.md` from the same docs. That step stops if a built column has no description in the model yml.
+This writes `dbt/target/static_index.html`. It opens straight from disk and shows every model and column with its description, the tests and the lineage graph. To show only the graph, open it with `#!/overview?g_v=1` at the end of the address. It then writes `docs/data_dictionary.md` from the same docs, for the marts and the gold tables. That step stops if a built column has no description in the yml files.
 
 ### A failed dbt test
 
@@ -289,6 +289,30 @@ uv run python scripts/time_travel.py restore-demo
 ```
 
 It deep clones `gold_outage_events` into `workspace.outages_scratch`, deletes 2025 from the copy, restores the copy and checks its rows and hash against the real table. It drops the scratch schema at the end, even after an error, and stops before any write outside it. If table maintenance commits on the copy in between, the step tries again, up to two times. The last run took 22 seconds on a running warehouse.
+
+## Unity Catalog comments and tags
+
+The yml files in `dbt/` describe every column of the gold tables and the marts (D-168). dbt writes the comments of the marts it builds. The gold tables, the predictions mart and the seed get theirs from `scripts/catalog_docs.py`, which also writes every `meta` entry as a tag. Each table has a `layer` tag, gold or mart, and a derived column has a `rule` tag with the decision behind it.
+
+```
+uv run python tasks.py catalog
+```
+
+It runs `dbt parse` to refresh `dbt/target/manifest.json`, then writes only the comments and tags that differ from the catalog. It takes the row count and hash sum of every table it changes before and after the write and fails if one differs. Then it reads `information_schema` and fails on a column without a comment or on any comment or tag that differs from the yml. `--check` on the script runs only the last part.
+
+A comment or tag change goes into the yml, never into Catalog Explorer, because the next run writes the yml back. The gold table descriptions repeat the `COMMENT ON TABLE` text in `sql/databricks/` and the predictions mart repeats the comment in `scripts/forecast_restoration.py`. `tests/test_catalog_docs.py` fails if they drift apart, so change both together. After a change run `tasks.py dbt-docs`, which rewrites `docs/data_dictionary.md` from the same yml.
+
+Comments and tags survive `CREATE OR REPLACE TABLE`, so a pipeline run or a dbt build keeps them. A new column needs a description before `catalog` passes.
+
+## Lineage
+
+Unity Catalog records which table each query read to write another. To compare that with the repo
+
+```
+uv run python scripts/lineage.py
+```
+
+It reads `system.access.table_lineage` and writes every edge into a gold table or a mart to `docs/databricks/lineage.csv` (D-169). Each edge is matched against the dbt parents in the manifest or against the tables that the gold statements in `sql/databricks/` read. It fails on an edge only one side has. Sources that are not tables, like the Parquet file behind the predictions mart, are listed as they are. System tables can lag a run by a few hours, so run it the day after a pipeline or dbt change, then commit the CSV.
 
 ## Local runner
 

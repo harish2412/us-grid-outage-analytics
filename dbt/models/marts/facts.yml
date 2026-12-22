@@ -97,16 +97,25 @@ models:
         description: >
           Customer-hours lost. Each qualifying reading counts 15 minutes, capped at the county's
           customer count (D-024, D-041). Gaps, dropouts and empty slots inside the event add none.
+        config:
+          meta:
+            rule: D-024
       - name: customer_hours_lost_raw
         description: Customer-hours lost before the cap.
       - name: county_customers
         description: The county's denominator (D-021). Empty when it has none.
+        config:
+          meta:
+            rule: D-021
       - name: peak_out_per_1000
         description: Peak customers out per 1,000 customers. Empty without a denominator.
       - name: customer_hours_per_1000
         description: Customer-hours lost per 1,000 customers. Empty without a denominator.
       - name: event_threshold
         description: Customers out a reading needs to qualify, the larger of 100 and 0.20% of the county's customers rounded up (D-039).
+        config:
+          meta:
+            rule: D-039
       - name: ranking_eligible
         description: True when the county has at least 1,000 customers and is not a Puerto Rico region (D-042).
         data_tests:
@@ -117,10 +126,16 @@ models:
           - not_null
       - name: spans_dropout
         description: True when a feed dropout sits inside the event and was skipped (D-026, D-078).
+        config:
+          meta:
+            rule: D-078
         data_tests:
           - not_null
       - name: implausible_readings
         description: True when the event holds a reading above twice the customer count, left out of its figures (D-028).
+        config:
+          meta:
+            rule: D-028
         data_tests:
           - not_null
       - name: flat_reading_hours
@@ -129,10 +144,16 @@ models:
         description: >
           True when flat_reading_hours is above 24, the frozen feed limit in config (D-044). These
           events stay in the data. Duration analyses leave them out or footnote them.
+        config:
+          meta:
+            rule: D-044
         data_tests:
           - not_null
       - name: empty_hours
         description: Hours of empty 2025 slots inside the event, which add no customer-hours (D-103, D-104).
+        config:
+          meta:
+            rule: D-104
       - name: peak_at
         description: First slot at the event's peak, in UTC (D-131).
         data_tests:
@@ -146,6 +167,9 @@ models:
         description: >
           Hours from peak_at to restored_at. Unlike duration_hours it leaves out the long tail, the
           hours when the last few customers above the county threshold wait for crews (D-131).
+        config:
+          meta:
+            rule: D-131
       - name: t90_reached
         description: True when restored_at falls before t90_search_end.
         data_tests:
@@ -156,6 +180,9 @@ models:
           - not_null
       - name: is_unverified
         description: True when the event is listed in the unverified_events seed. Its numbers stay in every total, and dashboards mark it (D-141).
+        config:
+          meta:
+            rule: D-141
         data_tests:
           - not_null
       - name: unverified_reason
@@ -211,6 +238,9 @@ models:
                 field: date_day
       - name: storm_event_type
         description: NOAA type of the winning storm, or unmatched.
+        config:
+          meta:
+            rule: D-070
         data_tests:
           - not_null
           - relationships:
@@ -283,6 +313,9 @@ models:
           - not_null
       - name: customer_hours_lost
         description: Customer-hours lost in those events, capped (D-024).
+        config:
+          meta:
+            rule: D-072
         data_tests:
           - not_null
       - name: customer_hours_per_1000
@@ -291,18 +324,27 @@ models:
         description: >
           True when the county can be ranked that year. It needs at least 1,000 customers, must
           not be a Puerto Rico region and must not be a Connecticut row of 2025 (D-023, D-105).
+        config:
+          meta:
+            rule: D-023
         data_tests:
           - not_null
       - name: rank_in_year
         description: Rank among eligible counties that year by customer-hours per 1,000. Rank 1 lost the most.
       - name: geography_change
         description: superseded for Connecticut's old counties in 2025 and replacement for its planning regions. Empty otherwise (D-105).
+        config:
+          meta:
+            rule: D-105
         data_tests:
           - accepted_values:
               arguments:
                 values: [superseded, replacement]
       - name: in_fixed_cohort
         description: True when the county is in the fixed cohort of comparable counties (D-108).
+        config:
+          meta:
+            rule: D-108
         data_tests:
           - not_null
 
@@ -338,6 +380,9 @@ models:
         description: Of those, the counties with a denominator. Only they count in the state figures.
       - name: customers
         description: Customers of the counties with a denominator, or the island total for Puerto Rico.
+        config:
+          meta:
+            rule: D-073
       - name: events
         description: Outage events in those counties that year.
       - name: customer_hours_lost
@@ -363,6 +408,9 @@ models:
           - not_null
       - name: county_set
         description: all_counties or fixed_cohort.
+        config:
+          meta:
+            rule: D-108
         data_tests:
           - not_null
           - accepted_values:
@@ -423,6 +471,9 @@ models:
         description: Customers the utility reports for the state.
       - name: size_band
         description: Size band by customers, from config (D-063). Empty when the utility reports no customers.
+        config:
+          meta:
+            rule: D-063
         data_tests:
           - accepted_values:
               arguments:
@@ -439,6 +490,9 @@ models:
         description: Interruptions per customer in the year, major event days left out.
       - name: saidi_with_med_rank
         description: Rank by saidi_with_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+        config:
+          meta:
+            rule: D-074
       - name: saifi_with_med_rank
         description: Rank by saifi_with_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
       - name: saidi_without_med_rank
@@ -502,6 +556,9 @@ models:
         description: Event type as the utility wrote it.
       - name: cause_category
         description: One cause per incident, from the crosswalk in data/reference/oe417_event_types.csv (D-065).
+        config:
+          meta:
+            rule: D-065
         data_tests:
           - not_null
       - name: is_weather
@@ -510,6 +567,9 @@ models:
           - not_null
       - name: is_major
         description: True when the utility filed under the criterion of losing service to more than 50,000 customers (D-075).
+        config:
+          meta:
+            rule: D-075
         data_tests:
           - not_null
       - name: demand_loss_mw
@@ -598,6 +658,9 @@ models:
           The most severe matched storm type that began before the moment in the county, or none.
           NOAA publishes its records months later, so this stands in for the warnings a utility
           would have at the time (D-134).
+        config:
+          meta:
+            rule: D-134
         data_tests:
           - not_null
       - name: storms_so_far

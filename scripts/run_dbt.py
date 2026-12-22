@@ -7,6 +7,7 @@ uses, and never prints them. The first run copies profiles.yml.example to profil
 Usage:
     uv run python scripts/run_dbt.py build
     uv run python scripts/run_dbt.py docs
+    uv run python scripts/run_dbt.py parse
     uv run python scripts/run_dbt.py build --target duckdb --duckdb-path <dir>/workspace.duckdb
 """
 
@@ -26,6 +27,8 @@ from sql_params import PROJECT_ROOT
 DBT_DIR = PROJECT_ROOT / "dbt"
 COMMANDS = {
     "build": ["build"],
+    # Parse writes manifest.json from the yml files without reading or building any table.
+    "parse": ["parse"],
     # The static page holds the manifest and catalog, so it opens from disk without a server.
     "docs": ["docs", "generate", "--static"],
 }

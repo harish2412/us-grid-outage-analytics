@@ -1,5 +1,8 @@
 version: 2
 
+# The gold table descriptions repeat the COMMENT ON TABLE text in sql/databricks/, which the
+# pipeline writes on every run. tests/test_catalog_docs.py fails if the two differ (D-168).
+# scripts/catalog_docs.py writes the column descriptions and the meta tags to the catalog.
 sources:
   - name: outages
     description: >
@@ -9,13 +12,456 @@ sources:
     schema: outages
     tables:
       - name: gold_outage_events
-        description: One row per county outage event, from 03_gold_events.sql (D-038 to D-044, D-104).
+        description: >
+          County outage events (D-040 to D-044, D-104). Times are UTC, event_end is exclusive.
+          Customer-hours count valid qualifying readings only, capped at the county denominator.
+          empty_hours counts the bridged empty slots inside the event, which add no customer-hours.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: event_id
+            description: County FIPS code, a dash and the start time in UTC as year, month, day, hour and minute (D-042).
+          - name: fips_code
+            description: County of the event.
+          - name: county
+            description: County name as EAGLE-I spells it.
+          - name: state
+            description: State name.
+          - name: state_abbr
+            description: State of the event.
+          - name: census_region
+            description: Census region, or Territory for Puerto Rico and the US Virgin Islands (D-029).
+          - name: fema_region
+            description: FEMA region number from 1 to 10. Puerto Rico and the US Virgin Islands are in Region 2.
+          - name: pr_region
+            description: LUMA region for Puerto Rico rows. Empty everywhere else.
+          - name: year
+            description: UTC year of the event start. An event that crosses New Year counts in the year it started (D-107).
+          - name: event_start
+            description: Slot of the first qualifying reading, in UTC.
+          - name: event_end
+            description: Slot of the last qualifying reading plus 15 minutes, in UTC. The end is exclusive (D-041).
+          - name: duration_hours
+            description: Hours from event_start to event_end. Bridged gaps inside the event add time.
+          - name: peak_customers_out
+            description: Highest qualifying reading in the event, before the cap.
+          - name: customer_hours_lost
+            description: >
+              Customer-hours lost. Each qualifying reading counts 15 minutes, capped at the county's
+              customer count (D-024, D-041). Gaps, dropouts and empty slots inside the event add none.
+            config:
+              meta:
+                rule: D-024
+          - name: customer_hours_lost_raw
+            description: Customer-hours lost before the cap.
+          - name: county_customers
+            description: The county's denominator (D-021). Empty when it has none.
+            config:
+              meta:
+                rule: D-021
+          - name: peak_out_per_1000
+            description: Peak customers out per 1,000 customers. Empty without a denominator.
+          - name: customer_hours_per_1000
+            description: Customer-hours lost per 1,000 customers. Empty without a denominator.
+          - name: ranking_eligible
+            description: True when the county has at least 1,000 customers and is not a Puerto Rico region (D-042).
+          - name: spans_feed_gap
+            description: True when a nationwide feed gap or a short county gap sits inside the event (D-025, D-038).
+          - name: spans_dropout
+            description: True when a feed dropout sits inside the event and was skipped (D-026, D-078).
+            config:
+              meta:
+                rule: D-078
+          - name: implausible_readings
+            description: True when the event holds a reading above twice the customer count, left out of its figures (D-028).
+            config:
+              meta:
+                rule: D-028
+          - name: flat_reading_hours
+            description: Longest run of identical readings in the event, in hours (D-044).
+            config:
+              meta:
+                rule: D-044
+          - name: empty_hours
+            description: Hours of empty 2025 slots inside the event, which add no customer-hours (D-103, D-104).
+            config:
+              meta:
+                rule: D-104
+          - name: event_threshold
+            description: Customers out a reading needs to qualify, the larger of 100 and 0.20% of the county's customers rounded up (D-039).
+            config:
+              meta:
+                rule: D-039
       - name: gold_event_storm_match
-        description: The storm that best explains each outage event, or unmatched (D-068 to D-071).
+        description: >
+          One row per outage event with the NOAA storm that best explains it, or unmatched (D-068 to D-071).
+          overlap_hours is the overlap of the event with the storm window, which runs from begin to end plus the lag.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: event_id
+            description: The outage event. One row per event.
+          - name: fips_code
+            description: County of the event.
+          - name: state_abbr
+            description: State of the event.
+          - name: year
+            description: UTC year of the event start.
+          - name: storm_event_type
+            description: NOAA type of the winning storm, or unmatched.
+            config:
+              meta:
+                rule: D-070
+          - name: severity_rank
+            description: Place of the storm type in the severity order in config. 1 is the most severe and wins when several storms match one event. Empty for unmatched.
+          - name: storm_event_id
+            description: NOAA event id of the winning storm. Empty when unmatched.
+          - name: storm_episode_id
+            description: NOAA episode id of the winning storm. Empty when unmatched.
+          - name: storm_begin_utc
+            description: Storm begin time in UTC, converted from NOAA's local time (D-061).
+          - name: storm_end_utc
+            description: Storm end time in UTC.
+          - name: overlap_hours
+            description: Hours the storm window overlaps the event.
+          - name: candidate_storms
+            description: How many storms matched the event before the severity order picked one.
+          - name: match_approximate
+            description: >
+              True when the storm's county had to be estimated, like a 2025 storm on an old
+              Connecticut county that reaches the planning regions it overlaps (D-062, D-105).
       - name: gold_event_restoration
-        description: T90 per outage event, the hours from the peak until 90% of the peak is back (D-131).
+        description: >
+          T90 per outage event (D-131). peak_at is the first slot at the peak, restored_at the first
+          later slot where the share in t90_restored_share is back, by a low valid reading or, after
+          the event, a collected slot with no row. search_end is the next event in the county or the
+          end of the data, and t90_reached is false when nothing qualified before it.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: event_id
+            description: The outage event. One row per event.
+          - name: fips_code
+            description: County of the event.
+          - name: year
+            description: UTC year of the event start.
+          - name: peak_at
+            description: First slot at the event's peak, in UTC (D-131).
+          - name: restored_at
+            description: >
+              First slot after the peak where 90% of the peak is back, by a valid reading at or below
+              a tenth of the peak or, once the event has ended, a collected slot with no reading.
+              Empty when that never happens before search_end (D-131).
+          - name: t90_hours
+            description: >
+              Hours from peak_at to restored_at. Unlike duration_hours it leaves out the long tail,
+              the hours when the last few customers above the county threshold wait for crews (D-131).
+            config:
+              meta:
+                rule: D-131
+          - name: t90_reached
+            description: True when restored_at falls before search_end.
+          - name: restored_by
+            description: >
+              low_reading when a valid reading showed the restore, no_reading when a collected slot
+              with no row after the event did. Empty when T90 was not reached.
+          - name: search_end
+            description: The start of the county's next event or the end of the data, where the search for restored_at stops.
       - name: gold_event_thresholds
-        description: The event threshold of each county (D-039). The forecast features compare readings with it (D-134).
+        description: >
+          Event threshold per county, the larger of the floor and the share times the customers,
+          rounded up (D-039).
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: fips_code
+            description: County.
+          - name: customers
+            description: The county's denominator (D-021). Empty when it has none.
+          - name: has_denominator
+            description: True when the county has a denominator. Per-1,000 figures need one.
+          - name: threshold_share
+            description: Share of the county's customers a reading needs to qualify, from config (D-039).
+          - name: event_threshold
+            description: Customers out a reading needs to qualify, the larger of 100 and 0.20% of the county's customers rounded up (D-039).
+            config:
+              meta:
+                rule: D-039
+      - name: gold_collection_runs
+        description: >
+          Every 15-minute slot (UTC) with nationwide feed gaps marked. run_index numbers the
+          collected slots (D-038).
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: slot_time
+            description: Start of the 15-minute slot, in UTC.
+          - name: year
+            description: UTC year of the slot.
+          - name: slot_number
+            description: Order of the slot from the first slot of the data, feed gaps included.
+          - name: counties_reporting
+            description: Counties with a reading in the slot. 0 in a feed gap.
+          - name: is_feed_gap
+            description: True when no county reports in the slot. A nationwide gap like this never splits an event (D-038).
+            config:
+              meta:
+                rule: D-038
+          - name: run_index
+            description: Order of the slot among the collected slots only, so feed gaps do not count. Empty in a feed gap (D-038).
+      - name: gold_county_reliability
+        description: >
+          Customer-hours lost per 1,000 customers per county and year, from the outage events (D-072).
+          rank_in_year covers ranking_eligible counties only, and rank 1 lost the most.
+          geography_change marks the Connecticut rows of the switch year (D-105). in_fixed_cohort
+          marks the counties that report in every year (D-108).
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: year
+            description: Year.
+          - name: fips_code
+            description: County.
+          - name: county
+            description: County name as EAGLE-I spells it.
+          - name: state
+            description: State name.
+          - name: state_abbr
+            description: State of the county.
+          - name: census_region
+            description: Census region, or Territory for Puerto Rico and the US Virgin Islands (D-029).
+          - name: fema_region
+            description: FEMA region number from 1 to 10. Puerto Rico and the US Virgin Islands are in Region 2.
+          - name: pr_region
+            description: LUMA region for Puerto Rico rows. Empty everywhere else.
+          - name: customers
+            description: The county's denominator, the same every year (D-021). Empty when it has none.
+          - name: denominator_source
+            description: Which rule chose the denominator (D-021, D-058, D-105, D-106).
+            config:
+              meta:
+                rule: D-058
+          - name: geography_change
+            description: superseded for Connecticut's old counties in 2025 and replacement for its planning regions. Empty otherwise (D-105).
+            config:
+              meta:
+                rule: D-105
+          - name: events
+            description: Outage events that started in the county that year.
+          - name: customer_hours_lost
+            description: Customer-hours lost in those events, capped (D-024).
+            config:
+              meta:
+                rule: D-072
+          - name: customer_hours_per_1000
+            description: Customer-hours lost per 1,000 customers. Empty without a denominator.
+          - name: ranking_eligible
+            description: >
+              True when the county can be ranked that year. It needs at least 1,000 customers, must
+              not be a Puerto Rico region and must not be a Connecticut row of 2025 (D-023, D-105).
+            config:
+              meta:
+                rule: D-023
+          - name: in_fixed_cohort
+            description: True when the county is in the fixed cohort of comparable counties (D-108).
+            config:
+              meta:
+                rule: D-108
+          - name: rank_in_year
+            description: Rank among eligible counties that year by customer-hours per 1,000. Rank 1 lost the most.
+      - name: gold_state_reliability
+        description: >
+          Customer-hours lost per 1,000 customers per state and year (D-073). Puerto Rico is capped
+          at the island total, not per region. Rank 1 lost the most.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: year
+            description: Year.
+          - name: state_abbr
+            description: State.
+          - name: state
+            description: State name.
+          - name: census_region
+            description: Census region, or Territory for Puerto Rico and the US Virgin Islands (D-029).
+          - name: fema_region
+            description: FEMA region number from 1 to 10. Puerto Rico and the US Virgin Islands are in Region 2.
+          - name: counties_reporting
+            description: Counties of the state that report that year.
+          - name: counties_with_denominator
+            description: Of those, the counties with a denominator. Only they count in the state figures.
+          - name: events
+            description: Outage events in those counties that year.
+          - name: customers
+            description: Customers of the counties with a denominator, or the island total for Puerto Rico.
+            config:
+              meta:
+                rule: D-073
+          - name: customer_hours_lost
+            description: Customer-hours lost in those events, capped.
+          - name: customer_hours_per_1000
+            description: Customer-hours lost per 1,000 customers.
+          - name: rank_in_year
+            description: Rank among states that year by customer-hours per 1,000. Rank 1 lost the most.
+      - name: gold_year_totals
+        description: >
+          Outage totals per year over every reporting county and over the fixed cohort of counties
+          that report in every year (D-108). Compare years on the county_set fixed_cohort rows, so
+          coverage growth is not read as outage growth.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: year
+            description: Year.
+          - name: county_set
+            description: all_counties or fixed_cohort.
+            config:
+              meta:
+                rule: D-108
+          - name: counties_reporting
+            description: Counties in the set that report that year.
+          - name: counties_with_denominator
+            description: Of those, the counties with a denominator.
+          - name: customers
+            description: Customers of the counties with a denominator.
+          - name: events
+            description: Outage events in the set that year.
+          - name: customer_hours_lost
+            description: Customer-hours lost in the counties with a denominator, capped.
+          - name: customer_hours_per_1000
+            description: Customer-hours lost per 1,000 customers.
+      - name: gold_utility_reliability
+        description: >
+          EIA-861 SAIDI and SAIFI per utility, state and year, ranked within year, reporting standard
+          and size band (D-074). Rank 1 is the highest value, the least reliable utility.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: year
+            description: Year of the EIA-861 file.
+          - name: utility_number
+            description: EIA utility number.
+          - name: utility_name
+            description: Utility name as EIA-861 gives it that year.
+          - name: state_abbr
+            description: State the row reports for.
+          - name: ownership
+            description: EIA ownership type, like Cooperative or Investor Owned.
+          - name: reporting_standard
+            description: IEEE or Other. Ranks compare only rows with the same standard.
+          - name: customers
+            description: Customers the utility reports for the state.
+          - name: size_band
+            description: Size band by customers, from config (D-063). Empty when the utility reports no customers.
+            config:
+              meta:
+                rule: D-063
+          - name: size_band_rank
+            description: Order of the size band, 1 for the smallest.
+          - name: saidi_with_med
+            description: Minutes without power per customer in the year, major event days included.
+          - name: saifi_with_med
+            description: Interruptions per customer in the year, major event days included.
+          - name: saidi_without_med
+            description: Minutes without power per customer in the year, major event days left out.
+          - name: saifi_without_med
+            description: Interruptions per customer in the year, major event days left out.
+          - name: saidi_with_med_rank
+            description: Rank by saidi_with_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+            config:
+              meta:
+                rule: D-074
+          - name: saifi_with_med_rank
+            description: Rank by saifi_with_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+          - name: saidi_without_med_rank
+            description: Rank by saidi_without_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+          - name: saifi_without_med_rank
+            description: Rank by saifi_without_med within year, band and standard. Rank 1 has the highest value, the least reliable in its group.
+      - name: gold_oe417_check
+        description: >
+          OE-417 major incidents and large EAGLE-I days by state and UTC day, with how the two sources
+          agree (D-075). OE-417 customers are per incident, so a multi-state incident repeats its
+          count in each state.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: state_abbr
+            description: State.
+          - name: outage_date
+            description: UTC day.
+          - name: year
+            description: UTC year of the day.
+          - name: oe417_incidents
+            description: OE-417 major incidents that started in the state that day. Empty when there is none.
+          - name: oe417_first_incident
+            description: Lowest incident number among them.
+          - name: oe417_max_customers
+            description: Most customers any of them reports. The count belongs to the whole incident and repeats in each state it names.
+          - name: oe417_states_named
+            description: Most states any of them names.
+          - name: eaglei_events
+            description: Outage events that started in the state that day. Empty when there is none.
+          - name: eaglei_customers
+            description: Sum of the event peaks that day, one per county and capped at its denominator. Puerto Rico is capped at the island total.
+          - name: eaglei_top_event_id
+            description: The event with the largest capped peak that day.
+          - name: is_oe417_major
+            description: True when an OE-417 major incident started in the state that day.
+          - name: is_eaglei_large
+            description: True when eaglei_customers reaches the large day size in config.
+          - name: confirmed_by_eaglei
+            description: On an OE-417 day, true when a large EAGLE-I day falls within the tolerance in config. Empty on other days.
+          - name: reported_in_oe417
+            description: On a large EAGLE-I day, true when an OE-417 major incident falls within the tolerance. Empty on other days.
+          - name: agreement
+            description: both, oe417_only or eaglei_only.
+            config:
+              meta:
+                rule: D-075
+      - name: gold_quality_results
+        description: >
+          Quality check results, one row per check, table and year in each run (D-076, D-085). passed
+          is NULL for counts that only feed footnotes. Filter on the latest run_started_at for the
+          current state.
+        config:
+          meta:
+            layer: gold
+        columns:
+          - name: run_started_at
+            description: When the run started, in UTC. Every check of one run shares it (D-098).
+          - name: layer
+            description: bronze, silver or gold, the quality gate that ran the check.
+          - name: check_type
+            description: Kind of check, like row_count, not_null, unique_key, valid_range, integrity, event_coverage or footnote.
+          - name: check_name
+            description: Name of the check.
+          - name: table_name
+            description: Table the check reads.
+          - name: year
+            description: Year the check covers. Empty when it covers every year.
+          - name: value
+            description: What the check counted.
+          - name: min_value
+            description: Lowest value that passes. Empty when there is no lower limit.
+          - name: max_value
+            description: Highest value that passes. Empty when there is no upper limit.
+          - name: passed
+            description: True when value lies within the limits. Empty for counts that only feed footnotes (D-076).
+            config:
+              meta:
+                rule: D-085
+          - name: description
+            description: What the check looks for.
       - name: silver_outages
         description: >
           Cleaned 15-minute readings. Only the forecast features read them, and only the raw value and
@@ -25,14 +471,6 @@ sources:
         description: >
           NOAA storm rows per county. Only the forecast features read them, and only the type, begin and
           end time of storms that began before the prediction moment (D-134).
-      - name: gold_county_reliability
-        description: Customer-hours per 1,000 customers per county and year, with ranks and the fixed cohort flag (D-072, D-105, D-108).
-      - name: gold_state_reliability
-        description: Customer-hours per 1,000 customers per state and year, with Puerto Rico capped at the island total (D-073).
-      - name: gold_year_totals
-        description: Yearly totals over every county and over the fixed cohort (D-108).
-      - name: gold_utility_reliability
-        description: EIA-861 SAIDI and SAIFI per utility, state and year, ranked within size band and standard (D-074).
       - name: dim_county_customers
         description: The one denominator per county from silver (D-021, D-033, D-058, D-105, D-106).
       - name: bronze_state_regions
@@ -43,3 +481,91 @@ sources:
         description: CDC/ATSDR Social Vulnerability Index percentile ranks by county, from data/reference/county_svi.csv (D-121).
       - name: silver_oe417
         description: DOE-417 incidents, one row per incident and state, with one cause per incident (D-064, D-065, D-080).
+
+  - name: forecast
+    description: >
+      The table in workspace.outages_marts that scripts/forecast_restoration.py writes instead of dbt.
+      dbt only documents it.
+    database: workspace
+    schema: outages_marts
+    tables:
+      - name: fct_restoration_predictions
+        description: >
+          Restoration forecasts for the test year, one row per event and model, with p10, p50, p90 and
+          the actual hours (D-138). Written by scripts/forecast_restoration.py --final.
+        config:
+          meta:
+            layer: mart
+        columns:
+          - name: event_id
+            description: The outage event.
+          - name: fips_code
+            description: County of the event.
+          - name: state_abbr
+            description: State of the event.
+          - name: year
+            description: UTC year of the event start, the test year (D-136).
+          - name: event_start
+            description: Slot of the first qualifying reading, in UTC.
+          - name: prediction_at
+            description: The prediction moment, two hours after event_start (D-133).
+          - name: model
+            description: baseline, ridge, random_forest, lightgbm or xgboost_aft (D-137).
+          - name: is_suspect
+            description: True when the event has a possible frozen feed or an empty slot. The headline results leave these events out (D-136).
+            config:
+              meta:
+                rule: D-136
+          - name: storm_type_so_far
+            description: >
+              The most severe matched storm type that began before the moment in the county, or none.
+              It also picks the event's conformal shifts (D-134, D-140).
+          - name: census_region
+            description: Census region of the county, or Territory.
+          - name: peak_so_far
+            description: Most customers out in any usable slot so far.
+          - name: size_band
+            description: Band of peak_so_far from config, used to slice the results.
+          - name: actual_remaining_hours
+            description: Hours from the prediction moment to the event end. A lower bound when remaining_observed is false.
+          - name: remaining_observed
+            description: False when the end of the data cut the event off.
+          - name: t90_in_scope
+            description: False when T90 came at or before the prediction moment. The T90 columns are then empty (D-133).
+          - name: actual_hours_to_t90
+            description: >
+              Hours from the prediction moment to restored_at. When T90 never came it runs to the end
+              of the search, a lower bound. Empty when T90 is out of scope.
+          - name: t90_observed
+            description: True when T90 came after the prediction moment and before the end of the search.
+          - name: remaining_p10
+            description: Calibrated 10th percentile of the remaining hours, with the shifts of the event's storm type (D-140).
+          - name: remaining_p50
+            description: Median forecast of the remaining hours.
+          - name: remaining_p90
+            description: Calibrated 90th percentile of the remaining hours, with the shifts of the event's storm type (D-140).
+            config:
+              meta:
+                rule: D-140
+          - name: remaining_p10_raw
+            description: remaining_p10 before the conformal shift.
+          - name: remaining_p90_raw
+            description: remaining_p90 before the conformal shift.
+          - name: remaining_p10_single_shift
+            description: remaining_p10 with one shift for every event, as before D-140.
+          - name: remaining_p90_single_shift
+            description: remaining_p90 with one shift for every event, as before D-140.
+          - name: t90_p10
+            description: Calibrated 10th percentile of the hours to T90, with the shifts of the event's storm type (D-140).
+          - name: t90_p50
+            description: Median forecast of the hours to T90.
+          - name: t90_p90
+            description: Calibrated 90th percentile of the hours to T90, with the shifts of the event's storm type (D-140).
+          - name: t90_p10_raw
+            description: t90_p10 before the conformal shift.
+          - name: t90_p90_raw
+            description: t90_p90 before the conformal shift.
+          - name: t90_p10_single_shift
+            description: t90_p10 with one shift for every event, as before D-140.
+          - name: t90_p90_single_shift
+            description: t90_p90 with one shift for every event, as before D-140.

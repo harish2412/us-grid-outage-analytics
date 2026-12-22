@@ -55,7 +55,7 @@ SELECT
 FROM workspace.outages.dim_county_customers;
 
 COMMENT ON TABLE workspace.outages.gold_event_thresholds IS
-    'Event threshold per county: GREATEST(floor, CEIL(share x customers)) (D-039).';
+    'Event threshold per county, the larger of the floor and the share times the customers, rounded up (D-039).';
 
 -- D-040 to D-042: gaps and islands per county. Flagged readings (dropout, spike, implausible,
 -- plateau) and feed gaps are skipped when the gap since the last qualifying reading is measured.

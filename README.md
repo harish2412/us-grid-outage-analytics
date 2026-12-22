@@ -110,9 +110,10 @@ uv run python tasks.py <target> [<target> ...]
 | `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
 | `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html`. It also writes `docs/data_dictionary.md` from the same docs. |
 | `forecast` | Trains the restoration forecast on 2022 to 2024, scores 2025 once and writes the predictions mart and `docs/forecast/` |
+| `catalog` | Writes the dbt descriptions and meta tags of the gold tables and marts to Unity Catalog as comments and tags, proves with row counts and hashes that no data changed, then checks the catalog against the yml files |
 | `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md`, the forecast docs or the findings below has changed |
 | `check-pbi` | Runs the ten Power BI measure checks against the model open in Power BI Desktop and compares each with its expected CSV. It needs Windows and an open Desktop, so it is not part of `all` and CI does not run it. |
-| `all` | Runs setup, download, test, pipeline, dbt-build, forecast, export and check-findings in that order |
+| `all` | Runs setup, download, test, pipeline, dbt-build, forecast, catalog, export and check-findings in that order |
 | `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
 
 Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.

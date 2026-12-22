@@ -54,6 +54,9 @@ models:
           county has none (D-022).
       - name: denominator_source
         description: Which rule chose the denominator (D-021, D-058, D-105, D-106).
+        config:
+          meta:
+            rule: D-058
         data_tests:
           - not_null
           - accepted_values:
@@ -71,6 +74,9 @@ models:
           - not_null
       - name: in_fixed_cohort
         description: True when the county reports in every study year and is comparable across them (D-108).
+        config:
+          meta:
+            rule: D-108
         data_tests:
           - not_null
       - name: first_year
@@ -90,6 +96,9 @@ models:
           which the edition does not cover.
       - name: svi_quartile
         description: National quartile of svi_percentile, from 1 for the least vulnerable to 4 for the most.
+        config:
+          meta:
+            rule: D-121
         data_tests:
           - accepted_values:
               arguments:

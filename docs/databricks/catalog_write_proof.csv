@@ -1,0 +1,27 @@
+table,version_before,versions_after,operations_after,rows_before,rows_after,hash_sum,unchanged
+outages.gold_collection_runs,41,1,CHANGE COLUMNS,140256,140256,156258436539002670706,true
+outages.gold_county_reliability,31,1,CHANGE COLUMNS,12211,12211,349610547717062934940,true
+outages.gold_event_restoration,7,1,CHANGE COLUMNS,635418,635418,-5937568359142751936543,true
+outages.gold_event_storm_match,31,1,CHANGE COLUMNS,635418,635418,-3387737471889695701061,true
+outages.gold_event_thresholds,41,2,CHANGE COLUMNS and SET TBLPROPERTIES,3079,3079,337348241337907841181,true
+outages.gold_oe417_check,31,1,CHANGE COLUMNS,2009,2009,299916431362695273609,true
+outages.gold_outage_events,47,1,CHANGE COLUMNS,635418,635418,-3493891805485930846278,true
+outages.gold_quality_results,157,1,CHANGE COLUMNS,2402,2402,-617325586537750987614,true
+outages.gold_state_reliability,31,1,CHANGE COLUMNS,212,212,-54445514049500495635,true
+outages.gold_utility_reliability,31,1,CHANGE COLUMNS,3878,3878,-175359097505911826928,true
+outages.gold_year_totals,17,1,CHANGE COLUMNS,8,8,-17132750262585198354,true
+outages_marts.dim_county,29,0,,3078,3078,-137225127516811890281,true
+outages_marts.dim_date,15,0,,1826,1826,226406412843492019413,true
+outages_marts.dim_event_type,9,0,,28,28,16356546657979288876,true
+outages_marts.dim_state,12,0,,53,53,-125190066677813429768,true
+outages_marts.dim_utility,12,0,,934,934,-198625044650352179561,true
+outages_marts.fct_county_year,17,0,,12211,12211,-985618672411081887845,true
+outages_marts.fct_event_storm,20,0,,635418,635418,-5946746915844269434480,true
+outages_marts.fct_oe417_incident,24,0,,2207,2207,351396221132660345094,true
+outages_marts.fct_outage_events,36,0,,635418,635418,291311384794074962397,true
+outages_marts.fct_restoration_features,52,0,,635418,635418,-1286352902035044385897,true
+outages_marts.fct_restoration_predictions,5,1,CHANGE COLUMNS,315050,315050,-2044065468173077948174,true
+outages_marts.fct_state_year,15,0,,212,212,-177928796130671978868,true
+outages_marts.fct_utility_reliability,21,0,,3878,3878,153654441390679406984,true
+outages_marts.fct_year_totals,14,0,,8,8,-17132750262585198354,true
+outages_marts.unverified_events,7,2,CHANGE COLUMNS and SET TBLPROPERTIES,6,6,22638589460234334229,true

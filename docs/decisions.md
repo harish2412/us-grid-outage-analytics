@@ -2434,3 +2434,25 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Cost:** A load writes 56,210,704 rows to replace 28,552,949, about twice the work it needs. The copy stays at one year of rows however many years the table holds. The incremental silver task took 116.9 seconds in D-110. The data is right either way, as the D-107 hashes prove.
 - **Possible fix, later:** Delete the window with `DELETE`, which marks rows in a deletion vector instead of copying the file, then insert the new rows. DuckDB already runs this step as a delete and an insert (`scripts/test_silver_duckdb.py`). On Databricks the two statements would need one transaction to keep the single commit that D-107 chose `REPLACE WHERE` for. That needs a test on the warehouse first, and the saving is about a minute per load, so it waits.
 - **Rows affected:** none.
+
+## D-168: Catalog comments and tags come from the dbt yml
+
+- **What:** Every column of the gold tables and the marts now has a comment in Unity Catalog, from the same text as `docs/data_dictionary.md`.
+  - `dbt/models/sources.yml` describes all 138 columns of the 11 gold tables. Where a mart column copies a gold column, the text is the same. The predictions mart is a second source, `forecast`, with its 31 columns, because `scripts/forecast_restoration.py` writes it and not dbt.
+  - `meta` entries become tags. Each of the 26 tables has a `layer` tag, gold or mart. 48 derived columns have a `rule` tag with the decision behind them, like D-024 on `customer_hours_lost` and D-108 on `in_fixed_cohort`.
+  - dbt keeps writing the comments of the marts it builds, and now of the seed too. `scripts/catalog_docs.py` writes the comments that differ and every tag, then checks all 26 tables. `tasks.py catalog` runs it after `dbt parse`, and `all` runs it after the forecast.
+  - `scripts/data_dictionary.py` writes the dictionary for the same 26 tables, marts first and gold after.
+- **One text per table:** The pipeline SQL writes each gold table comment on every run, so `sources.yml` repeats that text. `tests/test_catalog_docs.py` fails if the two differ, and does the same for the predictions comment in the forecast script. It also fails if a gold table has no source entry or a `rule` tag names a decision that does not exist. I reworded the `gold_event_thresholds` comment in `03_gold_events.sql`, because it held a formula after a colon.
+- **Tested first:** On a scratch schema, comments and tags kept their values through `CREATE OR REPLACE TABLE ... AS SELECT`, so a pipeline run or a dbt build does not lose them. One `ALTER COLUMN` statement can comment several columns, and a quote in the text needs a backslash.
+- **Proof that no data changed:** The first run wrote 89 statements to 26 tables in 36 seconds. Every table had the same row count and hash sum before and after. The second hash could have come from the result cache, so I ran it again with the cache off and compared each table with its version from before the write through time travel. All 26 match, in `docs/databricks/catalog_write_proof.csv`. The writes added only `CHANGE COLUMNS` and `SET TBLPROPERTIES` entries to the history of 13 tables. Tags added no table version. The script now turns the cache off itself, and a second run wrote nothing.
+- **Before:** 180 of the 214 mart columns had a comment and 2 of the 497 pipeline columns. Now the check covers 352 columns and passes.
+- **Not done:** Grants. With one user in the workspace they have nothing to show.
+- **Rows affected:** none.
+
+## D-169: Lineage matches the repo edge for edge
+
+- **What:** `scripts/lineage.py` reads `system.access.table_lineage` and writes every edge into a gold table or a mart to `docs/databricks/lineage.csv`. It works out the edges the repo implies without Databricks. For the marts they are the parents in the dbt manifest. For gold they are the tables that each `CREATE`, `INSERT` or `MERGE` statement in `sql/databricks/` reads when it writes a gold table.
+- **Result:** Lineage holds 90 edges into the 26 tables, from the job runs of 2026-12-14 and 2026-12-15 and the dbt builds up to 2026-12-16 00:03. All 87 edges between tables match, 62 from the SQL and 25 from dbt. None is missing and none is extra. `gold_quality_results` alone reads 36 tables, the inputs of every quality gate.
+- **Not tables:** Three edges have a source that is not a table, and the CSV lists them as they are. The predictions mart comes from a Parquet file in the volume. The seed and some rows of `gold_quality_results` have no source table at all.
+- **Why not in `all`:** System tables can lag a run by a few hours, so a check right after a pipeline run could miss a new edge. I run it by hand the day after a change.
+- **Rows affected:** none.

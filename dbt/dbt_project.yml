@@ -31,3 +31,14 @@ models:
       +persist_docs:
         relation: true
         columns: true
+      # scripts/catalog_docs.py writes meta entries as Unity Catalog tags (D-168).
+      +meta:
+        layer: mart
+
+seeds:
+  us_grid_outage_analytics:
+    +persist_docs:
+      relation: true
+      columns: true
+    +meta:
+      layer: mart

@@ -25,6 +25,8 @@ Targets run in the order given and the run stops at the first failure.
               docs/data_dictionary.md
     forecast  train the restoration forecast, score the test year and write the predictions
               mart and docs/forecast/ (D-133 to D-139)
+    catalog   write the dbt descriptions and meta tags of the gold tables and marts to Unity
+              Catalog, then check the catalog against them (D-168)
     check-findings
               rerun the analysis queries on the marts and fail if a table or number in
               docs/findings.md, docs/case_study.md, the forecast docs or the README findings has
@@ -32,7 +34,8 @@ Targets run in the order given and the run stops at the first failure.
     check-pbi run the ten Power BI measure checks on the model open in Power BI Desktop and
               compare each with its CSV (D-164). It needs Windows and an open Desktop, so CI
               does not run it
-    all       setup, download, test, pipeline, dbt-build, forecast, export and check-findings
+    all       setup, download, test, pipeline, dbt-build, forecast, catalog, export and
+              check-findings
     clean     delete git-ignored caches. With --raw, also delete data/raw/, which holds every
               download, the Parquet copies and the DuckDB test database
 """
@@ -66,6 +69,7 @@ TARGETS = [
     "dbt-build",
     "dbt-docs",
     "forecast",
+    "catalog",
     "check-findings",
     "check-pbi",
     "all",
@@ -78,6 +82,7 @@ ALL = [
     "pipeline",
     "dbt-build",
     "forecast",
+    "catalog",
     "export",
     "check-findings",
 ]
@@ -132,6 +137,8 @@ def commands(target: str, real: bool, incremental: bool) -> list[list[str]]:
         return [script("export_gold.py")]
     if target == "forecast":
         return [script("forecast_restoration.py", "--final")]
+    if target == "catalog":
+        return [script("run_dbt.py", "parse"), script("catalog_docs.py")]
     if target == "check-findings":
         return [script("run_analysis.py")]
     if target == "check-pbi":
