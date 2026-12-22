@@ -35,6 +35,8 @@ SPACE_KEY = "outage_marts"
 TIMEOUT = timedelta(minutes=5)
 KEPT_ROWS = 10
 OUTCOMES = ["correct", "partly", "wrong", "no answer"]
+# Genie can link to its conversation, and the link holds the host and the workspace IDs.
+LINK = re.compile(r"\[([^\]]*)\]\(https?://[^)]*\)|https?://\S+")
 
 
 def deployed_space_id(job: dict) -> str:
@@ -70,6 +72,10 @@ def holds_value(cell: str | None, published: str) -> bool:
     except InvalidOperation:
         return False
     return value.quantize(target, rounding=ROUND_HALF_UP) == target
+
+
+def without_links(text: str) -> str:
+    return LINK.sub(lambda m: m.group(1) or "", text)
 
 
 def names(text: str, entity: str) -> bool:
@@ -125,8 +131,8 @@ def ask(workspace: WorkspaceClient, space_id: str, question: str) -> dict:
                 answer["row_count"] = result.manifest.total_row_count or len(answer["rows"])
     except Exception as err:
         # Whatever went wrong, the question has no answer and the run goes on to the next one.
-        answer["error"] = f"{type(err).__name__}: {err}"[:500]
-    answer["text"] = "\n".join(texts)
+        answer["error"] = without_links(f"{type(err).__name__}: {err}")[:500]
+    answer["text"] = without_links("\n".join(texts))
     if not answer["sql"] and not answer["error"]:
         answer["error"] = "Genie ran no query"
     return answer

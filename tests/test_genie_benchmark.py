@@ -8,7 +8,7 @@ import re
 from decimal import Decimal
 
 import pytest
-from genie_benchmark import QUESTIONS, holds_value, score
+from genie_benchmark import QUESTIONS, holds_value, score, without_links
 from sql_params import PROJECT_ROOT
 
 SPACE = PROJECT_ROOT / "databricks" / "genie" / "outage_marts.geniespace.json"
@@ -81,3 +81,27 @@ def answer(rows, text="", error="", columns=()):
 )
 def test_score(question, given, outcome):
     assert score(question, given) == outcome
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        (
+            "At **111.75 hours**.[Query Result](https://host.example.com/genie/rooms/1/chats/2?o=3)",
+            "At **111.75 hours**.Query Result",
+        ),
+        ("See https://host.example.com/genie/rooms/1 for more", "See  for more"),
+        ("No link here", "No link here"),
+    ],
+)
+def test_links_are_removed_from_genie_text(text, kept):
+    assert without_links(text) == kept
+
+
+def test_space_lines_do_not_run_together():
+    # Genie joins the lines of an instruction or an example query with nothing between them.
+    space = json.loads(SPACE.read_text(encoding="utf-8"))
+    blocks = [item["content"] for item in space["instructions"]["text_instructions"]]
+    blocks += [item["sql"] for item in space["instructions"]["example_question_sqls"]]
+    for block in blocks:
+        assert all(line.endswith("\n") for line in block[:-1]), block[0]

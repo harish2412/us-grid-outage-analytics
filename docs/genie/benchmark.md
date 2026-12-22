@@ -48,6 +48,30 @@ I ran each question once, each in a new conversation, from 01:16 to 01:20 UTC. I
 - **Question 4** returned 1.995, which rounds to the published 2.00.
 - Several answers end by offering a different question. The rule looks only at the result, so that does not change the score.
 
+## Failures seen outside the benchmark
+
+These answers were not part of a benchmark run, so they do not change any score. The run of 2026-12-22 stays at 10 of 12.
+
+### Restoration time answered with T90, 2026-12-22
+
+I asked in the Genie space "Which storm type has the longest median restoration time for large outages?" Genie answered Hurricane (Typhoon) at 111.75 hours, then Ice Storm at 57.1 and Thunderstorm Wind with 1,364 events at 19.5. The SQL Genie wrote took the median of `t90_hours` over events where `t90_reached` is true. Those are the T90 columns of Q4 in `docs/findings.md`. My findings measure how long large outages last by event duration over usable events, and the marts give the same numbers.
+
+| storm type | Genie's answer | median T90 in Q4 | usable events | median hours in Q4 |
+|---|---|---|---|---|
+| Hurricane (Typhoon) | 111.75 | 111.75 | 43 | 178.00 |
+| Ice Storm | 57.1 | 57.13 | 55 | 118.75 |
+| Thunderstorm Wind | 19.5 over 1,364 events | 19.50 over 1,364 events | 1,378 of 1,397 | 35.50 |
+
+The storm type was right, because hurricanes come first on both measures. The measure and every number were wrong. Genie's first query also listed Avalanche with a single event, and only its second query kept storm types with 10 or more events.
+
+The instruction did not say which column "restoration time" means, and T90 fits those words too. I added two lines to it (D-174). Restoration time, duration and how long an outage lasts now mean `duration_hours` over usable events, with a median per storm type only from 10 usable events, as in Q4. T90 is its own measure, used only when a question asks for it and named T90 in the answer.
+
+While checking the fix I found a second fault of my own. Genie joins the lines of an instruction and of an example query with nothing between them. So since the space was first deployed, its instruction read as one block with no space after each sentence, and all three example queries ran words together, like `rank_in_yearFROM`, so none of them could run. The benchmark of 2026-12-22 ran on that space. Every line now ends with a line break, and a test fails if one does not.
+
+After the redeploy I asked the same question once more, at 02:55 UTC. Genie took the exact median of `duration_hours` over usable events with at least 10 per storm type and answered Hurricane (Typhoon) at 178.0 hours, the Q4 number. It returned only the top storm type, so this answer does not show Ice Storm or Thunderstorm Wind. A second question, "What is the median T90 of large hurricane outages?", got 111.75 hours, named as the median T90.
+
+Both checks ask the question the fix was written for, so they show that Genie follows the new lines, not that it handles other wording. The next benchmark run tests a changed space. The new duration line also spells out the measure behind question 11, so a correct answer there no longer tests anything the space was not told.
+
 ## Run it again
 
 The space has to be deployed first, with `uv run python tasks.py job-deploy`. Then

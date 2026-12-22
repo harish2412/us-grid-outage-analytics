@@ -328,7 +328,7 @@ It reads `system.access.table_lineage` and writes every edge into a gold table o
 
 ## Genie space
 
-The Genie space lets me ask the marts questions in plain English (D-170). Its definition is `databricks/genie/outage_marts.geniespace.json`, and `job-deploy` creates or updates it with the jobs. I change the tables, the instruction, the join specs or the examples in that file, never in the workspace, so git keeps the definition. Then I deploy again. An example question must not repeat a benchmark question, or `tests/test_genie_benchmark.py` fails.
+The Genie space lets me ask the marts questions in plain English (D-170). Its definition is `databricks/genie/outage_marts.geniespace.json`, and `job-deploy` creates or updates it with the jobs. I change the tables, the instruction, the join specs or the examples in that file, never in the workspace, so git keeps the definition. Then I deploy again. An example question must not repeat a benchmark question, or `tests/test_genie_benchmark.py` fails. Genie joins the lines of an instruction or an example query as they are, so every line but the last ends with `\n`, and the same test checks that. An answer in the workspace can end with a link that holds the host and the workspace IDs, so I copy only its numbers into the repo.
 
 To ask it a question by hand
 

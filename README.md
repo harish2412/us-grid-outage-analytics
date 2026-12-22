@@ -221,7 +221,7 @@ The descriptions in the dbt yml files are now comments on all 352 columns of the
 
 ### Genie
 
-A Genie space on 12 marts answers questions in plain English with the definitions from my findings (D-170). I asked it 12 questions with published answers, once and without tuning. It got 10 right, 1 partly right and 1 wrong. It gave the Los Angeles peak without its unverified flag, and it named the worst utility only by its number. `docs/genie/benchmark.md` has every answer, the SQL Genie wrote and a gap I found in my own scoring rule (D-171).
+A Genie space on 12 marts answers questions in plain English with the definitions from my findings (D-170). I asked it 12 questions with published answers, once and without tuning. It got 10 right, 1 partly right and 1 wrong. It gave the Los Angeles peak without its unverified flag, and it named the worst utility only by its number. `docs/genie/benchmark.md` has every answer, the SQL Genie wrote and a gap I found in my own scoring rule (D-171). Outside the benchmark it answered a question about restoration time with T90 instead of event duration, so I fixed its instruction and recorded the miss (D-174).
 
 ### AI/BI Dashboard
 

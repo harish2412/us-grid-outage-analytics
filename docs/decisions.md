@@ -2467,6 +2467,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Deploy:** A `genie_spaces` resource in `databricks.yml` points at the file and takes the warehouse from the same lookup as the jobs. `tasks.py job-deploy` deploys it with the jobs, so no space or warehouse ID goes into git. The benchmark script reads the space ID from `databricks bundle summary`. In the dev target the space name gets the dev prefix, like the jobs.
 - **Why:** Someone who does not write SQL can ask the marts a question and see the SQL behind the answer. The instruction holds the same definitions as my findings, so a well-asked question gets the published number. The column comments of D-168 help Genie pick the right column.
 - **Free Edition:** Genie bills to its own free SKU, and its SQL runs on the warehouse.
+- **Later finding:** Genie joins the lines of an instruction and of an example query with nothing between them. Until D-174 the instruction ran together and the three example queries could not run as Genie saw them.
 - **Rows affected:** none.
 
 ## D-171: Genie gets 10 of 12 published answers
@@ -2478,6 +2479,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
   - Question 12 found the right row but gave the utility number 38084 and no name. It is Great Lakes Energy Coop, and Genie never joined `dim_utility`.
 - **A gap in my rule:** Question 1 passed on the FIPS code 48201, because the question file accepts the code there. Question 12 accepts only the name. Two answers with a code and no name got different verdicts. A name for both gives 9 of 12, a code for both gives 11. I kept the score the fixed rule gave and did not change the question file after the run.
 - **Not done:** I did not tune the space on these questions. A note on the unverified flag or a hint to join `dim_utility` would likely fix both misses, but then the benchmark would no longer test anything new.
+- **Later:** The run used a space whose instruction lines and example queries ran together. D-174 fixes that and records a wrong answer seen outside the benchmark. The score of this run stays 10 of 12.
 - **Rows affected:** none.
 
 ## D-172: A Databricks dashboard for pipeline health
@@ -2498,4 +2500,15 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **What:** My hygiene scan blocks a list of words in every file and commit message. Two exact product names now pass it, AI/BI with the slash and in capitals, and Genie. The scan masks those two names before it looks for the banned words, so the two letters on their own still fail anywhere else. Every other rule stays as it was.
 - **Where:** The scan lives outside the repo, because its own word list would break the rule it checks. This entry is its record.
 - **How I write them:** In prose I write "Databricks dashboard" and use a product name only where a reader needs it, like a README heading or the name of the Genie space. The query a Genie answer runs is "the SQL Genie wrote".
+- **Rows affected:** none.
+
+## D-174: Restoration time means event duration in Genie
+
+- **What happened:** On 2026-12-22 I asked the Genie space "Which storm type has the longest median restoration time for large outages?" outside the benchmark. It answered Hurricane (Typhoon) at 111.75 hours, Ice Storm at 57.1 and Thunderstorm Wind with 1,364 events at 19.5. The SQL Genie wrote took the median of `t90_hours` over events where `t90_reached` is true. Those are the T90 columns of Q4. My findings measure duration, 178.00 hours for hurricanes, 118.75 for ice storms and 35.50 for Thunderstorm Wind over 1,378 usable events of 1,397. The marts give the same numbers. The storm type was right and the measure and numbers were wrong.
+- **Cause:** The instruction never said which column restoration time means, and T90 fits those words.
+- **Fix:** Two new instruction lines. Restoration time, duration and how long an outage lasts mean `duration_hours` over usable events, with an exact median per storm type only from 10 usable events, as in Q4. T90 is its own measure, used only when a question asks for it, kept to events where `t90_reached` is true and named T90 in the answer.
+- **A second fault:** Genie joins the lines of an instruction and of an example query as they are. My lines had no line break at the end, so the instruction read as one block and all three example queries ran words together, like `rank_in_yearFROM`. Every line now ends with a line break, the three examples run on the warehouse as joined, and `tests/test_genie_benchmark.py` fails on a line without one. The test fails on the old file.
+- **Links:** Genie's answers in the workspace can end with a link to the conversation, which holds the host and the workspace IDs. `scripts/genie_benchmark.py` now removes links from Genie's text and errors before it writes them.
+- **Check:** After the redeploy I asked the same question once. Genie used `duration_hours` over usable events with at least 10 per type and answered Hurricane (Typhoon) at 178.0 hours. It showed only the top type. "What is the median T90 of large hurricane outages?" got 111.75 hours, named as the median T90. Both questions are the ones the fix was written for, so they show that Genie follows the new lines and not that it handles other wording. `docs/genie/benchmark.md` has the details.
+- **Score:** The benchmark run of 2026-12-22 stays 10 of 12 and I did not run it again. The next run tests a changed space, and the new duration line now states the measure behind question 11.
 - **Rows affected:** none.
