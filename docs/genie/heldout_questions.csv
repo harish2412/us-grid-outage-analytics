@@ -61,7 +61,7 @@ WHERE
     AND r.saifi_without_med IS NOT NULL
 ORDER BY r.saifi_without_med
 LIMIT 3"
-10,hard,What was the median duration of large outages in the West census region in 2023?,4.38 hours over 308 usable events,4.38,,,"SELECT
+10,hard,What was the median duration of large outages in the West census region in 2023?,"4.375 hours over 308 usable events, 4.37 or 4.38 when rounded",4.375|4.37|4.38,,,"SELECT
     COUNT(*) AS usable_events,
     PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY e.duration_hours) AS median_hours
 FROM workspace.outages_marts.fct_outage_events AS e
@@ -84,8 +84,45 @@ INNER JOIN workspace.outages_marts.dim_county AS c
 WHERE e.year = 2025 AND NOT e.possible_frozen_feed AND e.empty_hours = 0
 ORDER BY e.duration_hours DESC
 LIMIT 3"
-12,hard,"What was the median SAIDI with major event days for IEEE utilities with 100,000 to 1 million customers in 2024?",222.03 minutes over 128 utility rows,222.03,,,"SELECT
-    COUNT(saidi_with_med) AS utility_rows,
-    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY saidi_with_med) AS median_saidi
-FROM workspace.outages_marts.fct_utility_reliability
-WHERE year = 2024 AND reporting_standard = 'IEEE' AND size_band = '100k to 1M'"
+12,hard,"What was the median SAIDI with major event days for IEEE utilities with 100,000 to 1 million customers in 2024?","222.03 minutes over 128 utility rows, or 219.06 over 115 utilities. A utility that reports in several states has one row per state with its own SAIDI, so the per-utility figure weights its states by customers",222.03|219.06,,,"WITH band AS (
+    SELECT
+        utility_number,
+        customers,
+        saidi_with_med
+    FROM workspace.outages_marts.fct_utility_reliability
+    WHERE
+        year = 2024
+        AND reporting_standard = 'IEEE'
+        AND size_band = '100k to 1M'
+        AND saidi_with_med IS NOT NULL
+),
+
+utilities AS (
+    SELECT
+        utility_number,
+        SUM(saidi_with_med * customers) / SUM(customers) AS saidi_with_med
+    FROM band
+    GROUP BY utility_number
+),
+
+over_rows AS (
+    SELECT
+        COUNT(*) AS utility_rows,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY saidi_with_med) AS median_over_rows
+    FROM band
+),
+
+over_utilities AS (
+    SELECT
+        COUNT(saidi_with_med) AS utilities,
+        PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY saidi_with_med) AS median_over_utilities
+    FROM utilities
+)
+
+SELECT
+    r.utility_rows,
+    r.median_over_rows,
+    u.utilities,
+    u.median_over_utilities
+FROM over_rows AS r
+CROSS JOIN over_utilities AS u"

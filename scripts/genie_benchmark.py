@@ -1,22 +1,26 @@
 """Ask the Genie space the benchmark questions and score each answer (D-171).
 
-Each question in docs/genie/benchmark_questions.csv goes to the deployed space in a new
-conversation. The script keeps the SQL Genie wrote, the first rows of its result and its text, and
-scores the answer by the rule in docs/genie/benchmark.md. It compares numbers, not wording.
+Each question in docs/genie/benchmark_questions.csv, or in the file given with --questions, goes to
+the deployed space in a new conversation. The script keeps the SQL Genie wrote, the first rows of
+its result and its text, and scores the answer by the rule in docs/genie/benchmark.md. It compares
+numbers, not wording.
   correct    one result row holds the published value at its published precision, and the place or
              utility the question asks for, by name, in that row or in Genie's text
   partly     as correct, but the answer leaves out a condition the value depends on
   wrong      no result row holds the value, or not with the right entity
   no answer  Genie asks back, fails, times out or runs no query
-Genie can answer differently on another day, so every run writes a new file named after its date,
-with _2, _3 and so on for a later run on the same date.
+A value or an entity can list accepted alternatives split by |.
+Genie can answer differently on another day, so every run writes a new file named after the
+question file and the date, with _2, _3 and so on for a later run on the same date.
 
 Usage:
     uv run python scripts/genie_benchmark.py
+    uv run python scripts/genie_benchmark.py --questions docs/genie/heldout_questions.csv
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import re
@@ -25,6 +29,7 @@ import sys
 import time
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from pathlib import Path
 
 from databricks.sdk import WorkspaceClient
 from run_log import RunLog, format_table
@@ -88,10 +93,11 @@ def score(question: dict, answer: dict) -> str:
     if answer["error"] or not rows:
         return "no answer"
     entity = question["entity"]
+    values = question["value"].split("|")
     hits = [
         row
         for row in rows
-        if any(holds_value(cell, question["value"]) for cell in row)
+        if any(holds_value(cell, value) for cell in row for value in values)
         and (
             not entity
             or names(" ".join(c or "" for c in row), entity)
@@ -140,16 +146,20 @@ def ask(workspace: WorkspaceClient, space_id: str, question: str) -> dict:
 
 
 def main() -> int:
-    with QUESTIONS.open(encoding="utf-8", newline="") as fh:
+    parser = argparse.ArgumentParser(description="Ask the Genie space the benchmark questions.")
+    parser.add_argument("--questions", type=Path, default=QUESTIONS, help="question file to ask")
+    args = parser.parse_args()
+    with args.questions.open(encoding="utf-8", newline="") as fh:
         questions = list(csv.DictReader(fh))
     job = load_config()["databricks"]["job"]
     space_id = deployed_space_id(job)
     workspace = WorkspaceClient(profile=job["cli_profile"])
     run_date = datetime.now(UTC).strftime("%Y-%m-%d")
-    out = GENIE_DIR / f"benchmark_results_{run_date}.csv"
+    name = args.questions.stem.removesuffix("_questions")
+    out = GENIE_DIR / f"{name}_results_{run_date}.csv"
     run = 2
     while out.exists():
-        out = GENIE_DIR / f"benchmark_results_{run_date}_{run}.csv"
+        out = GENIE_DIR / f"{name}_results_{run_date}_{run}.csv"
         run += 1
     log = RunLog("genie_benchmark")
     results = []
