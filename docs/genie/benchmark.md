@@ -72,6 +72,17 @@ After the redeploy I asked the same question once more, at 02:55 UTC. Genie took
 
 Both checks ask the question the fix was written for, so they show that Genie follows the new lines, not that it handles other wording. The next benchmark run tests a changed space. The new duration line also spells out the measure behind question 11, so a correct answer there no longer tests anything the space was not told.
 
+### Usable counts read as all events and a guess about unmatched, 2026-12-22
+
+At 20:01 UTC, after the fix above, I asked the same restoration question in the Genie space. The main answer was right. Hurricane (Typhoon) at 178.0 hours over 43 usable events, Ice Storm at 118.75 and Blizzard at 82.5, all as in Q4. Its chart also showed Thunderstorm Wind at 35.5 hours, which the retest above did not. Two lines of its Key Findings were wrong.
+
+- "Thunderstorm Wind (1,378 events)" gives the usable count as if it were all of them. Thunderstorm Wind has 1,397 large outages, and 1,378 of them are usable for the median. The same line on unmatched says 3,845 events, the usable count of 3,882 unmatched large outages. The medians are right, because they rest on usable events, but the counts read as every large outage.
+- "Unmatched events ... suggesting these may be localized equipment failures rather than weather-driven outages" guesses a cause the data cannot give. Unmatched only means no NOAA storm record matches the event. My findings say the rest has no record "sometimes because NOAA filed none (Beryl) and sometimes because the cause was not weather". The largest event in the data, Beryl in Harris County, is unmatched because the Houston forecast office filed no NOAA events for July 2024 (D-081). A short median says nothing about the cause.
+
+The closing paragraph's reasons for hurricanes and ice storms, like flooding and ice on lines, are also Genie's own words, not something my data shows.
+
+I rewrote the unmatched line of the instruction and deployed it (D-175). It now says that unmatched does not mean a cause other than weather, names Beryl as the largest unmatched event, and tells Genie never to guess the cause. I did not ask Genie again, so the new line is untested. I did not add a line for the counts.
+
 ## Run it again
 
 The space has to be deployed first, with `uv run python tasks.py job-deploy`. Then

@@ -2511,4 +2511,14 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Links:** Genie's answers in the workspace can end with a link to the conversation, which holds the host and the workspace IDs. `scripts/genie_benchmark.py` now removes links from Genie's text and errors before it writes them.
 - **Check:** After the redeploy I asked the same question once. Genie used `duration_hours` over usable events with at least 10 per type and answered Hurricane (Typhoon) at 178.0 hours. It showed only the top type. "What is the median T90 of large hurricane outages?" got 111.75 hours, named as the median T90. Both questions are the ones the fix was written for, so they show that Genie follows the new lines and not that it handles other wording. `docs/genie/benchmark.md` has the details.
 - **Score:** The benchmark run of 2026-12-22 stays 10 of 12 and I did not run it again. The next run tests a changed space, and the new duration line now states the measure behind question 11.
+- **Later:** A later answer to the same question had two more faults, recorded in D-175.
+- **Rows affected:** none.
+
+## D-175: Unmatched does not tell the cause, also in Genie
+
+- **What happened:** At 20:01 UTC on 2026-12-22, after D-174, the Genie space answered the restoration question again in the workspace. Hurricane (Typhoon) at 178.0 hours over 43 usable events was right, and so were Ice Storm, Blizzard and Thunderstorm Wind. Two lines of its summary were wrong.
+  - It wrote "Thunderstorm Wind (1,378 events)" and "3,845 events with no NOAA storm record". Those are the usable counts of 1,397 and 3,882 large outages, given as if they were all of them.
+  - It said unmatched events "may be localized equipment failures rather than weather-driven outages". Unmatched only means no NOAA record matches. The largest event of all, Beryl in Harris County, is unmatched because the Houston forecast office filed no NOAA events for July 2024 (D-081). My findings say the cause is sometimes weather NOAA did not file and sometimes not weather, and the data cannot tell which.
+- **Fix:** I rewrote the one unmatched line of the instruction instead of adding a second one. It still says unmatched is not a storm type. It now adds that unmatched does not mean a cause other than weather, names Beryl as the largest unmatched event, and tells Genie never to describe unmatched events as equipment failures or non-weather outages or to guess their cause. The space is deployed with it, and the deployed text has the line on its own.
+- **Not done:** I did not ask Genie again, so the line is untested. I added no line for the counts, because the medians are right and only the wording of the counts misleads. The benchmark score stays 10 of 12.
 - **Rows affected:** none.
