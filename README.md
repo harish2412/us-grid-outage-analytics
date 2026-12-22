@@ -232,7 +232,16 @@ The tests run the real SQL files in DuckDB, which stands in for Databricks. They
 
 ## License
 
-The code is under the MIT License in [LICENSE](LICENSE). The datasets are not part of that license. Each one keeps its own terms from the publisher named in the Data Sources table.
+The code is under the MIT License in [LICENSE](LICENSE). The datasets are not part of that license. Each one keeps its publisher's terms.
+
+- **EAGLE-I** is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Please credit it as below. Oak Ridge National Laboratory does not endorse this project. I changed the data. `tests/fixtures/` holds a small cut of the raw rows with no value changed, and `data/gold_exports/` holds summaries that my cleaning rules in `docs/decisions.md` built from it.
+
+  > Brelsford, C., Tennille, S., Myers, A., Chinthavali, S., Tansakul, V., Denman, M., et al. (2023). The Environment for Analysis of Geo-Located Energy Information's Recorded Electricity Outages 2014-2025. figshare. Dataset. https://doi.org/10.6084/m9.figshare.24237376.v4
+
+- **The Social Vulnerability Index** in `data/reference/county_svi.csv` comes from Centers for Disease Control and Prevention, Agency for Toxic Substances and Disease Registry, Geospatial Research, Analysis, and Services Program. CDC/ATSDR Social Vulnerability Index 2022 Database US. Downloaded on 2026-12-15.
+- **The county map** in `powerbi/maps/counties-10m.json` is us-atlas 3.0.1 under the ISC license in `powerbi/maps/us-atlas-LICENSE.txt`. Its county lines come from the U.S. Census Bureau.
+- **NOAA, NWS, EIA, DOE and Census data** are works of the U.S. government and in the public domain in the United States.
+- **The outside figures** in `data/reference/public_reports.csv` are 8 numbers quoted from utility, regulator and news reports, each with its publisher, date and link.
 
 [d058]: docs/decisions.md#d-058-eia-referees-the-2024-customer-counts-in-states-where-they-run-high-decided
 [d066]: docs/decisions.md#d-066-databricks-matches-duckdb-for-the-new-sources-and-the-referee
