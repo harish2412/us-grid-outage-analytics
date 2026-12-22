@@ -324,7 +324,7 @@ Unity Catalog records which table each query read to write another. To compare t
 uv run python scripts/lineage.py
 ```
 
-It reads `system.access.table_lineage` and writes every edge into a gold table or a mart to `docs/databricks/lineage.csv` (D-169). Each edge is matched against the dbt parents in the manifest or against the tables that the gold statements in `sql/databricks/` read. It fails on an edge only one side has. Sources that are not tables, like the Parquet file behind the predictions mart, are listed as they are. System tables can lag a run by a few hours, so run it the day after a pipeline or dbt change, then commit the CSV.
+It reads `system.access.table_lineage` and writes every edge into a gold table or a mart to `docs/databricks/lineage.csv` (D-169). Each edge is matched against the dbt parents in the manifest or against the tables that the gold statements in `sql/databricks/` read. It fails on an edge only one side has. Sources that are not tables, like the Parquet file behind the predictions mart, are listed as they are. System tables can lag a run by a few hours, so run it the day after a pipeline or dbt change, then commit the CSV. The graph itself is in Catalog Explorer, on the Lineage tab of a table. A screenshot of it shows the owner's email on every table card, so I cover those lines before I commit one, as in `docs/images/uc_lineage.png`.
 
 ## Genie space
 

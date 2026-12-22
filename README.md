@@ -219,6 +219,8 @@ Beyond the pipeline, I used four Databricks features where each answers a questi
 
 The descriptions in the dbt yml files are now comments on all 352 columns of the 11 gold tables, the marts and the seed, and their `meta` entries are tags. 48 derived columns carry a `rule` tag with the decision behind them. `tasks.py catalog` writes them and proves with row counts and hashes that no data changed (D-168). `scripts/lineage.py` compares the lineage Unity Catalog recorded with the repo, and all 87 edges between tables match (D-169).
 
+![Unity Catalog lineage of gold_outage_events](docs/images/uc_lineage.png)
+
 ### Genie
 
 A Genie space on 12 marts answers questions in plain English with the definitions from my findings (D-170). I asked it 12 questions with published answers, once and without tuning. It got 10 right, 1 partly right and 1 wrong. It gave the Los Angeles peak without its unverified flag, and it named the worst utility only by its number. `docs/genie/benchmark.md` has every answer, the SQL Genie wrote and a gap I found in my own scoring rule (D-171). Outside the benchmark it answered a question about restoration time with T90 instead of event duration, so I fixed its instruction and recorded the miss (D-174).
@@ -226,6 +228,10 @@ A Genie space on 12 marts answers questions in plain English with the definition
 ### AI/BI Dashboard
 
 A two-page dashboard shows the latest quality gates, the yearly totals of the marts and every job run with its tasks, read live from the warehouse and the system tables. `scripts/check_dashboard.py` runs its queries and all 34 values match my decisions and findings (D-172).
+
+![Dashboard page Data health](docs/images/dashboard_data_health.png)
+
+![Dashboard page Pipeline runs](docs/images/dashboard_pipeline_runs.png)
 
 ## Known Limitations
 
