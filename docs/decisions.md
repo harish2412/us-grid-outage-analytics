@@ -2481,6 +2481,7 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Not done:** I did not tune the space on these questions. A note on the unverified flag or a hint to join `dim_utility` would likely fix both misses, but then the benchmark would no longer test anything new.
 - **Later:** The run used a space whose instruction lines and example queries ran together. D-174 fixes that and records a wrong answer seen outside the benchmark. The score of this run stays 10 of 12.
 - **Run 2:** On 2026-12-22 from 20:29 UTC I ran the benchmark once more on the fixed space with the name rule of D-176. It got 11 of 12, with question 9 still partly right, because it leaves out the unverified flag. It is not a held-out score, because the misses of run 1 and the two failures outside the benchmark led to every fix before it. `docs/genie/benchmark.md` shows both runs side by side.
+- **Held-out run 1:** On 2026-12-22 from 20:58 UTC I asked 12 new questions that no fix had seen. It got 10 of 12, with the unverified flag missed again and one median left empty (D-177).
 - **Rows affected:** none.
 
 ## D-172: A Databricks dashboard for pipeline health
@@ -2534,3 +2535,11 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Files:** A second run on the same date writes `benchmark_results_<date>_2.csv`, so it never overwrites the first.
 - **Rows affected:** none.
 
+## D-177: A held-out Genie benchmark
+
+- **What:** 12 new questions in `docs/genie/heldout_questions.csv`, each with the SQL that gives its expected answer on the marts. They cover the marts and kinds of question of the benchmark, without repeating or rewording any of its 12. I committed them before any went to Genie and ran them once, with no retry. `scripts/genie_benchmark.py --questions` asks them and writes `heldout_results_<date>.csv`.
+- **Why:** Run 2 is not held out, because its fixes came from the questions it scores (D-171). A held-out set shows how the space does on questions no fix has seen.
+- **Changed before the run:** When I reviewed the answers, question 10 also took 4.37 and 4.38, the two ways 4.375 rounds. Question 12 also took 219.06, the median over the 115 utilities, where each utility's state rows are weighted by customers. The median over the 128 utility rows is 222.03, which is how my findings take peer medians (D-126). A plain average per utility gives 223.28, and I did not accept it. The scorer now reads values split by `|`. Scored again with it, runs 1 and 2 keep every outcome except question 1 of run 1, which the name rule had already changed (D-176).
+- **Guard:** `tests/test_genie_benchmark.py` checks the name rule on both files. It checks that no held-out question reaches a similarity of 0.8 or more with a benchmark, sample or example question. The closest one reaches 0.78. Each expected answer must score correct. 20 wrong answers must fail. Each one is what Genie would return if it missed the rule a question tests. For question 8 that means partly, because the value is right but the flag is missing.
+- **Held-out run 1:** 10 of 12 correct, 1 partly and 1 wrong. Question 8 gave the Kern customer-hours without the unverified flag. Question 12 filtered on a size band label that does not exist, got an empty median and said the data was missing. No fix was made after the questions were frozen. `docs/genie/benchmark.md` lists every answer.
+- **Rows affected:** none.

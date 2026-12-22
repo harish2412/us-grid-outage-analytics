@@ -1,6 +1,6 @@
 # Genie benchmark
 
-My Genie space answers questions about the marts in plain English (D-170). This file checks how often it gives my published numbers. The 12 questions and their answers are in `benchmark_questions.csv`. Each answer comes from a table in `docs/findings.md`, and a test fails if the two drift apart. The space never saw these questions. Its sample questions and example SQL ask other things, and a test checks that too.
+My Genie space answers questions about the marts in plain English (D-170). This file checks how often it gives my published numbers. The 12 questions and their answers are in `benchmark_questions.csv`. Each answer comes from a table in `docs/findings.md`, and a test fails if the two drift apart. The space never saw these questions. Its sample questions and example SQL ask other things, and a test checks that too. A second set of 12 held-out questions is in `heldout_questions.csv`, with the SQL behind each expected answer (D-177).
 
 ## How I score
 
@@ -14,6 +14,8 @@ I fixed the rule before the first run. The script compares numbers, never wordin
 The script reads "the right event, place or utility" as one of the names in the `entity` column of the question file. It has to be in the same row as the value, or in Genie's text when the result has one row. The score is the number correct out of 12. Partly answers are listed but not counted.
 
 **Names only, from run 2.** Run 1 also accepted a FIPS code for questions 1, 6 and 7. That let question 1 pass without a county name, while question 12 failed for giving a utility number. From run 2 a place or utility counts only by its name, like Harris or Great Lakes Energy, or by a state's postal abbreviation like PR. A FIPS code or a utility number does not count, because a reader cannot use it without a lookup (D-176). A test fails if the question file holds one again.
+
+**More than one accepted value.** The `value` column can list numbers split by `|`, like the `entity` column lists names. Only held-out questions 10 and 12 use it, and the benchmark questions keep one value each.
 
 ## Run 1, 2026-12-22
 
@@ -80,9 +82,51 @@ I ran the 12 questions a second time from 20:29 to 20:32 UTC, once each, on the 
 - **Question 9** is still partly right. Genie gave 739,727 and never mentioned that the event is unverified, although instruction line 12 asks for that. I did not tune for it.
 - **Question 11** now takes the exact median with `PERCENTILE_CONT` instead of an approximate one, and took 14.7 seconds instead of 83.1.
 
+## Held-out run 1, 2026-12-22
+
+Run 2 could not show how the space does on questions no fix has seen, so I wrote 12 new ones (D-177). They cover the same marts and kinds of question as the benchmark. There are counts, rankings, medians, joins to `dim_county` and `dim_utility`, and an unverified event. None of them repeats or rewords one of the 12 benchmark questions. I worked out each expected answer with SQL on the marts and kept that SQL in the `expected_sql` column of `heldout_questions.csv`. A test checks that no held-out question comes close to a benchmark, sample or example question.
+
+**No fix was made after the questions were frozen.** I committed the questions and their answers before any of them went to Genie. From then on I did not change the space, its instructions, its example queries or the data. Two expected answers changed after the freeze and before the run, when I reviewed them. Question 10 also accepts 4.37 and 4.38, the two ways 4.375 rounds. Question 12 also accepts 219.06, the median over the 115 utilities. A utility that reports in several states has one row per state with its own SAIDI, so a median per utility is also a fair reading of the question. Both changes only widen what counts as right for those two questions. A test checks that 20 wrong answers, at least one for each question, still fail.
+
+I ran each question once, each in a new conversation, from 20:58 to 21:02 UTC, with no retry. The answers are in `heldout_results_2026-12-22.csv`.
+
+| # | level | question | expected | Genie's result | outcome | seconds |
+|---|---|---|---|---|---|---|
+| 1 | easy | How many Georgia counties had at least one large outage in 2024? | 39 | 39 | correct | 20.0 |
+| 2 | easy | How many outage hours per 1,000 customers did Puerto Rico lose in 2024? | 81,264.3 | 81,264.292 | correct | 13.2 |
+| 3 | medium | Which county had the most outage events in 2023? | Austin, TX, 609 | Austin, TX, 609 | correct | 18.5 |
+| 4 | medium | Before adjusting for county size, which Florida county lost the most customer-hours in 2022? | Lee, FL, 68,303,540 | Lee, FL, 68,303,540.25 | correct | 19.4 |
+| 5 | medium | How many different storm types were behind at least one large outage in 2024? | 20 | 20 | correct | 14.3 |
+| 6 | medium | How many large outages in 2024 hit counties in the most socially vulnerable quartile? | 462 | 462 | correct | 19.4 |
+| 7 | medium | How many customer-hours did the counties that report in every year lose in 2025? | 629,069,906 | 629,069,905.5 | correct | 14.2 |
+| 8 | medium | How many customer-hours did the Kern County outage that started on January 8, 2025 lose? | 152,356, flagged unverified | 152,356.25, no flag | partly | 13.6 |
+| 9 | medium | Among utilities with at least one million customers reporting under the IEEE standard, which had the lowest SAIFI without major event days in 2023? | Commonwealth Edison Co, IL, 0.48 | Commonwealth Edison Co, IL, 0.48 | correct | 13.1 |
+| 10 | hard | What was the median duration of large outages in the West census region in 2023? | 4.375 hours, or 4.37 or 4.38 | 4.375 | correct | 12.8 |
+| 11 | hard | Which county had the longest outage that started in 2025? | Mackinac, MI, 591.5 hours | Mackinac, MI, 591.5 | correct | 20.0 |
+| 12 | hard | What was the median SAIDI with major event days for IEEE utilities with 100,000 to 1 million customers in 2024? | 222.03 over 128 utility rows, or 219.06 over 115 utilities | empty, "no reported data" | wrong | 25.9 |
+
+**Score 10 of 12 correct.** One answer was partly right, one was wrong and none went unanswered. The run took 204.5 seconds. This is the first score on questions the space was never tuned on. Run 2 got 11 of 12 on the questions its fixes came from.
+
+### The held-out answers that missed
+
+**Question 8, partly.** Genie found the right event, 06029-202501082315, and the right 152,356.25 customer-hours. It never selected `is_unverified`, and its text does not say the event is unverified. Yet 26.0% of those customer-hours come from the two readings that make the event unverified (D-148). Benchmark question 9 lost the flag the same way in runs 1 and 2. So the unverified line of the instruction has now been missed in all three answers that showed an unverified event.
+
+**Question 12, wrong.** Genie filtered on `size_band LIKE '%100,000%' AND size_band LIKE '%1,000,000%'`. The band is stored as `100k to 1M`, so no row matched and the median came back empty. Its text then said there is "no reported data for this group". That is not true. The group has 128 utility rows with a value in 2024. The expected answer was 222.03 minutes over those rows, or 219.06 over the 115 utilities. A reader would take the answer to mean the data does not exist.
+
+### What I found when I checked the held-out answers
+
+I read the SQL, the rows and the text of all 12 answers. Each of the 10 correct answers rests on the right logic, not on a number that happened to match.
+
+- Questions 10 and 11 left out events with a frozen feed or empty hours, as the duration line says. Keeping them gives 4.5 hours for question 10 and Marshall, IN at 1,906 hours for question 11.
+- Question 2 read `fct_state_year`, where Puerto Rico is capped at the island total. Adding up the LUMA regions gives 81,158.7.
+- Question 5 left unmatched out of the storm types. Question 3 ranked only the counties where `ranking_eligible` is true.
+- Question 9 filtered on `customers >= 1000000` instead of on `size_band`. In this mart the two pick the same rows, so the answer holds.
+- Question 4 did not filter on `ranking_eligible`. Lee is eligible, so the answer holds. Its text offers the ranking per 1,000 customers as a next step, which the rule does not score.
+- Question 7 gave 629,069,905.5, which rounds to the expected 629,069,906.
+
 ## Failures seen outside the benchmark
 
-These answers were not part of a benchmark run, so they do not change any score. The run of 2026-12-22 stays at 10 of 12.
+These answers were not part of a benchmark run, so they do not change any score. Run 1 of 2026-12-22 stays at 10 of 12.
 
 ### Restoration time answered with T90, 2026-12-22
 
@@ -125,4 +169,10 @@ The space has to be deployed first, with `uv run python tasks.py job-deploy`. Th
 uv run python scripts/genie_benchmark.py
 ```
 
-It writes a new `benchmark_results_<date>.csv` and logs the score. Genie can answer differently on another day, so I compare runs by date and do not overwrite an old file.
+It writes a new `benchmark_results_<date>.csv` and logs the score. Genie can answer differently on another day, so I compare runs by date and do not overwrite an old file. The held-out questions run with
+
+```
+uv run python scripts/genie_benchmark.py --questions docs/genie/heldout_questions.csv
+```
+
+and write `heldout_results_<date>.csv`. Once a space change has been made with these answers in view, a later run on them is no longer held out.
