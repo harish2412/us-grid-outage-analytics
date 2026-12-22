@@ -14,6 +14,53 @@ After a rule or data change I run these in order. `tasks.py all` covers the firs
 8. The day after, `scripts/lineage.py`, once the system tables have caught up.
 9. `scripts/genie_benchmark.py` when the marts or the space changed, as a new dated run.
 
+## Task runner
+
+Every task runs through one runner, `tasks.py`. It is plain Python, so the same command works on Windows and Linux.
+
+```
+uv run python tasks.py <target> [<target> ...]
+```
+
+| Target | What it does |
+|---|---|
+| `setup` | Checks the locked environment and that `.env` exists |
+| `download` | Downloads EAGLE-I, NOAA Storm Events, the NWS zone files, EIA-861 and OE-417 into `data/raw/`. Files already there are skipped. |
+| `profile` | Refreshes the tables in `docs/data_profile.md` and `docs/data_profile_sources.md` |
+| `test` | Runs the ruff lint and format checks, sqlfluff and the fast pytest suite, the same checks as CI. With `--real` it also runs the slow tests, which rebuild the DuckDB test database from all four years and check it. |
+| `quality` | Runs the quality gates on the DuckDB test database |
+| `pipeline` | Runs the pipeline on Databricks with the quality gates, then compares every table with DuckDB. With `--incremental` it loads only the newest year into bronze and silver. |
+| `job-deploy` | Renders the SQL from config and deploys the Databricks jobs, the Genie space and the dashboard in `databricks.yml` |
+| `job-run` | Runs the deployed job once, shows each task with its duration, then compares every table with DuckDB. With `--incremental` it runs the incremental job and proves the earlier years did not change. |
+| `export` | Writes the Power BI exports to `data/gold_exports/` with a manifest of rows and hashes |
+| `dbt-build` | Builds the dbt marts on Databricks, runs every dbt test, then checks that each mart matches its gold table |
+| `dbt-docs` | Writes the dbt docs site, with every model, column and the lineage graph, to `dbt/target/static_index.html`. It also writes `docs/data_dictionary.md` from the same docs. |
+| `forecast` | Trains the restoration forecast on 2022 to 2024, scores 2025 once and writes the predictions mart and `docs/forecast/` |
+| `catalog` | Writes the dbt descriptions and meta tags of the gold tables and marts to Unity Catalog as comments and tags, proves with row counts and hashes that no data changed, then checks the catalog against the yml files |
+| `check-findings` | Reruns every analysis query on the marts and fails if a table or number in `docs/findings.md`, `docs/case_study.md`, the forecast docs or the README findings has changed |
+| `check-pbi` | Runs the ten Power BI measure checks against the model open in Power BI Desktop and compares each with its expected CSV. It needs Windows and an open Desktop, so it is not part of `all` and CI does not run it. |
+| `all` | Runs setup, download, test, pipeline, dbt-build, forecast, catalog, export and check-findings in that order |
+| `clean` | Deletes git-ignored caches. With `--raw` it also deletes `data/raw/`, which holds every download, the Parquet copies and the DuckDB test database. With `--dry-run` it only lists them. |
+
+Targets run in the order given, and the run stops at the first failure. For example, `uv run python tasks.py test --real quality` rebuilds the test database and then checks it. Each run writes a log to `logs/` with a line for every step and a summary table at the end.
+
+`clean` keeps the downloads, the Parquet copies and the DuckDB test database unless I pass `--raw`, because they take minutes to rebuild. It asks git about each path first and keeps anything git does not ignore. It never touches `logs/` or `.venv/`.
+
+## Tests
+
+The tests run the real SQL files in DuckDB, which stands in for Databricks.
+
+- `tests/test_synthetic.py` runs the synthetic cases in `scripts/test_*_duckdb.py`. Every made-up reading there has a known answer.
+- `tests/test_fixture_pipeline.py` builds every layer from a small cut of the real data in `tests/fixtures/`, with the quality gates in between. It checks each cleaning rule, event, storm match and ranking exactly. `tests/fixtures/README.md` lists the cases and credits the sources.
+- `tests/test_incremental.py` loads three synthetic counties both ways, all years at once and then one new year on top. The tables must come out the same, and an outage across New Year must stay one event.
+- `tests/test_dbt.py` builds the dbt marts with dbt-duckdb on the same fixture, runs every dbt test and reconciles the marts with gold. The models need no change to run on DuckDB.
+- `tests/test_analysis.py` runs every analysis query on the fixture marts. It also tests the findings check and finds a gap planted in made-up data with the Q6 bootstrap.
+- `tests/test_forecast_features.py` rebuilds each forecast input as it stood at the prediction moment and replays dbt's compiled SQL on it, so a feature that reads the future fails (D-135).
+- `tests/test_full_data.py` rebuilds the test database from all the downloads and checks every table against `config/pipeline.yml`. It is marked slow and runs only with `tasks.py test --real`.
+- Smaller tests cover the task runner, the SQL rules, the forecast export, the catalog comments, lineage, time travel, the dashboard, the Genie benchmark and the Power BI check comparer.
+
+GitHub Actions runs the ruff checks, sqlfluff and the fast tests on every push and pull request. CI uses no secrets and never calls Databricks.
+
 ## What the job does
 
 The job `us-grid-outage-pipeline` lives in `databricks.yml` (D-097). It rebuilds every table in `workspace.outages` from the files already in the volume. It has seven SQL tasks on the Serverless Starter Warehouse, and each one waits for the one before it.
