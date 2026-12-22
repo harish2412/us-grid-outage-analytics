@@ -108,7 +108,7 @@ The silver history adds something the hash proof could not show. The first incre
   - Sample questions and a few example SQL queries. None of them repeats a benchmark question, the same way the forecast never saw 2025 while I built it.
 - A `genie_spaces` resource in `databricks.yml` that points at the file. The warehouse comes from the same lookup the job uses, so no ID goes into git. `tasks.py job-deploy` then deploys the space with the jobs.
 - `docs/genie/benchmark_questions.csv` with 12 questions, each with its published answer, the file and table it comes from and its match rule.
-- `scripts/genie_benchmark.py` asks each question in a new conversation and saves the SQL Genie wrote, its result and its text. It scores each answer by the rule below and writes `docs/genie/benchmark_results.csv` and a score table in `docs/genie/benchmark.md`.
+- `scripts/genie_benchmark.py` asks each question in a new conversation and saves the SQL Genie wrote, its result and its text. It scores each answer by the rule below and writes `docs/genie/benchmark_results_<date>.csv`. The score table goes into `docs/genie/benchmark.md`.
 
 **Benchmark:**
 

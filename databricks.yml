@@ -1,4 +1,5 @@
-# Databricks Asset Bundle for the pipeline job (D-097). docs/runbook.md explains how to use it.
+# Databricks Asset Bundle for the pipeline jobs (D-097) and the Genie space (D-170). docs/runbook.md
+# explains how to use it.
 #
 # The tasks run SQL files rendered from sql/databricks/ by scripts/build_job_sql.py, so run that
 # first. It also writes the variable values below from config/pipeline.yml into
@@ -175,6 +176,15 @@ resources:
         - *gold_events
         - *gold_storms_reliability
         - *gold_gate
+
+  # A Genie space on the marts (D-170). The file holds the tables, the instructions, the joins and
+  # the sample questions. scripts/genie_benchmark.py asks it the benchmark questions.
+  genie_spaces:
+    outage_marts:
+      title: US grid outages
+      description: Ask about US power outages, the storms behind them and utility reliability, 2022 to 2025.
+      file_path: ./databricks/genie/outage_marts.geniespace.json
+      warehouse_id: ${var.warehouse_id}
 
 targets:
   # Development mode puts my user name in front of the job name and keeps schedules paused.

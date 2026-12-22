@@ -314,6 +314,25 @@ uv run python scripts/lineage.py
 
 It reads `system.access.table_lineage` and writes every edge into a gold table or a mart to `docs/databricks/lineage.csv` (D-169). Each edge is matched against the dbt parents in the manifest or against the tables that the gold statements in `sql/databricks/` read. It fails on an edge only one side has. Sources that are not tables, like the Parquet file behind the predictions mart, are listed as they are. System tables can lag a run by a few hours, so run it the day after a pipeline or dbt change, then commit the CSV.
 
+## Genie space
+
+The Genie space lets me ask the marts questions in plain English (D-170). Its definition is `databricks/genie/outage_marts.geniespace.json`, and `job-deploy` creates or updates it with the jobs. I change the tables, the instruction, the join specs or the examples in that file, never in the workspace, so git keeps the definition. Then I deploy again. An example question must not repeat a benchmark question, or `tests/test_genie_benchmark.py` fails.
+
+To ask it a question by hand
+
+1. In the workspace sidebar, open Genie.
+2. Open `[dev harizzprojects] US grid outages`.
+3. Pick a sample question or type one. The answer shows a table and a short text.
+4. Open the SQL under the answer to see the query Genie ran.
+
+To score it against my published numbers
+
+```
+uv run python scripts/genie_benchmark.py
+```
+
+It asks the 12 questions in `docs/genie/benchmark_questions.csv`, each in a new conversation, and writes `docs/genie/benchmark_results_<date>.csv` (D-171). It reads the space ID from `databricks bundle summary`, so the space has to be deployed first. A run takes about 4 minutes of warehouse time. After a change to `docs/findings.md`, the fast tests fail if a published answer in the question file is no longer in its findings table. Write the new score into `docs/genie/benchmark.md` and keep the older results files.
+
 ## Local runner
 
 `uv run python tasks.py pipeline` still runs the same SQL from my laptop, with the upload and compare steps. It is the fallback when the job cannot run.

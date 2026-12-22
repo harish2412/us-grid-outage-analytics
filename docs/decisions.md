@@ -2456,3 +2456,26 @@ Counts below come from `scripts/sensitivity_plateau.py`. It reads the silver tes
 - **Not tables:** Three edges have a source that is not a table, and the CSV lists them as they are. The predictions mart comes from a Parquet file in the volume. The seed and some rows of `gold_quality_results` have no source table at all.
 - **Why not in `all`:** System tables can lag a run by a few hours, so a check right after a pipeline run could miss a new edge. I run it by hand the day after a change.
 - **Rows affected:** none.
+
+## D-170: A Genie space on the marts
+
+- **What:** `databricks/genie/outage_marts.geniespace.json` defines a Genie space on 12 marts. They are the outage events, storm matches, county years, state years, year totals, utility reliability, OE-417 incidents and the county, date, storm type, state and utility dimensions.
+  - One text instruction holds the definitions from `docs/findings.md`. It covers UTC, customer-hours, hours per 1,000 customers, the fixed cohort, large outages, usable events, `ranking_eligible`, Puerto Rico regions, unmatched and unverified events, SAIDI and SAIFI, the peer ratio and why OE-417 customers are never summed.
+  - 11 join specs link each fact to its dimensions on the natural keys of D-114.
+  - Entity matching is on for county, state, storm type and utility name, so Genie compares the names a user types with the stored values.
+  - 5 sample questions and 3 example SQL queries. I ran each example on the warehouse before I added it. None repeats a benchmark question, and `tests/test_genie_benchmark.py` checks that.
+- **Deploy:** A `genie_spaces` resource in `databricks.yml` points at the file and takes the warehouse from the same lookup as the jobs. `tasks.py job-deploy` deploys it with the jobs, so no space or warehouse ID goes into git. The benchmark script reads the space ID from `databricks bundle summary`. In the dev target the space name gets the dev prefix, like the jobs.
+- **Why:** Someone who does not write SQL can ask the marts a question and see the SQL behind the answer. The instruction holds the same definitions as my findings, so a well-asked question gets the published number. The column comments of D-168 help Genie pick the right column.
+- **Free Edition:** Genie bills to its own free SKU, and its SQL runs on the warehouse.
+- **Rows affected:** none.
+
+## D-171: Genie gets 10 of 12 published answers
+
+- **What:** `scripts/genie_benchmark.py` asks the 12 questions in `docs/genie/benchmark_questions.csv`, each in a new conversation. It keeps the SQL Genie wrote, its result and its text, and scores each answer by numbers with the rule I fixed in the plan. Each published answer comes from a table in `docs/findings.md`, and a test fails if one is missing there.
+- **Result:** On 2026-12-22, 10 of 12 were correct, 1 partly and 1 wrong, with no question unanswered. The run took 246 seconds. The details are in `docs/genie/benchmark.md` and `docs/genie/benchmark_results_2026-12-22.csv`.
+- **The misses:**
+  - Question 9 gave the right Los Angeles peak, 739,727, but never mentioned that the event is unverified (D-141).
+  - Question 12 found the right row but gave the utility number 38084 and no name. It is Great Lakes Energy Coop, and Genie never joined `dim_utility`.
+- **A gap in my rule:** Question 1 passed on the FIPS code 48201, because the question file accepts the code there. Question 12 accepts only the name. Two answers with a code and no name got different verdicts. A name for both gives 9 of 12, a code for both gives 11. I kept the score the fixed rule gave and did not change the question file after the run.
+- **Not done:** I did not tune the space on these questions. A note on the unverified flag or a hint to join `dim_utility` would likely fix both misses, but then the benchmark would no longer test anything new.
+- **Rows affected:** none.

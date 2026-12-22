@@ -1,0 +1,339 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "10000000000000000000000000000001",
+        "question": [
+          "How many outage events started in Florida in 2024?"
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000002",
+        "question": [
+          "Which storm types caused the most outage events in Maine in 2023?"
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000003",
+        "question": [
+          "Show the ten longest outage events in Texas in 2023."
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000004",
+        "question": [
+          "How many DOE-417 incidents were caused by weather in 2024?"
+        ]
+      },
+      {
+        "id": "10000000000000000000000000000005",
+        "question": [
+          "Which month of 2024 had the most outage events nationwide?"
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "workspace.outages_marts.dim_county",
+        "column_configs": [
+          {
+            "column_name": "county",
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "workspace.outages_marts.dim_date"
+      },
+      {
+        "identifier": "workspace.outages_marts.dim_event_type",
+        "column_configs": [
+          {
+            "column_name": "storm_event_type",
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "workspace.outages_marts.dim_state",
+        "column_configs": [
+          {
+            "column_name": "state",
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "workspace.outages_marts.dim_utility",
+        "column_configs": [
+          {
+            "column_name": "utility_name",
+            "enable_entity_matching": true,
+            "enable_format_assistance": true
+          }
+        ]
+      },
+      {
+        "identifier": "workspace.outages_marts.fct_county_year"
+      },
+      {
+        "identifier": "workspace.outages_marts.fct_event_storm"
+      },
+      {
+        "identifier": "workspace.outages_marts.fct_oe417_incident"
+      },
+      {
+        "identifier": "workspace.outages_marts.fct_outage_events"
+      },
+      {
+        "identifier": "workspace.outages_marts.fct_state_year"
+      },
+      {
+        "identifier": "workspace.outages_marts.fct_utility_reliability"
+      },
+      {
+        "identifier": "workspace.outages_marts.fct_year_totals"
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "20000000000000000000000000000001",
+        "content": [
+          "These tables hold US power outages from the DOE EAGLE-I feed for 2022 to 2025, matched to NOAA storm records, with utility reliability from EIA-861 and DOE-417 incident reports.",
+          "Every time is UTC. The year of an event is the UTC year of its start.",
+          "An outage event is one county's outage from its first qualifying reading to its last, one row in fct_outage_events. event_id is the county FIPS code, a dash and the UTC start time.",
+          "Customer-hours lost (customer_hours_lost) measure an outage. Each 15-minute reading counts a quarter hour for each customer out, capped at the county's customer count.",
+          "To compare places, use hours per 1,000 customers (customer_hours_per_1000), not raw totals.",
+          "To compare years, use the fixed cohort, the counties that report in every year. In fct_year_totals take the rows where county_set is fixed_cohort. In fct_county_year filter on in_fixed_cohort. Coverage changes from year to year, so all_counties totals mix coverage with outages.",
+          "A large outage is an event whose peak_customers_out is 10,000 or more.",
+          "The duration of an event with possible_frozen_feed true or empty_hours above 0 cannot be trusted. Count those events, but leave them out of medians and other duration figures.",
+          "Rank counties with fct_county_year, using only rows where ranking_eligible is true. rank_in_year 1 lost the most. Rank states with fct_state_year. Name a county with its county and state_abbr from dim_county.",
+          "Puerto Rico appears in the county tables as LUMA regions, not municipios, and they are never ranked as counties. For Puerto Rico as a whole use fct_state_year, where it is capped at the island total.",
+          "storm_event_type unmatched means no NOAA storm record explains the event. It is not a storm type.",
+          "Some events are unverified (is_unverified true). Their numbers stay in every total, but when an answer shows one, say that it is unverified and give unverified_reason.",
+          "Utility reliability comes only from fct_utility_reliability. SAIDI is minutes without power per customer in a year and SAIFI is interruptions per customer. Columns ending in with_med include major event days and columns ending in without_med leave them out.",
+          "Compare a utility only with its peers, the utilities of the same year, reporting_standard and size_band. A peer ratio is the utility's value over the median of its peer group, and a group needs at least five utilities with a value.",
+          "DOE-417 customer counts in fct_oe417_incident belong to the whole incident and repeat on each of its state rows, so never add them across the rows of one incident."
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "30000000000000000000000000000001",
+        "question": [
+          "Which counties in California lost the most outage hours per 1,000 customers in 2023?"
+        ],
+        "sql": [
+          "SELECT c.county, c.state_abbr, f.customer_hours_per_1000, f.rank_in_year",
+          "FROM workspace.outages_marts.fct_county_year AS f",
+          "INNER JOIN workspace.outages_marts.dim_county AS c ON f.fips_code = c.fips_code",
+          "WHERE f.year = 2023 AND f.state_abbr = 'CA' AND f.ranking_eligible",
+          "ORDER BY f.customer_hours_per_1000 DESC",
+          "LIMIT 10"
+        ]
+      },
+      {
+        "id": "30000000000000000000000000000002",
+        "question": [
+          "List the unverified outage events with their reasons."
+        ],
+        "sql": [
+          "SELECT e.event_id, c.county, e.state_abbr, e.event_start, e.peak_customers_out, e.customer_hours_lost, e.unverified_reason",
+          "FROM workspace.outages_marts.fct_outage_events AS e",
+          "INNER JOIN workspace.outages_marts.dim_county AS c ON e.fips_code = c.fips_code",
+          "WHERE e.is_unverified",
+          "ORDER BY e.customer_hours_lost DESC"
+        ]
+      },
+      {
+        "id": "30000000000000000000000000000003",
+        "question": [
+          "How many outage events did each census region have in 2024?"
+        ],
+        "sql": [
+          "SELECT c.census_region, COUNT(*) AS events",
+          "FROM workspace.outages_marts.fct_outage_events AS e",
+          "INNER JOIN workspace.outages_marts.dim_county AS c ON e.fips_code = c.fips_code",
+          "WHERE e.year = 2024",
+          "GROUP BY c.census_region",
+          "ORDER BY events DESC"
+        ]
+      }
+    ],
+    "join_specs": [
+      {
+        "id": "40000000000000000000000000000001",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_outage_events",
+          "alias": "fct_outage_events"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_county",
+          "alias": "dim_county"
+        },
+        "sql": [
+          "`fct_outage_events`.`fips_code` = `dim_county`.`fips_code`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000002",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_outage_events",
+          "alias": "fct_outage_events"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_state",
+          "alias": "dim_state"
+        },
+        "sql": [
+          "`fct_outage_events`.`state_abbr` = `dim_state`.`state_abbr`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000003",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_outage_events",
+          "alias": "fct_outage_events"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_date",
+          "alias": "dim_date"
+        },
+        "sql": [
+          "`fct_outage_events`.`event_start_date` = `dim_date`.`date_day`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000004",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_outage_events",
+          "alias": "fct_outage_events"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.fct_event_storm",
+          "alias": "fct_event_storm"
+        },
+        "sql": [
+          "`fct_outage_events`.`event_id` = `fct_event_storm`.`event_id`",
+          "--rt=FROM_RELATIONSHIP_TYPE_ONE_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000005",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_event_storm",
+          "alias": "fct_event_storm"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_event_type",
+          "alias": "dim_event_type"
+        },
+        "sql": [
+          "`fct_event_storm`.`storm_event_type` = `dim_event_type`.`storm_event_type`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000006",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_county_year",
+          "alias": "fct_county_year"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_county",
+          "alias": "dim_county"
+        },
+        "sql": [
+          "`fct_county_year`.`fips_code` = `dim_county`.`fips_code`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000007",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_state_year",
+          "alias": "fct_state_year"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_state",
+          "alias": "dim_state"
+        },
+        "sql": [
+          "`fct_state_year`.`state_abbr` = `dim_state`.`state_abbr`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000008",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_utility_reliability",
+          "alias": "fct_utility_reliability"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_utility",
+          "alias": "dim_utility"
+        },
+        "sql": [
+          "`fct_utility_reliability`.`utility_number` = `dim_utility`.`utility_number`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000009",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_utility_reliability",
+          "alias": "fct_utility_reliability"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_state",
+          "alias": "dim_state"
+        },
+        "sql": [
+          "`fct_utility_reliability`.`state_abbr` = `dim_state`.`state_abbr`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000010",
+        "left": {
+          "identifier": "workspace.outages_marts.fct_oe417_incident",
+          "alias": "fct_oe417_incident"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_state",
+          "alias": "dim_state"
+        },
+        "sql": [
+          "`fct_oe417_incident`.`state_abbr` = `dim_state`.`state_abbr`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "40000000000000000000000000000011",
+        "left": {
+          "identifier": "workspace.outages_marts.dim_county",
+          "alias": "dim_county"
+        },
+        "right": {
+          "identifier": "workspace.outages_marts.dim_state",
+          "alias": "dim_state"
+        },
+        "sql": [
+          "`dim_county`.`state_abbr` = `dim_state`.`state_abbr`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      }
+    ]
+  }
+}
